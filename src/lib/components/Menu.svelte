@@ -44,13 +44,14 @@
 		| 'close';
 	const wolf = $derived(view.game === 'wolf');
 	const TITLES: Record<Panel, string> = $derived({
+		// Only the host can move everyone, so only they "change" the game.
+		more: isHost ? 'Change game' : 'More games',
 		scores: 'Scoreboard',
 		invite: 'Invite friends',
 		players: 'Players',
 		how: 'How to play',
 		sound: 'Sound and vibration',
 		tv: 'Show on a TV',
-		more: 'More games',
 		move: isHost ? 'Bring everyone along?' : 'Leave this room?',
 		skip: wolf ? 'Skip this word' : 'Skip this question',
 		end: 'End game',
@@ -83,7 +84,7 @@
 		setPreference(name, on);
 		wakeSound();
 	}
-	/** Lets other screens open "More games". */
+	/** Lets other screens open "Change game" or "More games". */
 	export function showMore() {
 		open = true;
 		show('more');
@@ -217,18 +218,19 @@
 			{#if isHost}{@render item('Settings', go(onsettings))}{/if}
 			{@render item(TITLES.sound, () => show('sound'))}
 			{#if isHost}{@render item(TITLES.tv, () => show('tv'))}{/if}
-			{@render item(TITLES.more, () => show('more'))}
+			{#if !isHost}{@render item(TITLES.more, () => show('more'))}{/if}
 			<hr />
 			{@render item('Leave game', () => show('leave'), true)}
 			{#if isHost}
 				<div class="who">Host only</div>
+				{@render item(TITLES.more, () => show('more'))}
 				{#if inRound}{@render item(TITLES.skip, () => show('skip'))}{/if}
 				{#if playing}{@render item('End game', () => show('end'), true)}{/if}
 				{@render item('Close room', () => show('close'), true)}
 			{/if}
 		{:else}
 			<button type="button" class="menu-back" onclick={() => show(panel === 'move' ? 'more' : null)}>
-				{panel === 'move' ? 'Back to more games' : 'Back to menu'}
+				{panel !== 'move' ? 'Back to menu' : isHost ? 'Back to change game' : 'Back to more games'}
 			</button>
 			<h2>{TITLES[panel]}</h2>
 			{#if panel === 'scores'}

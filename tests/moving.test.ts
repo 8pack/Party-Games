@@ -64,7 +64,7 @@ test('everyone moves both ways and keeps the code, with the TV following', async
 	expect(heard.join('') + (await tv.content())).not.toContain('zzsecret');
 	await fits(tv, 'tv-question');
 
-	await menu(host, 'More games', 'Wolf in the Wool');
+	await menu(host, 'Change game', 'Wolf in the Wool');
 	await expect(host.getByText('This ends the current game.')).toBeVisible();
 	await shot(host, 'move-host');
 	await host.getByRole('button', { name: 'Bring everyone' }).click();
@@ -77,7 +77,7 @@ test('everyone moves both ways and keeps the code, with the TV following', async
 	await host.getByRole('button', { name: 'Start game' }).click();
 	await expect(tv.getByText('Look at your card, and keep it secret')).toBeVisible();
 	await fits(tv, 'tv-word');
-	await menu(host, 'More games', 'Sheeple', 'Bring everyone');
+	await menu(host, 'Change game', 'Sheeple', 'Bring everyone');
 	for (const p of pages.slice(1)) await expect(p.getByText('Now playing Sheeple')).toBeVisible();
 
 	// A player goes alone, which leaves too few for anything else.
@@ -89,10 +89,11 @@ test('everyone moves both ways and keeps the code, with the TV following', async
 	await marcus.getByRole('button', { name: 'Leave and play Wolf in the Wool' }).click();
 	await marcus.waitForURL(/\/wolf$/);
 	await expect(host.getByText('2 of 20 players')).toBeVisible();
-	await menu(host, 'More games', 'Wolf in the Wool');
+	await menu(host, 'Change game', 'Wolf in the Wool');
 	await expect(host.getByText('Wolf in the Wool needs at least 3 players, and there are only 2 of you.')).toBeVisible();
 	await expect(host.getByRole('button', { name: 'Bring everyone' })).toHaveCount(0);
 	// The host goes too, and hosting passes on.
+	await expect(host.getByRole('button', { name: 'Go on my own' })).toBeVisible();
 	await host.getByRole('button', { name: 'Go on my own' }).click();
 	await host.waitForURL(/\/wolf$/);
 	await expect(pages[3].getByText("You're the host now")).toBeVisible();
@@ -145,9 +146,9 @@ test('the TV follows a Wolf round without giving anything away', async ({ browse
 	await fits(tv, 'tv-reveal');
 	await expect(tv.getByText('The points so far')).toBeVisible({ timeout: 15_000 });
 	await fits(tv, 'tv-points');
-	await expect(host.getByRole('button', { name: 'More games' })).toBeVisible();
-	await host.getByRole('button', { name: 'More games' }).click();
-	await expect(host.getByRole('heading', { name: 'More games' })).toBeVisible();
+	await expect(host.getByRole('button', { name: 'Change game' })).toBeVisible();
+	await host.getByRole('button', { name: 'Change game' }).click();
+	await expect(host.getByRole('heading', { name: 'Change game' })).toBeVisible();
 	expect(problems).toEqual([]);
 });
 
@@ -234,4 +235,26 @@ test('the TV fits 20 players with long names and long answers', async ({ browser
 	for (const phase of ['word', 'clue', 'talk', 'vote', 'guess', 'spoken', 'point', 'reveal', 'result']) await show('wolf', phase);
 	for (const phase of ['answer', 'match', 'vote', 'results', 'live', 'over']) await show('sheeple', phase);
 	expect(problems).toEqual([]);
+});
+
+test('the lobby says how many more players it needs', async ({ browser }) => {
+	const [host, marcus, priya, jo] = await Promise.all([1, 2, 3, 4].map(() => device(browser)));
+	const code = await create(host, 'Ava', 'sheeple');
+	await expect(host.getByText('Waiting for 3 more players. Sheeple needs at least 4 players.')).toBeVisible();
+	await join(marcus, code, 'Marcus');
+	await expect(marcus.getByText('Waiting for 2 more players...')).toBeVisible();
+	await shot(marcus, 'lobby-player');
+	await shot(host, 'lobby-host');
+	await host.getByRole('button', { name: 'Menu', exact: true }).click();
+	await shot(host, 'menu-host');
+	await host.getByRole('button', { name: 'Menu', exact: true }).click();
+	await join(priya, code, 'Priya');
+	for (const p of [marcus, priya]) await expect(p.getByText('Waiting for 1 more player...')).toBeVisible();
+	await join(jo, code, 'Jo');
+	for (const p of [marcus, priya, jo]) await expect(p.getByText('Waiting for the host to start...')).toBeVisible();
+	await expect(host.getByText(/Waiting for/)).toHaveCount(0);
+	await expect(host.getByRole('button', { name: 'Start game' })).toBeEnabled();
+	await menu(jo, 'Leave game');
+	await jo.getByRole('button', { name: /^(Yes|Leave)/ }).last().click();
+	await expect(marcus.getByText('Waiting for 1 more player...')).toBeVisible();
 });

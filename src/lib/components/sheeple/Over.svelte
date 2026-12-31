@@ -44,7 +44,7 @@
 			{:else}
 				<p role="status">{hostName(view)} can start another game.</p>
 			{/if}
-			<button type="button" class="btn more" onclick={onmore}>More games</button>
+			<button type="button" class="btn more" onclick={onmore}>{isHost ? 'Change game' : 'More games'}</button>
 		</div>
 	</div>
 </main>

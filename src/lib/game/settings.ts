@@ -132,6 +132,12 @@ export function changeSettings<T extends SheepleSettings | WolfSettings>(
 	return { ...now, ...changes };
 }
 
+/** "Waiting for 2 more players", or null when there are enough. */
+export function waitingFor(game: GameId, players: number): string | null {
+	const short = GAMES[game].least - players;
+	return short > 0 ? `Waiting for ${short} more ${short === 1 ? 'player' : 'players'}` : null;
+}
+
 /** Why the game can't start yet, or null when it can. */
 export function startProblem(
 	game: GameId,

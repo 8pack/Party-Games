@@ -53,7 +53,9 @@
 		</div>
 	{/if}
 	<div class="dock">
-		<button type="button" class="btn plain small" onclick={onmore}>More games</button>
+		<button type="button" class="btn plain small" onclick={onmore}>
+			{isHost ? 'Change game' : 'More games'}
+		</button>
 		{#if isHost}
 			<button type="button" class="btn" onclick={() => act('next')}>Next word</button>
 		{:else}

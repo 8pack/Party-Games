@@ -5,6 +5,7 @@
 		GAMES,
 		startProblem,
 		timeText,
+		waitingFor,
 		type SheepleSettings,
 		type WolfSettings
 	} from '#lib/game/settings.ts';
@@ -34,6 +35,7 @@
 	const wolf = $derived(view.game === 'wolf' ? (view.settings as WolfSettings) : null);
 	const live = $derived(view.settings.mode === 'live');
 	const problem = $derived(startProblem(view.game, view.settings, view.players.length));
+	const waiting = $derived(waitingFor(view.game, view.players.length));
 	let starting = $state(false);
 	async function start() {
 		starting = true;
@@ -149,7 +151,9 @@
 				<b>Change</b>
 			</button>
 			<div class="dock">
-				{#if problem}<p class="soft note">{problem}</p>{/if}
+				{#if problem}
+					<p class="soft note" role="status">{waiting ? `${waiting}. ` : ''}{problem}</p>
+				{/if}
 				<button class="btn" disabled={!!problem || starting} onclick={start}>Start game</button>
 			</div>
 		</div>
@@ -166,7 +170,7 @@
 			</p>
 		</div>
 		{@render people()}
-		<div class="card wait" role="status">Waiting for the host to start...</div>
+		<div class="card wait" role="status">{waiting ?? 'Waiting for the host to start'}...</div>
 		<button class="btn plain small push" onclick={onedit}>Change my name</button>
 	</main>
 {/if}
