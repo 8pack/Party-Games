@@ -203,6 +203,13 @@ describe('moving to the other game', () => {
 	});
 });
 
+it('turns the old "Word" setting into "Hint"', async () => {
+	const host = await seat(code, 'dev-host');
+	await hostAction(code, host.id, { type: 'switch' }, NOW);
+	await (await db()).execute("UPDATE rooms SET state = json_set(state, '$.settings.sees', 'word')");
+	expect((await loadRoom(code))!.room.state.settings).toMatchObject({ sees: 'hint' });
+});
+
 describe('words', () => {
 	it('do not repeat until all have been used', async () => {
 		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);

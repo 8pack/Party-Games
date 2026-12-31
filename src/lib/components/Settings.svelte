@@ -205,8 +205,7 @@
 					{{
 						nothing: 'Only that they are the wolf',
 						category: 'The kind of thing the word is',
-						hint: 'A vague hint about the word',
-						word: 'A different word they can say'
+						hint: 'A word they can say as a clue'
 					}[wolf.sees]}
 				</small>
 			</div>
@@ -216,8 +215,7 @@
 				options={[
 					{ id: 'nothing', name: 'Nothing' },
 					{ id: 'category', name: 'Category' },
-					{ id: 'hint', name: 'Hint' },
-					{ id: 'word', name: 'Word' }
+					{ id: 'hint', name: 'Hint' }
 				]}
 				value={wolf.sees}
 				onpick={set('sees')}

@@ -63,8 +63,7 @@
 			const sees = {
 				nothing: 'no help',
 				category: 'sees category',
-				hint: 'gets a hint',
-				word: 'gets a word'
+				hint: 'gets a hint'
 			}[wolf.sees];
 			return [
 				`${wolf.wolves} ${wolf.wolves > 1 ? 'wolves' : 'wolf'}`,

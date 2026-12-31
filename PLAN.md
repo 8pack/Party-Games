@@ -105,7 +105,8 @@ CREATE TABLE messages (             -- Wolf discussion chat
 CREATE TABLE questions (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE);
 CREATE TABLE words (
   id INTEGER PRIMARY KEY, word TEXT NOT NULL UNIQUE, category TEXT NOT NULL,
-  hint TEXT NOT NULL, wolf_words TEXT NOT NULL   -- JSON array, at least 9
+  hint TEXT NOT NULL, -- no longer used
+  wolf_words TEXT NOT NULL   -- the hints: JSON array, at least 9
 );
 ```
 
@@ -154,7 +155,7 @@ Save the time the phase **ends**, never a countdown. Send the server's current t
 
 The Vercel allowance (360 GB-hours of memory, 4 hours of active CPU and 1 million requests a month) is **shared with Shakib's other Vercel projects**, and going over can pause all of them. An open stream keeps a server copy running, and at 2 GB that is about 180 hours a month for one copy.
 
-- Close the stream when the page is hidden (`visibilitychange`), and reopen it when it returns.
+- Close the stream when the page is hidden (`visibilitychange`), and reopen it when it returns. A hidden page still says it's here every 15 seconds, for up to 2 hours, so a covered window or another tab never costs anyone their seat or the host role.
 - After 15 minutes with no action in a room, end its streams and show "Still playing? Tap to carry on". A TV counts too.
 - When someone creates a room, delete rooms with no action for 24 hours, along with their players, submissions and messages.
 - Deploy Vercel in `iad1` (Washington, D.C.), its default, and put Turso in the nearest US East location it offers. The two should be close together.
@@ -248,7 +249,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 | Most players | 20 | 3 to 20 |
 | Wolves | 1 | 1 up to `floor((players - 1) / 2)` |
 | Wolves know each other | **On** | On, Off |
-| What the wolf sees | Category | Nothing, Category, Hint, Word |
+| What the wolf sees | Category | Nothing, Category, Hint. A hint is a word the wolf can say as a clue |
 | Clue rounds | 2 | 1 to 5 |
 | Time per clue (online) | 30s | Off, 10, 15, 20, 30, 45, 60, 90, 120, 180s |
 | Time to talk (online) | 60s | Same list; Off skips the discussion |
@@ -302,7 +303,7 @@ Friends will look in the browser's network tab. The server must never send:
 | Who the other wolves are, to a wolf | Same, unless "Wolves know each other" is on |
 | Anyone's Sheeple answer | Everyone locks in or time runs out |
 | Anyone's Wolf vote (online) | Voting ends. Show only how many are in and who is missing |
-| A wolf's hint or given word, to anyone else | Never |
+| A wolf's hint, to anyone else | Never |
 
 - The host gets **no** extra information. They may be the wolf.
 - The TV sees only what everyone may see.
@@ -394,7 +395,7 @@ Rules engine first with tests, then screens. Use 20 test questions.
 
 Write original questions. Don't copy them from the published Herd Mentality game.
 - **Questions** need several plausible answers with one or two favourites: "Name something you'd find in a beach bag."
-- **Words** need a category, a vague hint, and at least 9 different words a wolf could say (the most wolves a room can have). The category is a plain answer to "what kind of thing is it?". The hint is one true fact that fits a few things. A given word mustn't name the answer outright. Example: Umbrella, "Things you carry", "You only miss it when you need it".
+- **Words** need a category, and at least 9 hints: different words a wolf could say (one each, and 9 is the most wolves a room can have). The category is a plain answer to "what kind of thing is it?". A hint mustn't name the answer outright. Example: Umbrella, "Things you carry", with Handle, Fold, Soaked, Forgotten and so on.
 
 ### Going live
 

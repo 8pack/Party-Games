@@ -45,10 +45,8 @@
 				{card.category !== undefined
 					? `Category: ${card.category}`
 					: card.hint !== undefined
-						? `Hint: ${card.hint}`
-						: card.given !== undefined
-							? `A word you can say: ${card.given}`
-							: 'No help this time'}
+						? `Hint: you could say "${card.hint}"`
+						: 'No help this time'}
 			</span>
 			<strong>{game.wolfCount > 1 ? "You're a wolf" : "You're the wolf"}</strong>
 			{#if game.wolfCount > 1}

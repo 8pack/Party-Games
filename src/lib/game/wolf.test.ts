@@ -9,7 +9,6 @@ import { alreadySaid, givesAway, letters, pointsFor, whoIsOut } from './wolf.ts'
 
 const WORD = 'Zandcastle';
 const CATEGORY = 'Beachcat';
-const HINT = 'Vaguehint';
 
 /** A room played with the rules alone. a is the host. The wolves are chosen by name. */
 class Table {
@@ -44,7 +43,7 @@ class Table {
 		const live = this.room.state.settings.mode === 'live';
 		const ready = this.players.filter((p) => !p.leftAt && (live || this.now - p.lastSeen < 40_000));
 		return {
-			id: n, word: n === 1 ? WORD : `Word${'xyzvw'[n % 5]}`, category: CATEGORY, hint: HINT,
+			id: n, word: n === 1 ? WORD : `Word${'xyzvw'[n % 5]}`, category: CATEGORY,
 			wolfWords: [...'abcdefghi'].map((c) => `Given${c}`),
 			dice: ready.map((p) => (this.wolves.includes(p.id) ? this.wolves.indexOf(p.id) : 100))
 		};
@@ -487,9 +486,8 @@ describe('secrets', () => {
 			expect(text, where).not.toContain('device-');
 			if (phase !== 'result' && !sheep) expect(text, where).not.toContain(WORD);
 			if (!sheep && !(wolf && game.sees === 'category')) expect(text, where).not.toContain(CATEGORY);
-			if (!(wolf && game.sees === 'hint')) expect(text, where).not.toContain(HINT);
 			const given = text.match(new RegExp(GIVEN, 'g')) ?? [];
-			expect(given, where).toEqual(wolf && game.sees === 'word' ? [game.given[id]] : []);
+			expect(given, where).toEqual(wolf && game.sees === 'hint' ? [game.given[id]] : []);
 
 			const w = view.wolf!;
 			const ended = phase === 'reveal' || phase === 'result';
@@ -511,7 +509,7 @@ describe('secrets', () => {
 			}
 		}
 	}
-	const cases = (['nothing', 'category', 'hint', 'word'] as const).flatMap((sees) =>
+	const cases = (['nothing', 'category', 'hint'] as const).flatMap((sees) =>
 		[true, false].map((wolvesKnow) => ({ sees, wolvesKnow }))
 	);
 	it.each(cases)('stay secret online: $sees, wolves know each other: $wolvesKnow', (settings) => {
@@ -551,10 +549,10 @@ describe('secrets', () => {
 });
 
 describe('the words', () => {
-	it.each(WORDS)('%s has enough usable, different words, and none gives it away', (word, category, hint, wolfWords) => {
-		expect(new Set(wolfWords.map(letters)).size).toBe(wolfWords.length);
-		expect(wolfWords.length).toBeGreaterThanOrEqual(9);
-		for (const text of [category, hint, ...wolfWords]) {
+	it.each(WORDS)('%s has enough usable, different words, and none gives it away', (word, category, hints) => {
+		expect(new Set(hints.map(letters)).size).toBe(hints.length);
+		expect(hints.length).toBeGreaterThanOrEqual(9);
+		for (const text of [category, ...hints]) {
 			expect(givesAway(text, word)).toBe(false);
 			expect(givesAway(word, text)).toBe(false);
 		}

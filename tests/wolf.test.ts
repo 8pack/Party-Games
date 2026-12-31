@@ -247,7 +247,7 @@ test('online: 20 players, 5 wolves, and time running out', async ({ browser }) =
 	};
 	const send = (bot: APIRequestContext, phaseId: number, data: Record<string, unknown>) =>
 		bot.post(`/api/rooms/${code}/action`, { data: { phaseId, ...data } });
-	await settle(host, { wolves: 5, rounds: 1, sees: 'word', clueTime: 10, voteTime: 10 });
+	await settle(host, { wolves: 5, rounds: 1, sees: 'hint', clueTime: 10, voteTime: 10 });
 	await expect(host.getByText('20 of 20 players')).toBeVisible();
 	await host.getByRole('button', { name: 'Start game' }).click();
 	await expect(look(host)).toBeVisible();
@@ -258,7 +258,7 @@ test('online: 20 players, 5 wolves, and time running out', async ({ browser }) =
 	].map((v) => v.wolf!.card!);
 	const wolves = cards.filter((c) => c.role === 'wolf');
 	expect(wolves).toHaveLength(5);
-	expect(new Set(wolves.map((c) => (c.role === 'wolf' ? c.given : ''))).size).toBe(5);
+	expect(new Set(wolves.map((c) => (c.role === 'wolf' ? c.hint : ''))).size).toBe(5);
 	await look(host).click();
 	await shot(host, 'big-word');
 

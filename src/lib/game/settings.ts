@@ -2,7 +2,7 @@
 
 export type GameId = 'sheeple' | 'wolf';
 export type Mode = 'online' | 'live';
-export type WolfSees = 'nothing' | 'category' | 'hint' | 'word';
+export type WolfSees = 'nothing' | 'category' | 'hint';
 
 export interface SheepleSettings {
 	mode: Mode;
@@ -49,7 +49,7 @@ export const MATCH_TIMES = [0, 5, 10, 15, 20, 30, 45, 60];
 export const WOLF_TIMES = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 export const GOAL = { min: 5, max: 15 };
 export const CLUE_ROUNDS = { min: 1, max: 5 };
-export const SEES: WolfSees[] = ['nothing', 'category', 'hint', 'word'];
+export const SEES: WolfSees[] = ['nothing', 'category', 'hint'];
 
 export const defaultSheeple = (): SheepleSettings => ({
 	mode: 'online',

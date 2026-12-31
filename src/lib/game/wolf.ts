@@ -143,7 +143,6 @@ export function newWord(
 		round: last ? last.round + (kind === 'next' ? 1 : 0) : 1,
 		word: draw.word,
 		category: draw.category,
-		hint: draw.hint,
 		sees: settings.sees,
 		know: settings.wolvesKnow,
 		redemption: settings.redemption,
@@ -152,7 +151,7 @@ export function newWord(
 		names: Object.fromEntries(ready.map((p) => [p.id, p.name])),
 		wolves,
 		given:
-			settings.sees === 'word'
+			settings.sees === 'hint'
 				? Object.fromEntries(wolves.map((id, i) => [id, draw.wolfWords[i]]))
 				: {},
 		clueRound: 1,
@@ -422,8 +421,7 @@ function cardOf(game: WolfGame, me: string | null, ended: boolean): WolfCard | n
 	return {
 		role: 'wolf',
 		...(game.sees === 'category' && { category: game.category }),
-		...(game.sees === 'hint' && { hint: game.hint }),
-		...(game.sees === 'word' && { given: game.given[me] }),
+		...(game.given[me] && { hint: game.given[me] }),
 		...(game.know && { others: game.wolves.filter((id) => id !== me) })
 	};
 }

@@ -39,7 +39,6 @@ export interface Word {
 	id: number;
 	word: string;
 	category: string;
-	hint: string;
 	/** Words a wolf can say, already shuffled. */
 	wolfWords: string[];
 	/** Random numbers, one per player, that decide who the wolves are. */
@@ -112,7 +111,6 @@ export interface WolfGame {
 	round: number;
 	word: string;
 	category: string;
-	hint: string;
 	/** The settings this word was dealt with. */
 	sees: WolfSees;
 	know: boolean;
@@ -255,7 +253,6 @@ export type WolfCard =
 			/** Only what the settings allow. */
 			category?: string;
 			hint?: string;
-			given?: string;
 			others?: string[];
 	  };
 

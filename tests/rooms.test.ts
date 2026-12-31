@@ -29,10 +29,13 @@ test('refreshing, and locking the phone for a minute, keep the seat', async ({ b
 	await sam.reload();
 	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
 
+	// Asleep: hidden, and too suspended to say it's still here.
 	await setHidden(sam, true);
+	await sam.context().setOffline(true);
 	const row = host.getByRole('listitem').filter({ hasText: 'Sam' });
 	await expect(row.getByText('Reconnecting...')).toBeVisible({ timeout: 50_000 });
 	await sam.waitForTimeout(15_000);
+	await sam.context().setOffline(false);
 	await setHidden(sam, false);
 	await expect(row.getByText('Reconnecting...')).toBeHidden({ timeout: 4000 });
 	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
@@ -64,6 +67,25 @@ test('the same name on a second device asks, then moves the seat', async ({ brow
 	await phone.getByRole('button', { name: 'Play on this one instead' }).click();
 	await expect(phone.getByText("You're in, Sam!")).toBeVisible();
 	await expect(laptop.getByText("You're playing on another device")).toBeVisible();
+});
+
+test('a host whose window is hidden stays the host', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const host = await device(browser);
+	const code = await create(host, 'Ava');
+	const sam = await device(browser, SECOND);
+	await join(sam, code, 'Sam');
+	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
+	await setHidden(host, true);
+	// Past the 40 seconds that count as dropped, and the 60 that pass hosting on.
+	const ends = Date.now() + 75_000;
+	while (Date.now() < ends) {
+		await expect(sam.getByText('Reconnecting...')).toHaveCount(0);
+		await expect(sam.getByText("You're the host now")).toHaveCount(0);
+		await sam.waitForTimeout(1000);
+	}
+	await setHidden(host, false);
+	await expect(host.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
 });
 
 test('when the host closes their tab, someone else becomes host', async ({ browser }) => {

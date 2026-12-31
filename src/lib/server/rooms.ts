@@ -25,7 +25,12 @@ const isClash = (error: unknown) =>
 /** Rooms made before a setting existed get its default. */
 const withDefaults = (game: GameId, state: Room['state']): Room['state'] => ({
 	...state,
-	settings: { ...defaultsFor(game), ...state.settings }
+	settings: {
+		...defaultsFor(game),
+		...state.settings,
+		// Hints used to be vague, with words as a separate choice.
+		...((state.settings as { sees?: string }).sees === 'word' && { sees: 'hint' })
+	} as Room['state']['settings']
 });
 
 const toRoom = (r: Row): Room => ({
@@ -415,7 +420,6 @@ async function pick({ game, state: { used = [] } }: Room): Promise<Draw> {
 		...about,
 		word: String(row.word),
 		category: String(row.category),
-		hint: String(row.hint),
 		wolfWords,
 		dice: Array.from({ length: MAX_PLAYERS }, roll)
 	};

@@ -2,9 +2,12 @@
 import type { Gone, RoomView } from '#lib/game/types.ts';
 import { call, type Reply } from './api.ts';
 import { rememberSeat } from './device.ts';
+import { every } from './ticker.ts';
 
 const LOST_AFTER = 5000; // routine reconnects take about a second and stay invisible
 const HERE_EVERY = 15_000;
+// A window left hidden this long stops saying it's here.
+const HIDDEN_LIMIT = 2 * 60 * 60_000;
 const SILENT_AFTER = 40_000; // the server pings every 15 seconds
 
 export class RoomLink {
@@ -20,7 +23,7 @@ export class RoomLink {
 	private heardAt = 0;
 	private retry: ReturnType<typeof setTimeout> | undefined;
 	private lostTimer: ReturnType<typeof setTimeout> | undefined;
-	private here: ReturnType<typeof setInterval> | undefined;
+	private hiddenAt = 0;
 	private queue: Promise<unknown> = Promise.resolve();
 	private url: string;
 
@@ -36,15 +39,24 @@ export class RoomLink {
 
 	/** Starts, and returns a function that stops everything. */
 	start(): () => void {
-		const visible = () => (document.hidden ? this.close() : this.open());
+		const visible = () => {
+			if (!document.hidden) return this.open();
+			// Hidden is not gone: the stream closes to save the allowance, but the seat stays warm.
+			// A tab that really closes, or a phone that goes to sleep, stops saying so by itself.
+			this.close();
+			this.hiddenAt = Date.now();
+			this.sayHere();
+		};
 		const hide = () => this.close();
 		const online = () => this.open();
 		document.addEventListener('visibilitychange', visible);
 		window.addEventListener('pagehide', hide);
 		window.addEventListener('pageshow', visible);
 		window.addEventListener('online', online);
+		const stop = every(HERE_EVERY, () => this.tick());
 		visible();
 		return () => {
+			stop();
 			document.removeEventListener('visibilitychange', visible);
 			window.removeEventListener('pagehide', hide);
 			window.removeEventListener('pageshow', visible);
@@ -82,16 +94,23 @@ export class RoomLink {
 				this.retry = setTimeout(this.open, Math.min(15_000, 1000 * 2 ** this.tries++));
 			}
 		};
-		this.here = setInterval(() => {
-			if (Date.now() - this.heardAt > SILENT_AFTER) return this.open();
-			if (this.seat !== null) void call(`${this.url}/here`, { seat: this.seat });
-		}, HERE_EVERY);
 	};
+
+	private tick() {
+		if (this.gone || this.idle) return;
+		if (document.hidden) {
+			if (Date.now() - this.hiddenAt < HIDDEN_LIMIT) this.sayHere();
+		} else if (Date.now() - this.heardAt > SILENT_AFTER) this.open();
+		else this.sayHere();
+	}
+
+	private sayHere() {
+		if (this.seat !== null && !this.gone) void call(`${this.url}/here`, { seat: this.seat });
+	}
 
 	private close() {
 		this.source?.close();
 		this.source = null;
-		clearInterval(this.here);
 		clearTimeout(this.retry);
 		clearTimeout(this.lostTimer);
 		this.lostTimer = undefined;

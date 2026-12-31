@@ -48,7 +48,7 @@ const SCHEMA = [
 		id INTEGER PRIMARY KEY,
 		word TEXT NOT NULL UNIQUE,
 		category TEXT NOT NULL,
-		hint TEXT NOT NULL,
+		hint TEXT NOT NULL, -- no longer used: a hint is now one of wolf_words
 		wolf_words TEXT NOT NULL
 	)`
 ];
@@ -61,9 +61,9 @@ export const SETUP = [
 		args: [JSON.stringify(QUESTIONS)]
 	},
 	{
-		// Better hints replace the old ones. SQLite needs the WHERE to read ON CONFLICT correctly.
+		// Better categories and hints replace the old ones. SQLite needs the WHERE to read ON CONFLICT correctly.
 		sql: `INSERT INTO words (word, category, hint, wolf_words)
-			SELECT value ->> 0, value ->> 1, value ->> 2, value -> 3 FROM json_each(?) WHERE true
+			SELECT value ->> 0, value ->> 1, '', value -> 2 FROM json_each(?) WHERE true
 			ON CONFLICT(word) DO UPDATE SET
 				category = excluded.category, hint = excluded.hint, wolf_words = excluded.wolf_words`,
 		args: [JSON.stringify(WORDS)]
