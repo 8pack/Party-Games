@@ -6,7 +6,7 @@
 	import { needsInstallTip, sawInstallTip } from '#lib/client/device.ts';
 	import CodeInput from '#lib/components/CodeInput.svelte';
 	import Logo from '#lib/components/Logo.svelte';
-	import { GAMES, type GameId } from '#lib/game/settings.ts';
+	import { GAMES, MAX_PLAYERS, type GameId } from '#lib/game/settings.ts';
 
 	let { data } = $props();
 	let code = $state('');
@@ -50,6 +50,7 @@
 					<span>
 						<strong>{game.name}</strong>
 						{game.about}
+						<small>{game.least} to {MAX_PLAYERS} players</small>
 					</span>
 				</a>
 			{/each}
@@ -112,6 +113,12 @@
 		display: block;
 		margin-bottom: 4px;
 		font: 700 26px/1.1 var(--title);
+	}
+	.game small {
+		display: block;
+		margin-top: 6px;
+		font-size: 15px;
+		font-weight: 800;
 	}
 	.game:focus-visible {
 		outline-color: #232a22;
