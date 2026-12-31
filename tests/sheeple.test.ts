@@ -31,8 +31,14 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await host.getByRole('button', { name: 'Start game' }).click();
 	for (const p of pages) await expect(p.getByText(/shepherd this round/)).toBeVisible();
 
+	// Someone else's answer must not move your page.
+	await host.setViewportSize({ width: 390, height: 300 });
+	await host.evaluate(() => window.scrollTo(0, 60));
+	expect(await host.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 	await lockIn(marcus, 'zzsecret');
 	await expect(host.getByText('1 of 6 locked in')).toBeVisible();
+	expect(await host.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+	await host.setViewportSize({ width: 390, height: 844 });
 	await lockIn(host, 'Towel');
 	await host.getByRole('button', { name: 'Baa! at the slow ones' }).click();
 	await expect(priya.getByText('Baa! The flock is waiting for you.')).toBeVisible();

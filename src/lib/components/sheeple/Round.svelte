@@ -34,8 +34,9 @@
 			: (view.players.find((p) => p.id === id)?.name ?? game.names[id] ?? 'Someone');
 
 	// Each new phase starts at the top of the page.
+	const phaseId = $derived(view.phaseId); // on its own, so other updates don't scroll the page
 	$effect(() => {
-		void view.phaseId;
+		void phaseId;
 		window.scrollTo(0, 0);
 	});
 </script>

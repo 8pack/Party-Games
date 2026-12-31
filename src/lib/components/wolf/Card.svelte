@@ -7,10 +7,12 @@
 		$props();
 	// Always face down to start with, so nobody sees it by accident.
 	let seen = $state(false);
+	// On their own, so other players' moves don't turn the card over.
+	const { hidden, deal } = $derived(game);
 	$effect(() => {
 		// The same when the host shows the word again, or deals a new one.
-		void game.hidden;
-		void game.deal;
+		void hidden;
+		void deal;
 		seen = false;
 	});
 	const card = $derived(game.card);

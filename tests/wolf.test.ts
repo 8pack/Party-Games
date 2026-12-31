@@ -190,6 +190,15 @@ test('notes stay on the device, and a wolf leaving means a new word', async ({ b
 	await sheet.getByRole('button', { name: 'Done' }).click();
 	expect(sent.join('')).not.toContain('zzprivate');
 
+	// What other players do leaves your open card and notes alone.
+	await look(host).click();
+	await host.getByRole('button', { name: 'Notes' }).click();
+	await pages[1].getByRole('button', { name: "I'm ready" }).click();
+	await expect(host.getByText('1 of 5 ready')).toBeVisible();
+	await expect(sheet).toBeVisible();
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(host.getByRole('button', { name: /Tap to hide/ })).toBeVisible();
+
 	const { wolves, word } = await roles(pages, names);
 	const others = pages.filter((p) => p !== wolves[0].page);
 	await wolves[0].page.getByRole('button', { name: 'Menu' }).click();

@@ -24,6 +24,8 @@
 
 	const game = $derived(view.wolf!);
 	const phase = $derived(view.phase);
+	// On its own, so effects run when it changes and not on every update.
+	const dealt = $derived(game.deal);
 	const live = $derived(view.settings.mode === 'live');
 	const me = $derived(view.players.find((p) => p.id === view.you));
 	const ended = $derived(phase === 'reveal' || phase === 'result');
@@ -43,8 +45,8 @@
 	let notes = $state(untrack(() => readNotes(view.code, game.deal)));
 	let deal = untrack(() => game.deal);
 	$effect(() => {
-		if (game.deal !== deal) {
-			deal = game.deal;
+		if (dealt !== deal) {
+			deal = dealt;
 			notes = '';
 		}
 		saveNotes(view.code, deal, notes);
@@ -66,7 +68,7 @@
 	// Each new kind of screen starts at the top. Clues change hands too often for that.
 	$effect(() => {
 		void phase;
-		void game.deal;
+		void dealt;
 		untrack(() => (sheet = false));
 		window.scrollTo(0, 0);
 	});
