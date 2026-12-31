@@ -1,8 +1,24 @@
 // The rules. Plain TypeScript: no database, no Svelte, no clock of its own.
 import { changeSettings, GAMES, startProblem } from './settings.ts';
 import { byJoined, inRoom, isConnected } from './players.ts';
-import { advanceSheeple, forgetPlayer, sheepleAction, sheepleView } from './sheeple.ts';
+import {
+	advanceSheeple,
+	forgetPlayer,
+	readSubmission as readSheeple,
+	sheepleAction,
+	sheepleView
+} from './sheeple.ts';
+import {
+	advanceWolf,
+	forgetInWolf,
+	newWord,
+	readWolfSubmission,
+	wolfAction,
+	wolfGone,
+	wolfView
+} from './wolf.ts';
 import type {
+	Draw,
 	HostAction,
 	Notice,
 	Phase,
@@ -13,14 +29,15 @@ import type {
 	RoomView,
 	Step,
 	Submission,
-	Viewer
+	Viewer,
+	Word
 } from './types.ts';
 
 export const HOST_WAIT = { online: 60_000, live: 5 * 60_000 };
 
 /** Settings can change here, but not in the middle of a round. */
 export const betweenRounds = (phase: Phase) =>
-	['lobby', 'results', 'live', 'tie', 'over'].includes(phase);
+	['lobby', 'results', 'live', 'tie', 'over', 'result'].includes(phase);
 
 export function addNotice(state: RoomState, text: string, now: number): RoomState {
 	const n = (state.notices.at(-1)?.n ?? 0) + 1;
@@ -37,24 +54,45 @@ export function advance(
 	room: Room,
 	players: Player[],
 	subs: Submission[],
-	now: number
+	now: number,
+	/** Needed only when `needsDraw` says so. */
+	draw?: Draw
 ): Step | null {
-	return passHost(room, players, now) ?? advanceGame(room, players, subs, now);
+	return passHost(room, players, now) ?? advanceGame(room, players, subs, now, draw);
 }
 
-function advanceGame(room: Room, players: Player[], subs: Submission[], now: number): Step | null {
+/** True when the room is due a new word that no one asked for. */
+export const needsDraw = (room: Room, players: Player[]) =>
+	room.game === 'wolf' && wolfGone(room, players);
+
+const backToLobby = (room: Room, why: string, now: number): Step => ({
+	state: addNotice(
+		{ ...room.state, phase: 'lobby', scores: {}, sheeple: null, wolf: null },
+		why,
+		now
+	),
+	phaseId: room.phaseId + 1,
+	phaseEndsAt: null
+});
+
+function advanceGame(
+	room: Room,
+	players: Player[],
+	subs: Submission[],
+	now: number,
+	draw?: Draw
+): Step | null {
 	const { phase } = room.state;
 	if (phase === 'lobby' || phase === 'over') return null;
 	const { name, least } = GAMES[room.game];
-	if (inRoom(players).length < least) {
-		const text = `The game ended because ${name} needs at least ${least} players`;
-		return {
-			state: addNotice({ ...room.state, phase: 'lobby', scores: {}, sheeple: null }, text, now),
-			phaseId: room.phaseId + 1,
-			phaseEndsAt: null
-		};
-	}
-	return room.game === 'sheeple' ? advanceSheeple(room, players, subs, now) : null;
+	if (inRoom(players).length < least)
+		return backToLobby(room, `The game ended because ${name} needs at least ${least} players`, now);
+	if (room.game === 'sheeple') return advanceSheeple(room, players, subs, now);
+	if (!needsDraw(room, players)) return advanceWolf(room, players, subs, now);
+	if (!draw) return null;
+	const step = newWord(room, players, draw as Word, now, 'skip');
+	if ('error' in step) return backToLobby(room, `A wolf left. ${step.error}`, now);
+	return { ...step, state: addNotice(step.state, 'A wolf left, so everyone gets a new word', now) };
 }
 
 function passHost(room: Room, players: Player[], now: number): Step | null {
@@ -81,7 +119,7 @@ export function applyHostAction(
 	subs: Submission[],
 	action: HostAction,
 	now: number,
-	question?: Question
+	draw?: Draw
 ): HostResult {
 	const here = inRoom(players);
 	switch (action.type) {
@@ -109,7 +147,12 @@ export function applyHostAction(
 			const { [who.id]: _, ...scores } = room.state.scores;
 			return {
 				state: addNotice(
-					{ ...room.state, scores, sheeple: forgetPlayer(room.state.sheeple, who.id) },
+					{
+						...room.state,
+						scores,
+						sheeple: forgetPlayer(room.state.sheeple, who.id),
+						wolf: forgetInWolf(room.state.wolf, who.id)
+					},
 					`${who.name} was removed`,
 					now
 				),
@@ -118,21 +161,28 @@ export function applyHostAction(
 		}
 		case 'start': {
 			if (room.state.phase !== 'lobby') return { state: room.state };
-			const error =
-				startProblem(room.game, room.state.settings, here.length) ??
-				notReady(room.game);
+			const error = startProblem(room.game, room.state.settings, here.length);
 			if (error) return { error };
 		}
 		// falls through
 		default:
-			if (room.game !== 'sheeple') return { error: 'Unknown action.' };
-			return sheepleAction(room, players, subs, action, now, question);
+			return room.game === 'wolf'
+				? wolfAction(room, players, action, now, draw as Word)
+				: sheepleAction(room, players, subs, action, now, draw as Question);
 	}
 }
 
-/** Parts of the plan that aren't built yet. */
-export const notReady = (game: Room['game']): string | null =>
-	game === 'wolf' ? "Wolf in the Wool rounds aren't ready yet." : null;
+/** Checks something a player sent in. Null means it came too late, and is ignored. */
+export const readSubmission = (
+	room: Room,
+	players: Player[],
+	subs: Submission[],
+	player: string,
+	body: Record<string, unknown>
+) =>
+	room.game === 'wolf'
+		? readWolfSubmission(room, players, subs, player, body)
+		: readSheeple(room, subs, player, body);
 
 /** Everything a browser receives about a room is built here, field by field. */
 export function viewFor(
@@ -165,6 +215,7 @@ export function viewFor(
 			})),
 		notices: state.notices,
 		hostChange: state.hostChange,
-		sheeple: sheepleView(room, players, subs, viewer, now)
+		sheeple: sheepleView(room, players, subs, viewer, now),
+		wolf: wolfView(room, players, subs, viewer)
 	};
 }

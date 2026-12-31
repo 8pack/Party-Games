@@ -1,4 +1,5 @@
 import { QUESTIONS } from './questions.ts';
+import { WORDS } from './words.ts';
 
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS rooms (
@@ -52,11 +53,16 @@ const SCHEMA = [
 	)`
 ];
 
-/** Creates the tables and loads the questions. Safe to run more than once. */
+/** Creates the tables and loads the questions and words. Safe to run more than once. */
 export const SETUP = [
 	...SCHEMA,
 	{
 		sql: 'INSERT OR IGNORE INTO questions (text) SELECT value FROM json_each(?)',
 		args: [JSON.stringify(QUESTIONS)]
+	},
+	{
+		sql: `INSERT OR IGNORE INTO words (word, category, hint, wolf_words)
+			SELECT value ->> 0, value ->> 1, value ->> 2, value -> 3 FROM json_each(?)`,
+		args: [JSON.stringify(WORDS)]
 	}
 ];

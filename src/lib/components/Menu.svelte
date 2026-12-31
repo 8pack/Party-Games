@@ -2,7 +2,8 @@
 	import { tick } from 'svelte';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { RULES } from '#lib/game/rules.ts';
-	import { GAMES, type SheepleSettings } from '#lib/game/settings.ts';
+	import { betweenRounds } from '#lib/game/engine.ts';
+	import { GAMES, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
 	import { sheepNow } from './sheeple/props.ts';
@@ -26,25 +27,38 @@
 	} = $props();
 
 	type Panel = 'scores' | 'invite' | 'players' | 'how' | 'skip' | 'end' | 'leave' | 'close';
-	const TITLES: Record<Panel, string> = {
+	const wolf = $derived(view.game === 'wolf');
+	const TITLES: Record<Panel, string> = $derived({
 		scores: 'Scoreboard',
 		invite: 'Invite friends',
 		players: 'Players',
 		how: 'How to play',
-		skip: 'Skip this question',
+		skip: wolf ? 'Skip this word' : 'Skip this question',
 		end: 'End game',
 		leave: 'Leave game',
 		close: 'Close room'
-	};
-	const WARNINGS: Partial<Record<Panel, string>> = {
-		skip: 'Everyone gets a new question, and this one scores nothing.',
-		end: 'The game stops here. Whoever is ahead wins, unless they are the Black Sheep.',
+	});
+	const WARNINGS: Partial<Record<Panel, string>> = $derived({
+		skip: wolf
+			? 'Nobody scores, and everyone gets a new word.'
+			: 'Everyone gets a new question, and this one scores nothing.',
+		end: wolf
+			? 'Everyone goes back to the lobby, and the scores are cleared.'
+			: 'The game stops here. Whoever is ahead wins, unless they are the Black Sheep.',
 		leave: 'The others will carry on without you. You can come back with the same code.',
 		close: 'Everyone will be sent out of the room.'
-	};
+	});
 	const playing = $derived(!['lobby', 'over'].includes(view.phase));
-	const inRound = $derived(['answer', 'match', 'vote', 'live'].includes(view.phase));
+	const inRound = $derived(!betweenRounds(view.phase) || view.phase === 'live');
+	const scored = $derived(
+		playing &&
+			(!wolf || view.settings.mode === 'online' || (view.settings as WolfSettings).keepScore)
+	);
 	const label = $derived.by(() => {
+		if (view.wolf) {
+			const points = !scored || me?.score == null ? '' : ` · Your points: ${me.score}`;
+			return `Round ${view.wolf.round}${points}`;
+		}
 		const game = view.sheeple;
 		if (!game || !playing) return '';
 		const { goal } = view.settings as SheepleSettings;
@@ -120,7 +134,9 @@
 		<span class="wide">{GAMES[view.game].name}</span>
 	</div>
 	<span class="label">
-		{#if label}
+		{#if label && !scored}
+			<span class="wide">Room {view.code} ·</span> {label}
+		{:else if label}
 			<span class="wide">Room {view.code} ·</span>
 			<button type="button" class="wool" title="Scoreboard" onclick={openScores}>
 				{label}
@@ -146,7 +162,7 @@
 	<div class="sheet" bind:this={sheet} tabindex="-1" role="dialog" aria-label="Menu">
 		{#if !panel}
 			<div class="who">{isHost ? "You're the host" : `You're playing as ${me?.name}`}</div>
-			{#if view.sheeple && playing}{@render item('Scoreboard', () => show('scores'))}{/if}
+			{#if scored}{@render item('Scoreboard', () => show('scores'))}{/if}
 			{@render item('Invite friends', () => show('invite'))}
 			{@render item('Players', () => show('players'))}
 			{@render item('How to play', () => show('how'))}
@@ -156,7 +172,7 @@
 			{@render item('Leave game', () => show('leave'), true)}
 			{#if isHost}
 				<div class="who">Host only</div>
-				{#if inRound}{@render item('Skip this question', () => show('skip'))}{/if}
+				{#if inRound}{@render item(TITLES.skip, () => show('skip'))}{/if}
 				{#if playing}{@render item('End game', () => show('end'), true)}{/if}
 				{@render item('Close room', () => show('close'), true)}
 			{/if}
@@ -164,14 +180,18 @@
 			<button type="button" class="menu-back" onclick={() => show(null)}>Back to menu</button>
 			<h2>{TITLES[panel]}</h2>
 			{#if panel === 'scores'}
-				<p>First to {(view.settings as SheepleSettings).goal} wool wins.</p>
+				<p>
+					{wolf
+						? 'Points add up until the host ends the game.'
+						: `First to ${(view.settings as SheepleSettings).goal} wool wins.`}
+				</p>
 				{#each scores as p (p.id)}
 					<div class="player score">
 						<span>
 							{p.id === view.you ? 'You' : p.name}
 							{#if view.sheeple && p.id === sheepNow(view.sheeple)}<small>Black Sheep</small>{/if}
 						</span>
-						<b>{p.score} wool</b>
+						<b>{p.score} {wolf ? (p.score === 1 ? 'point' : 'points') : 'wool'}</b>
 					</div>
 				{/each}
 			{:else if panel === 'invite'}

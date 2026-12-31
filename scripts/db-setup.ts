@@ -1,5 +1,5 @@
 // npm run db:setup
-// Creates the tables and loads the questions. Uses local.db unless TURSO_DATABASE_URL is set. Safe to run twice.
+// Creates the tables and loads the questions and words. Uses local.db unless TURSO_DATABASE_URL is set. Safe to run twice.
 import { createClient } from '@libsql/client';
 import { SETUP } from '../src/lib/server/schema.ts';
 
@@ -12,6 +12,8 @@ const { rows } = await db.execute(
 );
 console.log(`Database ready (${url.startsWith('file:') ? url : 'Turso'}).`);
 console.log(`Tables: ${rows.map((r) => r.name).join(', ')}`);
-const count = await db.execute('SELECT count(*) AS n FROM questions');
-console.log(`Questions: ${count.rows[0].n}`);
+for (const table of ['questions', 'words']) {
+	const count = await db.execute(`SELECT count(*) AS n FROM ${table}`);
+	console.log(`${table}: ${count.rows[0].n}`);
+}
 db.close();

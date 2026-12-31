@@ -14,6 +14,7 @@ export const isCode = (code: string) =>
 	code.length === 4 && [...code].every((c) => CODE_LETTERS.includes(c));
 
 export const ANSWER_MAX = 40;
+export const CHAT_MAX = 200;
 
 /** Tidy text, or null if it is empty or too long. */
 export function cleanText(value: unknown, max: number): string | null {

@@ -1,0 +1,463 @@
+// The rules of Wolf in the Wool, online and in person. Plain TypeScript, like engine.ts.
+import { ANSWER_MAX, CHAT_MAX, cleanText } from './names.ts';
+import { byJoined, inRoom, isConnected, levelScores, nextInTurn } from './players.ts';
+import { startProblem, type WolfSettings } from './settings.ts';
+import { dueAt } from './sheeple.ts';
+import type {
+	HostAction,
+	Phase,
+	Player,
+	Room,
+	Step,
+	Submission,
+	Viewer,
+	WolfCard,
+	WolfGame,
+	WolfView,
+	Word
+} from './types.ts';
+
+export const GUESS_TIME = 30;
+
+/** Only the letters, for comparing clues and guesses with the word. */
+export const letters = (text: string) =>
+	text
+		.normalize('NFKD')
+		.toLowerCase()
+		.replace(/[^\p{L}]/gu, '');
+export const givesAway = (clue: string, word: string) => letters(clue).includes(letters(word));
+
+// ---- Who is out, and points ----
+
+/** As many people go out as there are wolves. Anyone level with the next person down stays in. */
+export function whoIsOut(votes: string[], places: number): string[] {
+	const counts = new Map<string, number>();
+	for (const id of votes) counts.set(id, (counts.get(id) ?? 0) + 1);
+	const order = [...counts].sort((a, b) => b[1] - a[1]);
+	const line = order[places]?.[1] ?? 0;
+	return order.slice(0, places).flatMap(([id, n]) => (n > line ? [id] : []));
+}
+
+export function pointsFor(
+	game: Pick<WolfGame, 'playing' | 'wolves' | 'caught' | 'right'>
+): Record<string, number> {
+	const { playing, wolves, caught, right } = game;
+	const beaten = caught.filter((id) => !right.includes(id));
+	return Object.fromEntries(
+		playing.map((id) => [id, !wolves.includes(id) ? beaten.length : beaten.includes(id) ? 0 : 2])
+	);
+}
+
+/** Shows the word and adds the points. */
+function toResult(room: Room, players: Player[], game: WolfGame, scored: boolean): Step {
+	const { scores } = room.state;
+	const plus = scored ? pointsFor(game) : {};
+	const added = players
+		.filter((p) => plus[p.id])
+		.map((p) => [p.id, (scores[p.id] ?? 0) + plus[p.id]] as const);
+	return goTo(
+		{ ...room, state: { ...room.state, scores: { ...scores, ...Object.fromEntries(added) } } },
+		'result',
+		{ ...game, plus }
+	);
+}
+
+// ---- Moving between phases ----
+
+const goTo = (
+	room: Room,
+	phase: Phase,
+	game: Partial<WolfGame>,
+	phaseEndsAt: number | null = null
+): Step => ({
+	state: { ...room.state, phase, wolf: { ...room.state.wolf!, ...game } },
+	phaseId: room.phaseId + 1,
+	phaseEndsAt
+});
+const settingsOf = (room: Room) => room.state.settings as WolfSettings;
+const endsAt = (now: number, seconds: number) => (seconds ? now + seconds * 1000 : null);
+
+export function newWord(
+	room: Room,
+	players: Player[],
+	draw: Word,
+	now: number,
+	kind: 'first' | 'next' | 'skip'
+): Step | { error: string } {
+	const { state } = room;
+	const settings = settingsOf(room);
+	const live = settings.mode === 'live';
+	const here = inRoom(players).sort(byJoined);
+	// Online, people who have dropped sit out until they are back. In person, phones just lock.
+	const ready = here.filter((p) => live || isConnected(p, now));
+	const error = startProblem('wolf', settings, ready.length);
+	if (error) return { error: ready.length < here.length ? `${error} Some players aren't connected.` : error };
+
+	const last = kind === 'first' ? null : (state.wolf ?? null);
+	const first = nextInTurn(players, ready, last?.playing[0], kind === 'skip');
+	const at = ready.indexOf(first);
+	const playing = [...ready.slice(at), ...ready.slice(0, at)].map((p) => p.id);
+	const wolves = ready
+		.map((p, i) => ({ id: p.id, roll: draw.dice[i] }))
+		.sort((a, b) => a.roll - b.roll)
+		.slice(0, settings.wolves)
+		.map((w) => w.id);
+	const game: WolfGame = {
+		deal: (state.wolf?.deal ?? 0) + 1,
+		round: last ? last.round + (kind === 'next' ? 1 : 0) : 1,
+		word: draw.word,
+		category: draw.category,
+		hint: draw.hint,
+		sees: settings.sees,
+		know: settings.wolvesKnow,
+		rounds: settings.rounds,
+		playing,
+		names: Object.fromEntries(ready.map((p) => [p.id, p.name])),
+		wolves,
+		given:
+			settings.sees === 'word'
+				? Object.fromEntries(wolves.map((id, i) => [id, draw.wolfWords[i]]))
+				: {},
+		clueRound: 1,
+		speaker: null,
+		clues: {},
+		votes: {},
+		hidden: false,
+		spoken: [],
+		out: [],
+		caught: [],
+		right: [],
+		guesses: {},
+		plus: {}
+	};
+	return {
+		state: {
+			...state,
+			scores: levelScores(last ? state.scores : {}, here),
+			phase: live ? 'spoken' : 'word',
+			wolf: game,
+			used: [...(draw.again ? [] : (state.used ?? [])), draw.id]
+		},
+		phaseId: room.phaseId + 1,
+		phaseEndsAt: null
+	};
+}
+
+const BEFORE_VOTES_COUNT: Phase[] = ['word', 'clue', 'said', 'talk', 'vote', 'spoken', 'point'];
+/** True when a wolf has left or been removed mid-round, so everyone needs a new word. */
+export const wolfGone = ({ state }: Room, players: Player[]) =>
+	!!state.wolf &&
+	BEFORE_VOTES_COUNT.includes(state.phase) &&
+	state.wolf.wolves.some((id) => !inRoom(players).some((p) => p.id === id));
+
+/** The next person to give a clue, passing over anyone who has left. */
+function toTurn(room: Room, players: Player[], game: WolfGame, from: number, now: number): Step {
+	const here = inRoom(players).map((p) => p.id);
+	const speaker = game.playing.slice(from).find((id) => here.includes(id));
+	if (!speaker) return goTo(room, 'said', { ...game, speaker: null });
+	return goTo(room, 'clue', { ...game, speaker }, endsAt(now, settingsOf(room).clueTime));
+}
+
+const toVote = (room: Room, now: number) =>
+	goTo(room, 'vote', {}, endsAt(now, settingsOf(room).voteTime));
+
+interface Vote {
+	picks: string[];
+	locked: boolean;
+}
+const own = (subs: Submission[], item: string) => subs.filter((s) => s.item === item);
+const votesIn = (subs: Submission[]) => own(subs, 'vote').filter((s) => (s.value as Vote).locked);
+
+function afterVote(room: Room, players: Player[], subs: Submission[], now: number): Step {
+	const game = room.state.wolf!;
+	const votes = Object.fromEntries(own(subs, 'vote').map((s) => [s.player, (s.value as Vote).picks]));
+	const out = whoIsOut(Object.values(votes).flat(), game.wolves.length);
+	const caught = out.filter((id) => game.wolves.includes(id));
+	const next = { ...game, votes, out, caught };
+	if (!caught.length) return toResult(room, players, next, true);
+	return goTo(room, 'guess', next, endsAt(now, GUESS_TIME));
+}
+
+function afterGuess(room: Room, players: Player[], subs: Submission[]): Step {
+	const game = room.state.wolf!;
+	const guesses = Object.fromEntries(
+		game.caught.map((id) => {
+			const sent = own(subs, 'guess').find((s) => s.player === id);
+			return [id, sent ? String(sent.value) : null];
+		})
+	);
+	const right = game.caught.filter((id) => letters(guesses[id] ?? '') === letters(game.word));
+	return toResult(room, players, { ...game, guesses, right }, true);
+}
+
+/** Timers, and everyone having done their part. */
+export function advanceWolf(
+	room: Room,
+	players: Player[],
+	subs: Submission[],
+	now: number
+): Step | null {
+	const { phase, wolf: game } = room.state;
+	if (!game) return null;
+	const due = dueAt(room);
+	const timeUp = due !== null && now >= due;
+	const here = inRoom(players);
+	// With a timer, someone who dropped has until it runs out. Without one, nobody waits for them.
+	const awaited = (ids: string[]) =>
+		here.filter((p) => ids.includes(p.id) && (due !== null || isConnected(p, now)));
+	const allIn = (ids: string[], sent: Submission[]) =>
+		awaited(ids).every((p) => sent.some((s) => s.player === p.id));
+
+	switch (phase) {
+		case 'word': {
+			const ready = own(subs, 'ready');
+			return ready.length && allIn(game.playing, ready) ? toTurn(room, players, game, 0, now) : null;
+		}
+		case 'clue': {
+			const id = game.speaker!;
+			const clue = own(subs, 'clue').find((s) => s.player === id);
+			if (!clue && !timeUp && awaited([id]).length) return null;
+			const mine = [...(game.clues[id] ?? [])];
+			// Someone who was away for an earlier clue round has a gap to fill.
+			while (mine.length < game.clueRound - 1) mine.push(null);
+			mine[game.clueRound - 1] = clue ? String(clue.value) : null;
+			const next = { ...game, clues: { ...game.clues, [id]: mine } };
+			return toTurn(room, players, next, game.playing.indexOf(id) + 1, now);
+		}
+		case 'talk':
+			return timeUp ? toVote(room, now) : null;
+		case 'vote': {
+			const sent = votesIn(subs);
+			if (!timeUp && !(sent.length && allIn(game.playing, sent))) return null;
+			return afterVote(room, players, subs, now);
+		}
+		case 'guess':
+			return timeUp || allIn(game.caught, own(subs, 'guess')) ? afterGuess(room, players, subs) : null;
+		default:
+			return null;
+	}
+}
+
+// ---- What the host can do ----
+
+/** Everyone still here who can be voted for. */
+const suspects = (game: WolfGame, players: Player[]) =>
+	inRoom(players).filter((p) => game.playing.includes(p.id)).map((p) => p.id);
+function spokenLimits(game: WolfGame, players: Player[]) {
+	const n = suspects(game, players).length;
+	return { most: n * game.wolves.length, each: n - 1 };
+}
+
+export function wolfAction(
+	room: Room,
+	players: Player[],
+	action: HostAction,
+	now: number,
+	draw?: Word
+): Step | { error: string } {
+	const { state } = room;
+	const { phase } = state;
+	const same = { state };
+	if (action.type === 'start') return newWord(room, players, draw!, now, 'first');
+	const game = state.wolf;
+	if (!game) return same;
+	const keep = (changes: Partial<WolfGame>) => ({ state: { ...state, wolf: { ...game, ...changes } } });
+
+	switch (action.type) {
+		case 'goOn': {
+			const clueRound = game.clueRound + 1;
+			const more = clueRound <= game.rounds;
+			if (phase === 'word') return toTurn(room, players, game, 0, now);
+			if (phase === 'said') {
+				if (more) return toTurn(room, players, { ...game, clueRound }, 0, now);
+				const { talkTime } = settingsOf(room);
+				return talkTime ? goTo(room, 'talk', {}, endsAt(now, talkTime)) : toVote(room, now);
+			}
+			if (phase === 'spoken') return more ? goTo(room, 'spoken', { clueRound }) : goTo(room, 'point', {});
+			if (phase === 'point') {
+				const out = whoIsOut(game.spoken, game.wolves.length);
+				return goTo(room, 'reveal', { out, caught: out.filter((id) => game.wolves.includes(id)) });
+			}
+			return same;
+		}
+		case 'toVote':
+			return phase === 'talk' ? toVote(room, now) : same;
+		case 'hide':
+		case 'show':
+			return phase === 'spoken' || phase === 'point' ? keep({ hidden: action.type === 'hide' }) : same;
+		case 'addVote': {
+			if (phase !== 'point' || !suspects(game, players).includes(action.player)) return same;
+			const { most, each } = spokenLimits(game, players);
+			if (game.spoken.length >= most) return { error: 'Every vote is in.' };
+			if (game.spoken.filter((id) => id === action.player).length >= each)
+				return { error: "Nobody can vote for themselves, so that's the most they can get." };
+			return keep({ spoken: [...game.spoken, action.player] });
+		}
+		case 'undoVote':
+			return phase === 'point' && game.spoken.length ? keep({ spoken: game.spoken.slice(0, -1) }) : same;
+		case 'gotIt': {
+			if (phase !== 'reveal' || !game.caught.includes(action.player)) return same;
+			const others = game.right.filter((id) => id !== action.player);
+			return keep({ right: action.on ? [...others, action.player] : others });
+		}
+		case 'showWord':
+			if (phase !== 'reveal') return same;
+			return toResult(room, players, game, settingsOf(room).keepScore && game.spoken.length > 0);
+		case 'next':
+			return phase === 'result' ? newWord(room, players, draw!, now, 'next') : same;
+		case 'skip':
+			if (phase === 'lobby' || phase === 'result') return same;
+			return newWord(room, players, draw!, now, 'skip');
+		case 'end':
+			return phase === 'lobby' ? same : toLobby(room);
+		default:
+			return { error: 'Unknown action.' };
+	}
+}
+
+const toLobby = (room: Room): Step => ({
+	state: { ...room.state, phase: 'lobby', scores: {}, wolf: null },
+	phaseId: room.phaseId + 1,
+	phaseEndsAt: null
+});
+
+/** Takes a removed player's spoken votes away. The rest of the round copes with them being gone. */
+export const forgetInWolf = (game: WolfGame | null | undefined, id: string) =>
+	game ? { ...game, spoken: game.spoken.filter((v) => v !== id) } : null;
+
+// ---- What players send in ----
+
+/** Checks something a player sent in. Null means it came too late, and is ignored. */
+export function readWolfSubmission(
+	room: Room,
+	players: Player[],
+	subs: Submission[],
+	player: string,
+	body: Record<string, unknown>
+): { item: string; value: unknown } | { error: string } | null {
+	const { phase, wolf: game } = room.state;
+	if (!game?.playing.includes(player) || body.phaseId !== room.phaseId) return null;
+	const already = (item: string) => own(subs, item).some((s) => s.player === player);
+	switch (body.type) {
+		case 'ready':
+			return phase === 'word' ? { item: 'ready', value: true } : null;
+		case 'clue': {
+			if (phase !== 'clue' || game.speaker !== player || already('clue')) return null;
+			const text = cleanText(body.text, ANSWER_MAX);
+			if (!text) return { error: `Your clue needs 1 to ${ANSWER_MAX} characters.` };
+			// Never say this to a wolf: it would give the word away.
+			if (!game.wolves.includes(player) && givesAway(text, game.word))
+				return { error: "You can't use the secret word." };
+			return { item: 'clue', value: text };
+		}
+		case 'say': {
+			if (phase !== 'talk') return null;
+			const text = cleanText(body.text, CHAT_MAX);
+			return text ? { item: 'say', value: text } : { error: `Messages can have up to ${CHAT_MAX} characters.` };
+		}
+		case 'vote': {
+			if (phase !== 'vote' || votesIn(subs).some((s) => s.player === player)) return null;
+			const others = suspects(game, players).filter((id) => id !== player);
+			const need = Math.min(game.wolves.length, others.length);
+			const picks = Array.isArray(body.picks) ? [...new Set(body.picks as unknown[])] : [];
+			if (!picks.length || picks.length > need || !picks.every((id) => others.includes(id as string)))
+				return { error: 'Pick again. Someone may have left.' };
+			// Too few only counts when time runs out.
+			return { item: 'vote', value: { picks, locked: picks.length === need } };
+		}
+		case 'guess': {
+			if (phase !== 'guess' || !game.caught.includes(player) || already('guess')) return null;
+			const text = cleanText(body.text, ANSWER_MAX);
+			return text ? { item: 'guess', value: text } : { error: `Your guess needs 1 to ${ANSWER_MAX} characters.` };
+		}
+	}
+	return null;
+}
+
+// ---- What one screen may see ----
+
+function cardOf(game: WolfGame, me: string | null, ended: boolean): WolfCard | null {
+	if (!me || !game.playing.includes(me) || (game.hidden && !ended)) return null;
+	if (!game.wolves.includes(me)) return { role: 'sheep', word: game.word, category: game.category };
+	return {
+		role: 'wolf',
+		...(game.sees === 'category' && { category: game.category }),
+		...(game.sees === 'hint' && { hint: game.hint }),
+		...(game.sees === 'word' && { given: game.given[me] }),
+		...(game.know && { others: game.wolves.filter((id) => id !== me) })
+	};
+}
+
+export function wolfView(
+	{ state }: Room,
+	players: Player[],
+	subs: Submission[],
+	viewer: Viewer
+): WolfView | null {
+	const { phase, wolf: game } = state;
+	if (!game || phase === 'lobby') return null;
+	const me = viewer === 'tv' ? null : viewer.player;
+	const mine = (item: string) => own(subs, item).find((s) => s.player === me)?.value;
+	const from = (sent: Submission[]) => sent.map((s) => s.player);
+	const ended = phase === 'reveal' || phase === 'result';
+	return {
+		deal: game.deal,
+		round: game.round,
+		rounds: game.rounds,
+		wolfCount: game.wolves.length,
+		know: game.know,
+		playing: game.playing,
+		names: {
+			...game.names,
+			...Object.fromEntries(
+				players.filter((p) => game.playing.includes(p.id)).map((p) => [p.id, p.name])
+			)
+		},
+		card: cardOf(game, me, ended),
+		hidden: game.hidden && !ended,
+		clueRound: game.clueRound,
+		speaker: game.speaker,
+		clues: game.clues,
+		ready: phase === 'word' ? from(own(subs, 'ready')) : null,
+		chat:
+			phase === 'talk'
+				? subs
+						.filter((s) => s.item.startsWith('say:'))
+						.map((s) => ({ id: s.item, player: s.player, text: String(s.value) }))
+				: null,
+		// Only who is in. Nobody else's vote goes out until voting ends.
+		voting:
+			phase === 'vote'
+				? { voted: from(votesIn(subs)), mine: (mine('vote') as Vote | undefined)?.picks ?? null }
+				: null,
+		guessing:
+			phase === 'guess'
+				? {
+						caught: game.caught,
+						done: from(own(subs, 'guess')),
+						mine: (mine('guess') as string | undefined) ?? null
+					}
+				: null,
+		counts: phase === 'point' ? countsView(game, players) : null,
+		reveal: ended
+			? {
+					wolves: game.wolves,
+					out: game.out,
+					caught: game.caught,
+					right: game.right,
+					voted: game.spoken.length > 0 || Object.keys(game.votes).length > 0
+				}
+			: null,
+		result:
+			phase === 'result'
+				? { word: game.word, votes: game.votes, guesses: game.guesses, plus: game.plus }
+				: null
+	};
+}
+
+function countsView(game: WolfGame, players: Player[]): WolfView['counts'] {
+	const by = Object.fromEntries(
+		game.playing.map((id) => [id, game.spoken.filter((v) => v === id).length])
+	);
+	return { by, total: game.spoken.length, most: spokenLimits(game, players).most };
+}

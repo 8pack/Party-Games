@@ -1,23 +1,23 @@
 // Rooms in the database. Every write is safe when several server copies act at once.
 import { randomInt, randomUUID } from 'node:crypto';
 import type { InStatement, Row } from '@libsql/client';
-import { addNotice, advance, applyHostAction } from '../game/engine.ts';
+import { addNotice, advance, applyHostAction, needsDraw, readSubmission } from '../game/engine.ts';
 import { CODE_LETTERS, sameName } from '../game/names.ts';
 import { inRoom, isConnected } from '../game/players.ts';
-import { defaultSheeple, defaultWolf, type GameId } from '../game/settings.ts';
-import { readSubmission } from '../game/sheeple.ts';
-import type { HostAction, Player, Question, Room, Step, Submission } from '../game/types.ts';
+import { defaultSheeple, defaultWolf, MAX_PLAYERS, type GameId } from '../game/settings.ts';
+import type { Draw, HostAction, Player, Room, Step, Submission } from '../game/types.ts';
 import { db } from './db.ts';
 
 export interface Snapshot {
 	room: Room;
 	players: Player[];
-	/** What players sent in during the current phase. */
+	/** What players sent in during the current phase. Chat messages come last, in order. */
 	subs: Submission[];
 }
 
 const DAY = 24 * 60 * 60_000;
 const TRIES = 8;
+const CHAT_SHOWN = 80;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const isClash = (error: unknown) =>
 	String((error as { code?: string })?.code ?? error).includes('CONSTRAINT');
@@ -52,7 +52,7 @@ const toPlayer = (r: Row): Player => ({
 });
 
 export async function loadRoom(code: string): Promise<Snapshot | null> {
-	const [rooms, players, subs] = await (
+	const [rooms, players, subs, chat] = await (
 		await db()
 	).batch(
 		[
@@ -62,6 +62,11 @@ export async function loadRoom(code: string): Promise<Snapshot | null> {
 				sql: `SELECT player_id, item, value FROM submissions WHERE room_code = ?
 					AND phase_id = (SELECT phase_id FROM rooms WHERE code = ?)`,
 				args: [code, code]
+			},
+			{
+				sql: `SELECT id, player_id, text FROM messages WHERE room_code = ?
+					AND phase_id = (SELECT phase_id FROM rooms WHERE code = ?) ORDER BY id DESC LIMIT ?`,
+				args: [code, code, CHAT_SHOWN]
 			}
 		],
 		'read'
@@ -70,11 +75,18 @@ export async function loadRoom(code: string): Promise<Snapshot | null> {
 	return {
 		room: toRoom(rooms.rows[0]),
 		players: players.rows.map(toPlayer),
-		subs: subs.rows.map((r) => ({
-			player: String(r.player_id),
-			item: String(r.item),
-			value: JSON.parse(String(r.value))
-		}))
+		subs: [
+			...subs.rows.map((r) => ({
+				player: String(r.player_id),
+				item: String(r.item),
+				value: JSON.parse(String(r.value))
+			})),
+			...chat.rows.reverse().map((r) => ({
+				player: String(r.player_id),
+				item: `say:${r.id}`,
+				value: String(r.text)
+			}))
+		]
 	};
 }
 
@@ -110,7 +122,9 @@ export async function changeRoom(
 		if (!change) return false;
 		const { rev, version, phaseId, phaseEndsAt, lastActionAt } = snap.room;
 		const also = [...(change.also ?? [])];
-		if (change.phaseId) also.push({ sql: 'DELETE FROM submissions WHERE room_code = ?', args: [code] });
+		if (change.phaseId)
+			for (const table of ['submissions', 'messages'])
+				also.push({ sql: `DELETE FROM ${table} WHERE room_code = ?`, args: [code] });
 		const results = await (
 			await db()
 		).batch(
@@ -317,21 +331,26 @@ export async function wakeRoom(snap: Snapshot, now: number) {
 }
 
 /** Applies anything that is due. Safe for several server copies to call at once. */
-export const advanceRoom = (code: string, now: number) =>
-	changeRoom(code, now, ({ room, players, subs }) => {
-		const step = advance(room, players, subs, now);
+export async function advanceRoom(code: string, now: number) {
+	const first = await loadRoom(code);
+	const draw = first && needsDraw(first.room, first.players) ? await pick(first.room) : undefined;
+	return changeRoom(code, now, ({ room, players, subs }) => {
+		const step = advance(room, players, subs, now, draw);
 		return step && { ...step, byPlayer: false };
 	});
+}
 
 /** Reads the room, first moving it along if something is due. */
 export async function currentSnap(code: string, now: number): Promise<Snapshot | null> {
 	const snap = await loadRoom(code);
-	if (!snap || !advance(snap.room, snap.players, snap.subs, now)) return snap;
+	if (!snap) return null;
+	const { room, players, subs } = snap;
+	if (!needsDraw(room, players) && !advance(room, players, subs, now)) return snap;
 	await advanceRoom(code, now);
 	return loadRoom(code);
 }
 
-/** Saves an answer, vote or nudge. Returns an error to show, or null. */
+/** Saves an answer, clue, vote, message or nudge. Returns an error to show, or null. */
 export async function submit(
 	snap: Snapshot,
 	player: string,
@@ -339,7 +358,7 @@ export async function submit(
 	now: number
 ): Promise<string | null> {
 	const { code, phaseId } = snap.room;
-	const sent = readSubmission(snap.room, snap.subs, player, body);
+	const sent = readSubmission(snap.room, snap.players, snap.subs, player, body);
 	if (!sent) return null;
 	if ('error' in sent) return sent.error;
 	// Both only happen if the room is still in the phase the player saw.
@@ -347,12 +366,18 @@ export async function submit(
 		await db()
 	).batch(
 		[
-			{
-				sql: `INSERT INTO submissions (room_code, phase_id, player_id, item, value)
-					SELECT code, phase_id, ?, ?, ? FROM rooms WHERE code = ? AND phase_id = ?
-					ON CONFLICT DO UPDATE SET value = excluded.value`,
-				args: [player, sent.item, JSON.stringify(sent.value), code, phaseId]
-			},
+			sent.item === 'say'
+				? {
+						sql: `INSERT INTO messages (room_code, phase_id, player_id, text)
+							SELECT code, phase_id, ?, ? FROM rooms WHERE code = ? AND phase_id = ?`,
+						args: [player, String(sent.value), code, phaseId]
+					}
+				: {
+						sql: `INSERT INTO submissions (room_code, phase_id, player_id, item, value)
+							SELECT code, phase_id, ?, ?, ? FROM rooms WHERE code = ? AND phase_id = ?
+							ON CONFLICT DO UPDATE SET value = excluded.value`,
+						args: [player, sent.item, JSON.stringify(sent.value), code, phaseId]
+					},
 			{
 				sql: `UPDATE rooms SET version = version + 1, last_action_at = ?
 					WHERE code = ? AND phase_id = ?`,
@@ -364,22 +389,36 @@ export async function submit(
 	return null;
 }
 
-/** A random question this room hasn't had. Once all have been used, they start over. */
-async function pickQuestion(used: number[] = []): Promise<Question> {
+/** A random question or word this room hasn't had. Once all have been used, they start over. */
+async function pick({ game, state: { used = [] } }: Room): Promise<Draw> {
 	const client = await db();
-	const pick = async (skip: number[]) => {
+	const table = game === 'wolf' ? 'words' : 'questions';
+	const find = async (skip: number[]) => {
 		const { rows } = await client.execute({
-			sql: `SELECT id, text FROM questions WHERE id NOT IN (SELECT value FROM json_each(?))
+			sql: `SELECT * FROM ${table} WHERE id NOT IN (SELECT value FROM json_each(?))
 				ORDER BY random() LIMIT 1`,
 			args: [JSON.stringify(skip)]
 		});
-		return rows[0] && { id: Number(rows[0].id), text: String(rows[0].text) };
+		return rows[0];
 	};
-	const fresh = await pick(used);
-	if (fresh) return fresh;
-	const question = await pick(used.slice(-1));
-	if (!question) throw new Error('There are no questions. Run npm run db:setup');
-	return { ...question, again: true };
+	const fresh = await find(used);
+	const row = fresh ?? (await find(used.slice(-1)));
+	if (!row) throw new Error(`There are no ${table}. Run npm run db:setup`);
+	const about = { id: Number(row.id), again: !fresh };
+	if (game === 'sheeple') return { ...about, text: String(row.text) };
+	const roll = () => randomInt(2 ** 40);
+	const wolfWords = (JSON.parse(String(row.wolf_words)) as string[])
+		.map((word) => ({ word, at: roll() }))
+		.sort((x, y) => x.at - y.at)
+		.map((w) => w.word);
+	return {
+		...about,
+		word: String(row.word),
+		category: String(row.category),
+		hint: String(row.hint),
+		wolfWords,
+		dice: Array.from({ length: MAX_PLAYERS }, roll)
+	};
 }
 
 export async function stayAwake(code: string, now: number) {
@@ -444,9 +483,8 @@ export async function hostAction(
 	seenPhase?: number
 ): Promise<string | null> {
 	let problem: string | null = null;
-	const question = ['start', 'next', 'skip'].includes(action.type)
-		? await pickQuestion((await loadRoom(code))?.room.state.used)
-		: undefined;
+	const before = ['start', 'next', 'skip'].includes(action.type) ? await loadRoom(code) : null;
+	const draw = before ? await pick(before.room) : undefined;
 	await changeRoom(code, now, ({ room, players, subs }) => {
 		problem = null;
 		// Checked on every try: hosting may have passed on since the button was drawn.
@@ -455,7 +493,7 @@ export async function hostAction(
 			return null;
 		}
 		if (seenPhase !== undefined && seenPhase !== room.phaseId) return null;
-		const result = applyHostAction(room, players, subs, action, now, question);
+		const result = applyHostAction(room, players, subs, action, now, draw);
 		if ('error' in result) {
 			problem = result.error;
 			return null;
@@ -466,6 +504,7 @@ export async function hostAction(
 		if (gone)
 			also.push(
 				{ sql: 'DELETE FROM submissions WHERE room_code = ? AND player_id = ?', args: [code, gone] },
+				{ sql: 'DELETE FROM messages WHERE room_code = ? AND player_id = ?', args: [code, gone] },
 				{ sql: 'DELETE FROM players WHERE room_code = ? AND id = ?', args: [code, gone] }
 			);
 		if (unvote)

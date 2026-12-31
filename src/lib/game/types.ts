@@ -1,6 +1,25 @@
-import type { GameId, SheepleSettings, WolfSettings } from './settings.ts';
+import type { GameId, SheepleSettings, WolfSees, WolfSettings } from './settings.ts';
 
-export type Phase = 'lobby' | 'answer' | 'match' | 'vote' | 'results' | 'live' | 'tie' | 'over';
+export type Phase =
+	| 'lobby'
+	// Sheeple. Both games have a 'vote'.
+	| 'answer'
+	| 'match'
+	| 'vote'
+	| 'results'
+	| 'live' // in person
+	| 'tie'
+	| 'over'
+	// Wolf in the Wool
+	| 'word' // looking at your card
+	| 'clue' // one player's turn
+	| 'said' // a clue round is done
+	| 'talk'
+	| 'guess' // caught wolves guess the word
+	| 'spoken' // in person: clues out loud
+	| 'point' // in person: the host counts the votes
+	| 'reveal' // in person: the wolves, but not the word yet
+	| 'result';
 
 /** One row a player sent in during the current phase: an answer, a vote or a nudge. */
 export interface Submission {
@@ -15,6 +34,20 @@ export interface Question {
 	/** True when every question has been used and they start over. */
 	again?: boolean;
 }
+
+export interface Word {
+	id: number;
+	word: string;
+	category: string;
+	hint: string;
+	/** Words a wolf can say, already shuffled. */
+	wolfWords: string[];
+	/** Random numbers, one per player, that decide who the wolves are. */
+	dice: number[];
+	again?: boolean;
+}
+/** What the server picks at random for a new round. */
+export type Draw = Question | Word;
 
 export interface Answer {
 	player: string;
@@ -73,6 +106,41 @@ export interface SheepleGame {
 	end: { winner: { id: string; name: string } | null; rounds: number } | null;
 }
 
+export interface WolfGame {
+	/** Goes up with every new word, including skipped ones. */
+	deal: number;
+	round: number;
+	word: string;
+	category: string;
+	hint: string;
+	/** The settings this word was dealt with. */
+	sees: WolfSees;
+	know: boolean;
+	rounds: number;
+	/** Everyone in this round, in the order they give clues. */
+	playing: string[];
+	names: Record<string, string>;
+	wolves: string[];
+	/** Each wolf's own word to say, when that setting is on. */
+	given: Record<string, string>;
+	clueRound: number;
+	speaker: string | null;
+	/** By player, one for each clue round. Null means they gave none. */
+	clues: Record<string, (string | null)[]>;
+	votes: Record<string, string[]>;
+	/** In person: the host has hidden the word on every phone. */
+	hidden: boolean;
+	/** In person: each vote the host has tapped in, oldest first. */
+	spoken: string[];
+	out: string[];
+	caught: string[];
+	/** Caught wolves who guessed the word. */
+	right: string[];
+	guesses: Record<string, string | null>;
+	/** Points won with this word. */
+	plus: Record<string, number>;
+}
+
 /** Something that happened, shown briefly to everyone. `n` only ever goes up. */
 export interface Notice {
 	n: number;
@@ -99,6 +167,7 @@ export interface RoomState {
 	/** Questions this room has had, so none repeats until all have been used. */
 	used?: number[];
 	sheeple?: SheepleGame | null;
+	wolf?: WolfGame | null;
 }
 
 /** What a rule returns: the new state, and the new phase when it changes. */
@@ -171,6 +240,49 @@ export interface SheepleView {
 	end: SheepleGame['end'];
 }
 
+export type WolfCard =
+	| { role: 'sheep'; word: string; category: string }
+	| {
+			role: 'wolf';
+			/** Only what the settings allow. */
+			category?: string;
+			hint?: string;
+			given?: string;
+			others?: string[];
+	  };
+
+export interface WolfView {
+	deal: number;
+	round: number;
+	rounds: number;
+	/** How many wolves there are. Everyone knows this. */
+	wolfCount: number;
+	know: boolean;
+	playing: string[];
+	names: Record<string, string>;
+	/** Your own card. Null when you aren't in this round, or the host has hidden it. */
+	card: WolfCard | null;
+	hidden: boolean;
+	clueRound: number;
+	speaker: string | null;
+	clues: Record<string, (string | null)[]>;
+	/** Who has tapped "I'm ready". */
+	ready: string[] | null;
+	chat: { id: string; player: string; text: string }[] | null;
+	/** Online voting: who is in, and only your own vote. */
+	voting: { voted: string[]; mine: string[] | null } | null;
+	guessing: { caught: string[]; done: string[]; mine: string | null } | null;
+	/** In person: the votes called out so far. */
+	counts: { by: Record<string, number>; total: number; most: number } | null;
+	reveal: { wolves: string[]; out: string[]; caught: string[]; right: string[]; voted: boolean } | null;
+	result: {
+		word: string;
+		votes: Record<string, string[]>;
+		guesses: Record<string, string | null>;
+		plus: Record<string, number>;
+	} | null;
+}
+
 export type Standing = { winner: string } | { tie: string[] } | null;
 
 /** Exactly what one screen may see. */
@@ -189,6 +301,7 @@ export interface RoomView {
 	notices: Notice[];
 	hostChange: HostChange | null;
 	sheeple: SheepleView | null;
+	wolf: WolfView | null;
 }
 
 export type GoneReason = 'moved' | 'removed' | 'closed' | 'left';
@@ -206,18 +319,25 @@ export type HostAction =
 	| { type: 'undo' | 'apart'; id: string }
 	/** In person: who won wool, and who is the Black Sheep. */
 	| { type: 'wool' | 'sheep'; player: string; on: boolean }
+	/** Wolf in person: a vote called out, and whether a caught wolf guessed the word. */
+	| { type: 'addVote'; player: string }
+	| { type: 'gotIt'; player: string; on: boolean }
 	| { type: PlainAction };
 
 /** Host actions that need nothing else. */
 export const PLAIN_ACTIONS = [
 	'start', // the game, from the lobby
-	'goOn', // stop waiting for answers
+	'goOn', // stop waiting for answers, or start the next step of a Wolf round
 	'toVote',
 	'editMatches',
 	'closeVote',
 	'pause',
 	'resume',
 	'next', // after the results or the tie screen
+	'hide', // Wolf in person: the word, on every phone
+	'show',
+	'undoVote',
+	'showWord',
 	'skip',
 	'end',
 	'again' // back to the lobby

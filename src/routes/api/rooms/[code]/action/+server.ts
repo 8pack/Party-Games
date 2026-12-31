@@ -26,8 +26,11 @@ function readHostAction(body: Record<string, unknown>): HostAction | null {
 			return { type: body.type, player: text('player') };
 		case 'match':
 			return { type: 'match', a: text('a'), b: text('b') };
+		case 'addVote':
+			return { type: 'addVote', player: text('player') };
 		case 'wool':
 		case 'sheep':
+		case 'gotIt':
 			return { type: body.type, player: text('player'), on: body.on === true };
 		case 'undo':
 		case 'apart':
@@ -67,6 +70,10 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		case 'answer':
 		case 'vote':
 		case 'baa':
+		case 'ready':
+		case 'clue':
+		case 'say':
+		case 'guess':
 			failed = await submit(snap, seat.id, body, now);
 			break;
 		default: {

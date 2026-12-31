@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { copyText } from '#lib/client/copy.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
-	import { notReady } from '#lib/game/engine.ts';
 	import {
 		GAMES,
 		startProblem,
@@ -34,9 +33,7 @@
 	const isAway = (p: RoomView['players'][number]) => !p.connected && p.id !== view.you;
 	const wolf = $derived(view.game === 'wolf' ? (view.settings as WolfSettings) : null);
 	const live = $derived(view.settings.mode === 'live');
-	const problem = $derived(
-		startProblem(view.game, view.settings, view.players.length) ?? notReady(view.game)
-	);
+	const problem = $derived(startProblem(view.game, view.settings, view.players.length));
 	let starting = $state(false);
 	async function start() {
 		starting = true;

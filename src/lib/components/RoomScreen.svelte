@@ -20,6 +20,7 @@
 	import NoRoom from './NoRoom.svelte';
 	import Settings from './Settings.svelte';
 	import Round from './sheeple/Round.svelte';
+	import WolfRound from './wolf/Round.svelte';
 
 	let {
 		data
@@ -121,7 +122,7 @@
 	$effect(() => {
 		if (!view || view.phaseId === phase) return;
 		phase = view.phaseId;
-		if (view.phase === 'answer' || view.phase === 'live') screen = 'room';
+		if (['answer', 'live', 'word', 'spoken'].includes(view.phase)) screen = 'room';
 	});
 	// Keep the screen on during a game, where the browser allows it.
 	const playing = $derived(!!view && view.phase !== 'lobby' && !gone);
@@ -247,6 +248,8 @@
 				<EditPlayer {view} {link} ondone={() => (screen = 'room')} />
 			{:else if view.sheeple}
 				<Round {view} {link} {isHost} {say} />
+			{:else if view.wolf}
+				<WolfRound {view} {link} {isHost} {say} />
 			{:else}
 				<Lobby
 					{view}

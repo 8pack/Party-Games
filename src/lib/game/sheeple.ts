@@ -1,6 +1,6 @@
 // The rules of Sheeple online. Plain TypeScript, like engine.ts.
 import { ANSWER_MAX, cleanText } from './names.ts';
-import { byJoined, inRoom, isConnected } from './players.ts';
+import { byJoined, inRoom, isConnected, levelScores, nextInTurn } from './players.ts';
 import { GAMES, type SheepleSettings } from './settings.ts';
 import type {
 	Answer,
@@ -22,8 +22,7 @@ import type {
 
 /** Phones send what is typed at zero. This is how long the server waits for it. */
 export const GRACE = 2000;
-/** Votes are sent at the tap, so they need less. */
-const VOTE_GRACE = 500;
+const QUICK_GRACE = 500;
 const MAJORITY = 0.75;
 const MOST_BAAS = 30;
 
@@ -149,10 +148,12 @@ function voteSettled(room: Room, players: Player[], subs: Submission[], now: num
 }
 
 /** When the server acts on the timer: a moment after it reaches zero. */
-export const dueAt = (room: Room) =>
-	room.phaseEndsAt === null
-		? null
-		: room.phaseEndsAt + (room.state.phase === 'vote' ? VOTE_GRACE : GRACE);
+export const dueAt = ({ game, phaseEndsAt, state: { phase } }: Room) => {
+	if (phaseEndsAt === null) return null;
+	// Sheeple votes and chat messages are sent at the tap. Everything else is sent at zero.
+	const quick = phase === 'talk' || (phase === 'vote' && game === 'sheeple');
+	return phaseEndsAt + (quick ? QUICK_GRACE : GRACE);
+};
 
 // ---- Moving between phases ----
 
@@ -240,17 +241,8 @@ function newRound(
 		return { error: `Only ${ready.length} players are connected. Sheeple needs at least ${least}.` };
 
 	const last = kind === 'first' ? null : (state.sheeple ?? null);
-	const old = last ? state.scores : {};
-	const known = here.flatMap((p) => old[p.id] ?? []);
-	const lowest = known.length ? Math.min(...known) : 0;
-	// Late joiners start level with whoever is in last place. People who left keep their score.
-	const scores = { ...old, ...Object.fromEntries(here.map((p) => [p.id, old[p.id] ?? lowest])) };
-
-	const before = players.find((p) => p.id === last?.shepherd);
-	const shepherd =
-		kind === 'skip' && ready.some((p) => p.id === before?.id)
-			? before!
-			: ((before && ready.find((p) => p !== before && byJoined(p, before) > 0)) ?? ready[0]);
+	const scores = levelScores(last ? state.scores : {}, here);
+	const shepherd = nextInTurn(players, ready, last?.shepherd, kind === 'skip');
 	const seconds = (state.settings as SheepleSettings).answerTime;
 	const after = { ...state, scores };
 	const tied = last && standing(after, players);

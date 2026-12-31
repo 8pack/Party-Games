@@ -1,0 +1,461 @@
+import { describe, expect, it } from 'vitest';
+import { advance, applyHostAction, needsDraw, readSubmission, viewFor } from './engine.ts';
+import { defaultWolf, type WolfSettings } from './settings.ts';
+import type { HostAction, PlainAction, Player, Room, Step, Submission, Word } from './types.ts';
+import { pointsFor, whoIsOut } from './wolf.ts';
+
+const WORD = 'Zandcastle';
+const CATEGORY = 'Beachcat';
+const HINT = 'Vaguehint';
+
+/** A room played with the rules alone. a is the host. The wolves are chosen by name. */
+class Table {
+	now = 1_000_000;
+	players: Player[];
+	subs: Submission[] = [];
+	room: Room;
+	error = '';
+	private dealt = 0;
+	private said = 0;
+
+	constructor(size: number, public wolves: string, settings: Partial<WolfSettings> = {}) {
+		this.players = [...'abcdefghijklmnopqrst'].slice(0, size).map((id, i) => ({
+			id, name: `Name-${id}`, colour: 0, deviceHash: `device-${id}`, joinedAt: i, lastSeen: this.now, leftAt: null
+		}));
+		this.room = {
+			code: 'BCDF', game: 'wolf', phaseId: 1, rev: 1, version: 1, phaseEndsAt: null,
+			lastActionAt: 0, createdAt: 0,
+			state: {
+				phase: 'lobby', settings: { ...defaultWolf(), wolves: wolves.length, ...settings }, hostId: 'a',
+				scores: {}, notices: [], hostChange: null, awakeAt: 0
+			}
+		};
+	}
+	get game() { return this.room.state.wolf!; }
+	get phase() { return this.room.state.phase; }
+	get scores() { return this.room.state.scores; }
+	find = (id: string) => this.players.find((p) => p.id === id)!;
+
+	private draw(): Word {
+		const n = ++this.dealt;
+		const live = this.room.state.settings.mode === 'live';
+		const ready = this.players.filter((p) => !p.leftAt && (live || this.now - p.lastSeen < 40_000));
+		return {
+			id: n, word: n === 1 ? WORD : `Word${'xyzvw'[n % 5]}`, category: CATEGORY, hint: HINT,
+			wolfWords: [...'abcdefghi'].map((c) => `Given${c}`),
+			dice: ready.map((p) => (this.wolves.includes(p.id) ? this.wolves.indexOf(p.id) : 100))
+		};
+	}
+	private apply(step: Step) {
+		if (step.phaseId) this.subs = [];
+		this.room = {
+			...this.room, state: step.state, phaseId: step.phaseId ?? this.room.phaseId,
+			phaseEndsAt: step.phaseEndsAt === undefined ? this.room.phaseEndsAt : step.phaseEndsAt
+		};
+	}
+	host(action: HostAction | PlainAction) {
+		const act = typeof action === 'string' ? { type: action } : action;
+		const result = applyHostAction(this.room, this.players, this.subs, act, this.now, this.draw());
+		this.error = 'error' in result ? result.error : '';
+		if ('error' in result) return this;
+		this.apply(result);
+		if (result.remove) this.players = this.players.filter((p) => p.id !== result.remove);
+		return this;
+	}
+	/** Moves time on. Everyone not in `away` stays connected. */
+	wait(ms = 0, away = '') {
+		this.now += ms;
+		for (const p of this.players) if (!away.includes(p.id)) p.lastSeen = this.now;
+		const draw = needsDraw(this.room, this.players) ? this.draw() : undefined;
+		const step = advance(this.room, this.players, this.subs, this.now, draw);
+		if (step) this.apply(step);
+		return !!step;
+	}
+	send(player: string, body: Record<string, unknown>) {
+		const sent = readSubmission(this.room, this.players, this.subs, player, { phaseId: this.room.phaseId, ...body });
+		if (sent && !('error' in sent)) {
+			const item = sent.item === 'say' ? `say:${++this.said}` : sent.item;
+			this.subs = this.subs.filter((s) => s.player !== player || s.item !== item);
+			this.subs.push({ player, item, value: sent.value });
+		}
+		return sent;
+	}
+	ready() {
+		for (const id of this.game.playing) this.send(id, { type: 'ready' });
+		this.wait();
+		return this;
+	}
+	/** Everyone gives a clue, for one round. */
+	clues(text = 'clue') {
+		while (this.phase === 'clue') {
+			this.send(this.game.speaker!, { type: 'clue', text: `${text} ${this.game.speaker}` });
+			this.wait();
+		}
+		return this;
+	}
+	/** Straight to the vote. */
+	toVote() {
+		this.ready().clues();
+		while (this.phase === 'said') this.host('goOn').clues();
+		if (this.phase === 'talk') this.host('toVote');
+		return this;
+	}
+	/** 'b' or 'bc' per player, in the order they joined. */
+	vote(...picks: string[]) {
+		picks.forEach((p, i) => p && this.send(this.players[i].id, { type: 'vote', picks: [...p] }));
+		this.wait();
+		return this;
+	}
+	guess = (id: string, text: string) => {
+		this.send(id, { type: 'guess', text });
+		this.wait();
+		return this;
+	};
+	view = (id: string) => viewFor(this.room, this.players, this.subs, { player: id }, this.now);
+}
+const start = (size: number, wolves: string, settings?: Partial<WolfSettings>) =>
+	new Table(size, wolves, settings).host('start');
+
+describe('who is out', () => {
+	const out = (votes: string, places: number) => whoIsOut([...votes], places).join('');
+	it('is whoever has the most votes, unless they are level', () => {
+		expect(out('bbc', 1)).toBe('b');
+		expect(out('bbcc', 1)).toBe('');
+		expect(out('', 1)).toBe('');
+	});
+	it('keeps in anyone level with the next person down', () => {
+		expect(out('bbbccd', 2)).toBe('bc');
+		expect(out('bbbccdd', 2)).toBe('b');
+		expect(out('bbccdd', 2)).toBe('');
+		expect(out('bb', 2)).toBe('b');
+	});
+});
+
+describe('points', () => {
+	const points = (wolves: string, caught: string, right = '') =>
+		Object.values(
+			pointsFor({ playing: [...'abcde'], wolves: [...wolves], caught: [...caught], right: [...right] })
+		).join('');
+	it('with one wolf', () => {
+		expect(points('b', 'b')).toBe('10111');
+		expect(points('b', 'b', 'b')).toBe('02000');
+		expect(points('b', '')).toBe('02000');
+	});
+	it('with several wolves', () => {
+		expect(points('bc', 'bc')).toBe('20022');
+		expect(points('bc', 'b')).toBe('10211');
+		expect(points('bc', 'bc', 'c')).toBe('10211');
+		expect(points('bc', 'bc', 'bc')).toBe('02200');
+	});
+});
+
+describe('an online round', () => {
+	it('plays through: clues in turn, talk, vote, a wrong guess and points', () => {
+		const t = start(4, 'c');
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['word', null]);
+		t.ready();
+		expect([t.phase, t.game.speaker, t.room.phaseEndsAt]).toEqual(['clue', 'a', t.now + 30_000]);
+		expect(t.send('b', { type: 'clue', text: 'early' })).toBeNull();
+		t.clues();
+		expect(t.phase).toBe('said');
+		t.host('goOn');
+		expect([t.game.clueRound, t.game.speaker]).toEqual([2, 'a']);
+		t.clues('more').host('goOn');
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['talk', t.now + 60_000]);
+		expect(t.game.clues.d).toEqual(['clue d', 'more d']);
+		t.send('b', { type: 'say', text: 'Hmm, c?' });
+		expect(t.view('d').wolf!.chat).toMatchObject([{ player: 'b', text: 'Hmm, c?' }]);
+		expect(t.wait(60_600)).toBe(true);
+		expect(t.phase).toBe('vote');
+		t.vote('c', 'c', 'a', 'c');
+		expect([t.phase, t.game.caught, t.room.phaseEndsAt]).toEqual(['guess', ['c'], t.now + 30_000]);
+		expect(t.send('a', { type: 'guess', text: WORD })).toBeNull();
+		t.guess('c', 'Bucket');
+		expect(t.phase).toBe('result');
+		expect(t.scores).toEqual({ a: 1, b: 1, c: 0, d: 1 });
+		t.host('next');
+		expect([t.phase, t.game.round, t.game.playing.join('')]).toEqual(['word', 2, 'bcda']);
+	});
+	it('counts a right guess by its letters only', () => {
+		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'c').guess('c', '  zand-CASTLE! ');
+		expect(t.scores).toEqual({ a: 0, b: 0, c: 2, d: 0 });
+	});
+	it('skips the guess when the vote is level, and the wolf gets away', () => {
+		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'a');
+		expect([t.phase, t.game.out, t.scores.c]).toEqual(['result', [], 2]);
+	});
+	it('lets several caught wolves guess, and waits for them all', () => {
+		const t = start(7, 'bc', { wolves: 2 }).toVote().vote('bc', 'ac', 'ab', 'bc', 'bc', 'bc', 'bc');
+		expect(t.game.caught.sort()).toEqual(['b', 'c']);
+		t.guess('b', WORD);
+		expect(t.phase).toBe('guess');
+		t.guess('c', 'nope');
+		expect(t.scores).toEqual({ a: 1, b: 2, c: 0, d: 1, e: 1, f: 1, g: 1 });
+	});
+	it('stops a sheep saying the word, but never warns a wolf', () => {
+		const t = start(3, 'b').ready();
+		expect(t.send('a', { type: 'clue', text: 'My zand castle!' })).toEqual({ error: "You can't use the secret word." });
+		t.send('a', { type: 'clue', text: 'Tide' });
+		t.wait();
+		expect(t.send('b', { type: 'clue', text: WORD })).toMatchObject({ value: WORD });
+	});
+	it('gives no clue to someone who runs out of time', () => {
+		const t = start(3, 'b').ready();
+		expect(t.wait(31_900)).toBe(false);
+		expect(t.wait(100)).toBe(true);
+		expect([t.game.clues.a, t.game.speaker]).toEqual([[null], 'b']);
+	});
+	it('counts whatever is picked at zero, and only then', () => {
+		const t = start(7, 'bc', { wolves: 2 }).toVote();
+		t.vote('bc', 'a', 'a', 'bc', 'bc', 'bc', 'bc');
+		expect(t.phase).toBe('vote');
+		expect(t.view('a').wolf!.voting!.voted.join('')).toBe('adefg');
+		t.wait(62_000);
+		expect(t.game.votes.b).toEqual(['a']);
+		expect(t.phase).toBe('guess');
+	});
+	it('refuses votes for yourself, for strangers, or for too many', () => {
+		const t = start(4, 'c').toVote();
+		for (const picks of [['a'], ['zz'], ['b', 'c'], [], 'b', [{}]])
+			expect(t.send('a', { type: 'vote', picks })).toHaveProperty('error');
+		t.send('a', { type: 'vote', picks: ['b'] });
+		expect(t.send('a', { type: 'vote', picks: ['c'] })).toBeNull();
+	});
+	it('skips the talk when its timer is off', () => {
+		const t = start(3, 'b', { talkTime: 0, rounds: 1 }).ready().clues().host('goOn');
+		expect(t.phase).toBe('vote');
+	});
+	it('starts late joiners level with last place, from the next word', () => {
+		const t = start(4, 'c').toVote();
+		t.players.push({ ...t.find('a'), id: 'z', name: 'Late', joinedAt: 99 });
+		expect(t.view('z').wolf!.card).toBeNull();
+		t.vote('c', 'c', 'a', 'c').guess('c', 'x').host('next');
+		expect(t.scores.z).toBe(0);
+		expect(t.game.playing).toContain('z');
+	});
+	it('goes back to the lobby when the host ends it', () => {
+		const t = start(3, 'b').ready().host('end');
+		expect([t.phase, t.game, t.scores]).toEqual(['lobby', null, {}]);
+	});
+});
+
+describe('dropping out online', () => {
+	it('times a dropped wolf out, and they can still be caught', () => {
+		const t = start(4, 'c', { rounds: 1, talkTime: 0 }).ready();
+		t.send('a', { type: 'clue', text: 'x' });
+		t.wait();
+		t.send('b', { type: 'clue', text: 'x' });
+		t.wait();
+		t.wait(31_000, 'c');
+		expect(t.game.speaker).toBe('c');
+		t.wait(1_000, 'c');
+		expect([t.game.clues.c, t.game.speaker]).toEqual([[null], 'd']);
+		t.send('d', { type: 'clue', text: 'x' });
+		t.wait(0, 'c');
+		t.host('goOn');
+		for (const id of 'abd') t.send(id, { type: 'vote', picks: ['c'] });
+		expect(t.wait(1000, 'c')).toBe(false);
+		t.wait(61_000, 'c');
+		expect(t.phase).toBe('guess');
+		t.wait(32_000, 'c');
+		expect([t.phase, t.game.guesses.c, t.scores.a]).toEqual(['result', null, 1]);
+		t.host('next');
+		expect(t.game.playing).not.toContain('c');
+		expect(t.scores.c).toBe(0);
+	});
+	it('does not wait for them when the timer is off', () => {
+		const t = start(4, 'c', { clueTime: 0, voteTime: 0, rounds: 1, talkTime: 0 }).ready();
+		expect(t.wait(600_000)).toBe(false);
+		expect(t.wait(41_000, 'a')).toBe(true);
+		expect(t.game.speaker).toBe('b');
+	});
+	it('does not wait for them to be ready', () => {
+		const t = start(4, 'c');
+		for (const id of 'abc') t.send(id, { type: 'ready' });
+		expect(t.wait()).toBe(false);
+		expect(t.wait(41_000, 'd')).toBe(true);
+		expect(t.phase).toBe('clue');
+	});
+	it('passes straight over a sheep who left, and nobody can vote for them', () => {
+		const t = start(5, 'c').ready();
+		t.find('a').leftAt = t.now;
+		t.wait(); // a was the host, so that passes on first
+		t.wait();
+		expect(t.game.speaker).toBe('b');
+		t.clues();
+		while (t.phase === 'said') t.host('goOn').clues();
+		t.wait(61_000);
+		expect(t.send('b', { type: 'vote', picks: ['a'] })).toHaveProperty('error');
+	});
+	it.each(['leaves', 'is removed'])('deals a new word when a wolf %s, and nobody scores', (how) => {
+		const t = start(5, 'c').ready();
+		if (how === 'leaves') t.find('c').leftAt = t.now;
+		else t.host({ type: 'remove', player: 'c' });
+		t.wolves = 'd';
+		expect(t.wait()).toBe(true);
+		expect(t.phase).toBe('word');
+		expect(t.game.word).not.toBe(WORD);
+		expect([t.game.round, t.game.playing.join(''), t.game.wolves]).toEqual([1, 'abde', ['d']]);
+		expect(Object.values(t.scores).every((s) => s === 0)).toBe(true);
+	});
+	it('counts a caught wolf who leaves as a wrong guess', () => {
+		const t = start(5, 'c').toVote().vote('c', 'c', 'a', 'c', 'c');
+		t.find('c').leftAt = t.now;
+		t.wait();
+		expect([t.phase, t.scores.a]).toEqual(['result', 1]);
+	});
+	it('goes to the lobby when a wolf leaves too few players for the rest', () => {
+		const t = start(5, 'bc', { wolves: 2 }).ready();
+		t.find('c').leftAt = t.now;
+		t.wait();
+		expect(t.phase).toBe('lobby');
+		expect(t.room.state.notices.at(-1)!.text).toMatch('Too many wolves for 4 players');
+	});
+	it('does not lower the number of wolves by itself', () => {
+		const t = start(5, 'bc', { wolves: 2 }).toVote().vote('bc', 'ac', 'ab', 'bc', 'bc').guess('b', 'x').guess('c', 'x');
+		t.wait(41_000, 'e');
+		t.host('next');
+		expect(t.error).toMatch('The most is 1');
+		t.host({ type: 'settings', changes: { wolves: 1 } }).host('next');
+		expect(t.phase).toBe('word');
+	});
+});
+
+describe('in person', () => {
+	const live = (size: number, wolves: string, settings: Partial<WolfSettings> = {}) =>
+		start(size, wolves, { mode: 'live', rounds: 2, ...settings });
+	const count = (t: Table, votes: string) => {
+		for (const player of votes) t.host({ type: 'addVote', player });
+		return t;
+	};
+	const toPoint = (t: Table) => t.host('goOn').host('goOn');
+
+	it('is run by the host from start to finish', () => {
+		const t = live(4, 'c');
+		expect([t.phase, t.room.phaseEndsAt, t.game.clueRound]).toEqual(['spoken', null, 1]);
+		t.host('goOn');
+		expect([t.phase, t.game.clueRound]).toEqual(['spoken', 2]);
+		t.host('goOn');
+		expect(t.phase).toBe('point');
+		count(t, 'ccba').host('undoVote');
+		expect(t.view('d').wolf!.counts).toEqual({ by: { a: 0, b: 1, c: 2, d: 0 }, total: 3, most: 4 });
+		t.host('goOn');
+		expect([t.phase, t.game.caught]).toEqual(['reveal', ['c']]);
+		t.host('showWord');
+		expect([t.phase, t.scores]).toEqual(['result', { a: 1, b: 1, c: 0, d: 1 }]);
+		t.host('next');
+		expect([t.phase, t.game.round]).toEqual(['spoken', 2]);
+	});
+	it('stops at one vote each per wolf, and at everyone but themselves', () => {
+		const t = toPoint(live(4, 'c'));
+		count(t, 'cccc');
+		expect(t.error).toMatch('the most they can get');
+		expect(t.game.spoken).toHaveLength(3);
+		count(t, 'ab');
+		expect(t.error).toBe('Every vote is in.');
+		expect(t.game.spoken).toHaveLength(4);
+	});
+	it('gives points to a caught wolf the host marks as right', () => {
+		const t = count(toPoint(live(4, 'c')), 'ccb').host('goOn');
+		t.host({ type: 'gotIt', player: 'a', on: true });
+		expect(t.game.right).toEqual([]);
+		t.host({ type: 'gotIt', player: 'c', on: true }).host('showWord');
+		expect(t.scores).toEqual({ a: 0, b: 0, c: 2, d: 0 });
+	});
+	it('scores nothing without votes, or with scoring off', () => {
+		expect(toPoint(live(4, 'c')).host('goOn').host('showWord').scores.c).toBe(0);
+		const off = count(toPoint(live(4, 'c', { keepScore: false })), 'cc').host('goOn').host('showWord');
+		expect(Object.values(off.scores)).toEqual([0, 0, 0, 0]);
+	});
+	it('hides the word on every phone, whoever is looking', () => {
+		const t = live(4, 'c').host('hide');
+		for (const id of 'abcd') expect(t.view(id).wolf).toMatchObject({ card: null, hidden: true });
+		expect(JSON.stringify(t.view('a'))).not.toContain(WORD);
+		expect(t.host('show').view('a').wolf!.card).toMatchObject({ role: 'sheep', word: WORD });
+	});
+	it('is never disturbed by locked phones', () => {
+		const t = live(5, 'c');
+		expect(t.wait(280_000, 'bcde')).toBe(false);
+		toPoint(t).host('goOn').host('showWord').host('next');
+		expect(t.error).toBe('');
+		expect(t.game.playing).toHaveLength(5);
+	});
+});
+
+describe('secrets', () => {
+	const GIVEN = /Given[a-i]/;
+	/** Checks every screen in the room, and one that only watches, against section 7 of the plan. */
+	function check(t: Table) {
+		const { phase, game } = t;
+		const tv = viewFor(t.room, t.players, t.subs, 'tv', t.now);
+		const seen = [...t.players.map((p) => ({ id: p.id, view: t.view(p.id) })), { id: '', view: tv }];
+		for (const { id, view } of seen) {
+			const text = JSON.stringify(view);
+			const where = `${phase}, seen by ${id || 'the TV'}`;
+			const wolf = game.wolves.includes(id);
+			const sheep = !!id && !wolf;
+			expect(text, where).not.toContain('device-');
+			if (phase !== 'result' && !sheep) expect(text, where).not.toContain(WORD);
+			if (!sheep && !(wolf && game.sees === 'category')) expect(text, where).not.toContain(CATEGORY);
+			if (!(wolf && game.sees === 'hint')) expect(text, where).not.toContain(HINT);
+			const given = text.match(new RegExp(GIVEN, 'g')) ?? [];
+			expect(given, where).toEqual(wolf && game.sees === 'word' ? [game.given[id]] : []);
+
+			const w = view.wolf!;
+			const ended = phase === 'reveal' || phase === 'result';
+			if (!ended) {
+				expect([w.reveal, w.result], where).toEqual([null, null]);
+				// Not even the word "wolf" on the wrong card.
+				expect(w.card?.role ?? null, where).toBe(!id ? null : wolf ? 'wolf' : 'sheep');
+				if (w.card?.role === 'wolf')
+					expect(w.card.others, where).toEqual(game.know ? game.wolves.filter((x) => x !== id) : undefined);
+			}
+			if (phase === 'reveal') expect(w.result, where).toBeNull();
+			if (phase === 'vote') {
+				const mine = t.subs.find((s) => s.player === id)?.value as { picks: string[] } | undefined;
+				expect(w.voting, where).toEqual({ voted: expect.any(Array), mine: mine?.picks ?? null });
+			}
+			if (phase === 'guess') {
+				expect(w.guessing!.caught, where).toEqual(game.caught);
+				if (id !== 'b') expect(text, where).not.toContain('my guess');
+			}
+		}
+	}
+	const cases = (['nothing', 'category', 'hint', 'word'] as const).flatMap((sees) =>
+		[true, false].map((wolvesKnow) => ({ sees, wolvesKnow }))
+	);
+	it.each(cases)('stay secret online: $sees, wolves know each other: $wolvesKnow', (settings) => {
+		const t = start(7, 'bce', { wolves: 3, rounds: 1, ...settings });
+		check(t);
+		t.ready();
+		check(t);
+		t.clues();
+		check(t);
+		t.host('goOn');
+		t.send('b', { type: 'say', text: 'hello' });
+		check(t);
+		t.host('toVote');
+		t.vote('bcd', 'acd', 'abd', '', '', '', '');
+		check(t);
+		t.vote('', '', '', 'bca', 'bcd', 'bca', 'bca');
+		expect([t.phase, t.game.caught.length]).toEqual(['guess', 2]);
+		t.guess('b', 'my guess');
+		check(t);
+		t.guess('c', 'other');
+		expect(t.phase).toBe('result');
+		check(t);
+	});
+	it.each(cases)('stay secret in person: $sees, wolves know each other: $wolvesKnow', (settings) => {
+		const t = start(5, 'bc', { wolves: 2, rounds: 1, mode: 'live', ...settings });
+		check(t);
+		t.host('goOn');
+		for (const player of 'bbbc') t.host({ type: 'addVote', player });
+		check(t);
+		t.host('goOn');
+		expect(t.phase).toBe('reveal');
+		check(t);
+		expect(t.view('d').wolf!.reveal!.wolves).toEqual(['b', 'c']);
+		t.host('showWord');
+		check(t);
+	});
+});

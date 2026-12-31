@@ -46,5 +46,13 @@ export const hostChangeSeen = (code: string) => Number(read(session, `party-host
 export const sawHostChange = (code: string, n: number) =>
 	write(session, `party-host-${code}`, String(n));
 
+// Wolf notes never leave this device. One word's notes are kept, so a refresh doesn't lose them.
+export function readNotes(code: string, deal: number): string {
+	const [room, n, ...text] = (read(session, 'party-notes') ?? '').split(':');
+	return room === code && Number(n) === deal ? text.join(':') : '';
+}
+export const saveNotes = (code: string, deal: number, text: string) =>
+	write(session, 'party-notes', `${code}:${deal}:${text}`);
+
 export const matchMode = () => (read(local, 'party-match') === 'tap' ? 'tap' : 'drag');
 export const setMatchMode = (mode: 'tap' | 'drag') => write(local, 'party-match', mode);

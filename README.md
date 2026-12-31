@@ -2,7 +2,7 @@
 
 Sheeple and Wolf in the Wool, as one website. [PLAN.md](PLAN.md) has the rules, the design and the build order.
 
-**Done so far:** milestones 1 (rooms, joining, reconnecting) and 2 (Sheeple online), plus Sheeple in person from milestone 4. Wolf in the Wool can't be started yet.
+**Done so far:** milestones 1 to 4: rooms, Sheeple and Wolf in the Wool, each online and in person. Still to come: moving between games, a TV view and sound (5), then an installable app and the full set of questions and words (6).
 
 ## Run it
 
