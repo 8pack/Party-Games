@@ -69,14 +69,12 @@
 		close: 'Everyone will be sent out of the room.'
 	});
 	const other = $derived(otherGame(view.game));
-	const enough = $derived(view.players.length >= GAMES[other].least);
+	const short = $derived(Math.max(0, GAMES[other].least - view.players.length));
 	const moveText = $derived.by(() => {
 		const [from, to] = [GAMES[view.game].name, GAMES[other]];
 		if (!isHost)
 			return `The others will carry on without you. You can come back with the code ${view.code}.`;
-		if (!enough)
-			return `${to.name} needs at least ${to.least} players, and there ${view.players.length === 1 ? 'is only one' : `are only ${view.players.length}`} of you.`;
-		return `Room ${view.code} will change from ${from} to ${to.name}. The code stays the same.${playing ? ' This ends the current game.' : ''}`;
+		return `Room ${view.code} will change from ${from} to ${to.name}. The code stays the same.${playing ? ' This ends the current game.' : ''}${short ? ` You'll need ${short} more ${short === 1 ? 'player' : 'players'} to start.` : ''}`;
 	});
 	let sound = $state(false);
 	let buzz = $state(false);
@@ -286,7 +284,7 @@
 			{:else if panel === 'move'}
 				<p>{moveText}</p>
 				<div class="stack">
-					{#if isHost && enough}
+					{#if isHost}
 						<button type="button" class="chip go" onclick={bring}>Bring everyone</button>
 					{/if}
 					<button type="button" class="chip" onclick={() => onleave('leave', other)}>

@@ -446,10 +446,13 @@ describe('moving to the other game', () => {
 		expect([t.phase, t.view('a').movedFrom]).toEqual(['word', null]);
 		expect(t.room.state.movedFrom).toBeNull();
 	});
-	it('needs enough players for the other game', () => {
+	it('works with too few players, who wait in the lobby for more', () => {
 		const t = start(3, 'c').host('switch');
-		expect(t.error).toBe('Sheeple needs at least 4 players, and there are only 3 of you.');
-		expect([t.room.game, t.phase]).toEqual(['wolf', 'word']);
+		expect([t.error, t.room.game, t.phase]).toEqual(['', 'sheeple', 'lobby']);
+		t.wait(1000);
+		expect(t.room.game).toBe('sheeple');
+		t.host('start');
+		expect([t.error, t.phase]).toEqual(['Sheeple needs at least 4 players.', 'lobby']);
 	});
 	it('gives every word its own number, so old notes stay gone', () => {
 		const t = start(3, 'b');

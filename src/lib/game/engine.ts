@@ -161,9 +161,6 @@ export function applyHostAction(
 		}
 		case 'switch': {
 			const to = otherGame(room.game);
-			const { name, least } = GAMES[to];
-			if (here.length < least)
-				return { error: `${name} needs at least ${least} players, and there are only ${here.length} of you.` };
 			const { used, usedThere } = room.state;
 			return {
 				game: to,

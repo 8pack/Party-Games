@@ -194,7 +194,7 @@ The Vercel allowance (360 GB-hours of memory, 4 hours of active CPU and 1 millio
 
 "More games" ("Change game" for the host) is in the menu, on Sheeple's winner screens and on Wolf's result screens.
 
-- **Host:** "Bring everyone along?" turns this room into the other game. The code, players and host stay; scores reset and settings start at that game's defaults. It warns that a game in progress will end. If there are too few players for the other game, say so and don't allow it. They can also go alone, and hosting passes on.
+- **Host:** "Bring everyone along?" turns this room into the other game. The code, players and host stay; scores reset and settings start at that game's defaults. It warns that a game in progress will end. This works with any number of players. If the other game needs more, say how many, and the lobby waits for them. They can also go alone, and hosting passes on.
 - **Players:** "Leave this room?", then the other game's start screen.
 
 ## 5. Sheeple rules
