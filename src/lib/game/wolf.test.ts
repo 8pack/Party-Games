@@ -5,7 +5,7 @@ import type { HostAction, PlainAction, Player, Room, Step, Submission, Word } fr
 import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
 import { WORDS } from '../server/words.ts';
-import { givesAway, letters, pointsFor, whoIsOut } from './wolf.ts';
+import { alreadySaid, givesAway, letters, pointsFor, whoIsOut } from './wolf.ts';
 
 const WORD = 'Zandcastle';
 const CATEGORY = 'Beachcat';
@@ -88,10 +88,11 @@ class Table {
 		this.wait();
 		return this;
 	}
-	/** Everyone gives a clue, for one round. */
+	/** Everyone gives a different clue, for one round. */
 	clues(text = 'clue') {
 		while (this.phase === 'clue') {
-			this.send(this.game.speaker!, { type: 'clue', text: `${text} ${this.game.speaker}` });
+			const sent = this.send(this.game.speaker!, { type: 'clue', text: `${text}${this.game.speaker}${this.game.clueRound}` });
+			if (!sent || 'error' in sent) throw new Error(`No clue from ${this.game.speaker}: ${sent?.error}`);
 			this.wait();
 		}
 		return this;
@@ -170,7 +171,7 @@ describe('an online round', () => {
 		expect([t.game.clueRound, t.game.speaker]).toEqual([2, 'a']);
 		t.clues('more').host('goOn');
 		expect([t.phase, t.room.phaseEndsAt]).toEqual(['talk', t.now + 60_000]);
-		expect(t.game.clues.d).toEqual(['clue d', 'more d']);
+		expect(t.game.clues.d).toEqual(['clued1', 'mored2']);
 		t.send('b', { type: 'say', text: 'Hmm, c?' });
 		expect(t.view('d').wolf!.chat).toMatchObject([{ player: 'b', text: 'Hmm, c?' }]);
 		expect(t.wait(60_600)).toBe(true);
@@ -212,6 +213,34 @@ describe('an online round', () => {
 		t.send('a', { type: 'clue', text: 'Tide' });
 		t.wait();
 		expect(t.send('b', { type: 'clue', text: WORD })).toMatchObject({ value: WORD });
+	});
+	it('stops anyone repeating a word, wolves and your own earlier clues included', () => {
+		const t = start(3, 'b').ready();
+		t.send('a', { type: 'clue', text: 'Warm waves' });
+		t.wait();
+		const no = (word: string) => ({ error: `"${word}" has already been said. Try another word.` });
+		expect(t.send('b', { type: 'clue', text: 'a big WAVE!' })).toEqual(no('WAVE'));
+		expect(t.send('b', { type: 'clue', text: 'Salty' })).toMatchObject({ value: 'Salty' });
+		t.wait();
+		t.clues().host('goOn');
+		expect(t.game.speaker).toBe('a');
+		expect(t.send('a', { type: 'clue', text: 'warm' })).toEqual(no('warm'));
+	});
+	it.each([
+		['the sea', 'the sky', null],
+		["don't", 'dont', 'dont'],
+		['Café', 'cafe', 'cafe'],
+		['flip-flops', 'flop', 'flop'],
+		['glass', 'glasses', null],
+		['sun', 'sunny', null],
+		['not you', 'Not you!', 'Not you!'],
+		['not you', 'not me', null],
+		['🌊', '🌊', '🌊'],
+		['🌊', '🔥', null],
+		['1 2', '2', '2'],
+		['x', '  ', null]
+	])('after "%s", "%s" repeats %s', (before, now, word) => {
+		expect(alreadySaid(now, { a: [null, before], b: [] })).toEqual(word && { word, by: 'a' });
 	});
 	it('gives no clue to someone who runs out of time', () => {
 		const t = start(3, 'b').ready();
@@ -258,13 +287,13 @@ describe('dropping out online', () => {
 		const t = start(4, 'c', { rounds: 1, talkTime: 0 }).ready();
 		t.send('a', { type: 'clue', text: 'x' });
 		t.wait();
-		t.send('b', { type: 'clue', text: 'x' });
+		t.send('b', { type: 'clue', text: 'y' });
 		t.wait();
 		t.wait(31_000, 'c');
 		expect(t.game.speaker).toBe('c');
 		t.wait(1_000, 'c');
 		expect([t.game.clues.c, t.game.speaker]).toEqual([[null], 'd']);
-		t.send('d', { type: 'clue', text: 'x' });
+		t.send('d', { type: 'clue', text: 'z' });
 		t.wait(0, 'c');
 		t.host('goOn');
 		for (const id of 'abd') t.send(id, { type: 'vote', picks: ['c'] });

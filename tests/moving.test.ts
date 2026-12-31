@@ -117,7 +117,7 @@ test('the TV follows a Wolf round without giving anything away', async ({ browse
 	for (let round = 1; round <= 2; round++) {
 		for (const [i, p] of pages.entries()) {
 			await expect(tv.getByText(`${names[i]}'s turn`)).toBeVisible();
-			await p.getByLabel('Your clue').fill(`clue ${round}`);
+			await p.getByLabel('Your clue').fill(`clue${i}${round}`);
 			await p.getByRole('button', { name: 'Give clue' }).click();
 		}
 		await expect(tv.getByText(`Round ${round} is done`)).toBeVisible();

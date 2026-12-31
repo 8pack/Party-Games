@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { CHAT_MAX } from '#lib/game/names.ts';
+	import { CHAT_MAX, COLOURS } from '#lib/game/names.ts';
 	import ClueList from './ClueList.svelte';
 	import Head from './Head.svelte';
 	import type { WolfProps } from './props.ts';
 
 	let { view, game, link, isHost, act, who, onside }: WolfProps = $props();
 	const chat = $derived(game.chat ?? []);
+	const colourOf = (id: string) => COLOURS[view.players.find((p) => p.id === id)?.colour ?? -1]?.hex;
 	let text = $state('');
 	let busy = $state(false);
 	let log: HTMLDivElement;
@@ -43,7 +44,10 @@
 	</details>
 	<div class="log" role="log" aria-label="Chat" bind:this={log}>
 		{#each chat as m (m.id)}
-			<div class={{ mine: m.player === view.you }}>
+			<div
+				class={{ mine: m.player === view.you, coloured: colourOf(m.player) }}
+				style:background={colourOf(m.player)}
+			>
 				<span>{who(m.player)}</span>{m.text}
 			</div>
 		{:else}
@@ -109,8 +113,9 @@
 	}
 	.log > div.mine {
 		align-self: flex-end;
-		background: var(--main);
-		color: var(--main-ink);
+	}
+	.log > div.coloured {
+		color: #232a22;
 	}
 	.log span {
 		display: block;

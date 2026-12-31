@@ -5,6 +5,9 @@
 	let { view, game, link, isHost, act, who, onside }: WolfProps = $props();
 	const counts = $derived(game.counts!);
 	const people = $derived(view.players.filter((p) => game.playing.includes(p.id)));
+	// Read out loud, "You" could be anyone, so the host gets their name here too.
+	const named = (p: { id: string; name: string }) =>
+		p.id === view.hostId ? `${p.name} (Host)` : p.id === view.you ? 'You' : p.name;
 	const full = $derived(counts.total >= counts.most);
 	const many = $derived(game.wolfCount > 1);
 </script>
@@ -28,13 +31,13 @@
 					type="button"
 					class={{ some: n }}
 					disabled={full || n >= people.length - 1}
-					aria-label="Add a vote for {who(p.id)}. Votes so far: {n}"
+					aria-label="Add a vote for {named(p)}. Votes so far: {n}"
 					onclick={() => act('addVote', { player: p.id })}
 				>
-					<span>{who(p.id)}</span><b>{n}</b>
+					<span>{named(p)}</span><b>{n}</b>
 				</button>
 			{:else}
-				<div class={{ some: n }}><span>{who(p.id)}</span><b>{n}</b></div>
+				<div class={{ some: n }}><span>{named(p)}</span><b>{n}</b></div>
 			{/if}
 		{/each}
 	</div>

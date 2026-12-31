@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { ANSWER_MAX } from '#lib/game/names.ts';
-	import { givesAway } from '#lib/game/wolf.ts';
+	import { alreadySaid, givesAway } from '#lib/game/wolf.ts';
 	import type { WolfSettings } from '#lib/game/settings.ts';
 	import Head from './Head.svelte';
 	import { clueText, hostIs, type WolfProps } from './props.ts';
@@ -30,8 +30,16 @@
 	const gives = $derived(
 		game.card?.role === 'sheep' && givesAway(text, game.card.word)
 	);
+	const said = $derived(gives ? null : alreadySaid(text, game.clues));
+	const problem = $derived(
+		gives
+			? "You can't use the secret word."
+			: said
+				? `${who(said.by)} already said "${said.word}". Try another word.`
+				: ''
+	);
 	async function send() {
-		if (busy || gives || !text.trim()) return;
+		if (busy || problem || !text.trim()) return;
 		busy = true;
 		await act('clue', { text });
 		busy = false;
@@ -109,8 +117,8 @@
 					disabled={timeUp}
 					autofocus
 				/>
-				<div class="bad" role="status">{gives ? "You can't use the secret word." : ''}</div>
-				<button class="btn" disabled={busy || timeUp || gives || !text.trim()}>
+				<div class="bad" role="status">{problem}</div>
+				<button class="btn" disabled={busy || timeUp || !!problem || !text.trim()}>
 					{timeUp ? "Time's up" : 'Give clue'}
 				</button>
 			</form>

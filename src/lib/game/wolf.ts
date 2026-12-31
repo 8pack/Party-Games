@@ -27,6 +27,35 @@ export const letters = (text: string) =>
 		.replace(/[^\p{L}]/gu, '');
 export const givesAway = (clue: string, word: string) => letters(clue).includes(letters(word));
 
+const SMALL = new Set(
+	('a an the and or but of in on at to for from with by as up out if than then there is are was were be ' +
+		'it its i you he she we they my your this that these those not no very so do does have has had can').split(' ')
+);
+/** The words in a clue that count, as typed and in a form to compare. */
+function wordsIn(clue: string): { typed: string; key: string }[] {
+	const words = (clue.replace(/['\u2019]/g, '').match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map((typed) => {
+		const plain = typed.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '');
+		return { typed, key: /[^s]s$/.test(plain) && plain.length > 3 ? plain.slice(0, -1) : plain };
+	});
+	const big = words.filter((w) => !SMALL.has(w.key));
+	if (big.length) return big;
+	// Nothing but small words or emoji, so compare it whole.
+	return [{ typed: clue.trim(), key: words.map((w) => w.key).join(' ') || clue.trim() }];
+}
+/** The first word of this clue that someone has already used this round, and who said it. */
+export function alreadySaid(
+	clue: string,
+	clues: WolfGame['clues']
+): { word: string; by: string } | null {
+	if (!clue.trim()) return null;
+	const said = new Map<string, string>();
+	for (const [id, given] of Object.entries(clues))
+		for (const text of given) if (text) for (const { key } of wordsIn(text)) said.set(key, id);
+	for (const { typed, key } of wordsIn(clue))
+		if (said.has(key)) return { word: typed, by: said.get(key)! };
+	return null;
+}
+
 // ---- Who is out, and points ----
 
 /** As many people go out as there are wolves. Anyone level with the next person down stays in. */
@@ -356,6 +385,9 @@ export function readWolfSubmission(
 			// Never say this to a wolf: it would give the word away.
 			if (!game.wolves.includes(player) && givesAway(text, game.word))
 				return { error: "You can't use the secret word." };
+			// Everyone can see the clues, so a wolf can be told this.
+			const said = alreadySaid(text, game.clues);
+			if (said) return { error: `"${said.word}" has already been said. Try another word.` };
 			return { item: 'clue', value: text };
 		}
 		case 'say': {

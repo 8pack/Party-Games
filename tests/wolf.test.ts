@@ -105,7 +105,14 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 					await expect(give).toBeDisabled();
 					await shot(page, 'clue-blocked');
 				}
-				const clue = `clue ${clueRound} from ${at}`;
+				const clue = `${at.toLowerCase()}ish${clueRound}`;
+				if (turn === 1) {
+					const before = names[(turn + round - 2) % 4];
+					await box.fill(`very ${before.toUpperCase()}ISH${clueRound}!`);
+					await expect(page.getByText(`${before} already said`)).toBeVisible();
+					await expect(give).toBeDisabled();
+					await shot(page, 'clue-repeat');
+				}
 				await box.fill(clue);
 				if (turn === 2) {
 					await shot(page, 'clue-mine');
@@ -125,6 +132,13 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 		await sheep[0].page.getByLabel('Say something').fill('Hmm, I am not so sure about that one.');
 		await sheep[0].page.getByLabel('Say something').press('Enter');
 		await expect(host.getByText('not so sure')).toBeVisible();
+		const back = (p: Page, text: string) =>
+			p.locator('.log > div').filter({ hasText: text }).evaluate((e) => getComputedStyle(e).backgroundColor);
+		// The same person has the same colour on every screen, their own included.
+		const shades = await Promise.all(pages.map((p) => back(p, 'Not me!')));
+		const hex = await wolf.page.evaluate(() => localStorage.getItem('party-colour'));
+		expect(new Set(shades).size).toBe(1);
+		expect(shades[0]).toBe(['rgb(255, 201, 60)', 'rgb(168, 221, 181)', 'rgb(185, 208, 255)', 'rgb(255, 185, 163)', 'rgb(227, 196, 245)', 'rgb(159, 227, 227)'][Number(hex)]);
 		await shot(host, 'talk');
 		await keepsSecret(wolf.page, word);
 
@@ -254,14 +268,14 @@ test('online: 20 players, 5 wolves, and time running out', async ({ browser }) =
 	await host.getByLabel('Your clue').fill('typed but not sent');
 	// Time runs out for the host, and what they typed goes in.
 	await expect(pages[1].getByText('typed but not sent')).toBeVisible({ timeout: 15_000 });
-	for (const p of pages.slice(1)) {
-		await p.getByLabel('Your clue').fill('A clue of forty letters, that is a lot!!');
+	for (const [i, p] of pages.slice(1).entries()) {
+		await p.getByLabel('Your clue').fill('abcdefg'[i].repeat(40));
 		await p.getByRole('button', { name: 'Give clue' }).click();
 	}
-	for (const bot of bots) {
+	for (const [i, bot] of bots.entries()) {
 		const { phaseId, phase } = await state(bot);
 		expect(phase).toBe('clue');
-		await send(bot, phaseId, { type: 'clue', text: 'my little clue' });
+		await send(bot, phaseId, { type: 'clue', text: `my idea${i}` });
 	}
 	await expect(host.getByText('Round 1 is done')).toBeVisible();
 	await shot(host, 'big-clues');
@@ -307,7 +321,9 @@ test('in person: the host runs the whole round from one phone', async ({ browser
 	await host.getByRole('button', { name: 'Start clue round 2' }).click();
 	await expect(marcus.getByText('Clue round 2 of 2')).toBeVisible();
 	await host.getByRole('button', { name: 'Start the voting round' }).click();
-	const label = wolf.page === host ? 'You' : wolf.name;
+	const label = wolf.page === host ? 'Ava (Host)' : wolf.name;
+	for (const p of pages) await expect(p.locator('.tiles').getByText('Ava (Host)')).toBeVisible();
+	await expect(host.locator('.tiles').getByText('You', { exact: true })).toHaveCount(0);
 	const tile = host.getByRole('button', { name: `Add a vote for ${label}.` });
 	for (let i = 1; i <= 3; i++) {
 		await tile.click();
@@ -354,8 +370,8 @@ test('with wolf redemption off, the round ends at the vote', async ({ browser })
 	const { wolves, sheep } = await roles(pages, names);
 	const wolf = wolves[0];
 	for (const p of pages) await p.getByRole('button', { name: "I'm ready" }).click();
-	for (const p of pages) {
-		await p.getByLabel('Your clue').fill('hello');
+	for (const [i, p] of pages.entries()) {
+		await p.getByLabel('Your clue').fill(['hello', 'sunny', 'round'][i]);
 		await p.getByRole('button', { name: 'Give clue' }).click();
 	}
 	await host.getByRole('button', { name: 'Go to the vote' }).click();
