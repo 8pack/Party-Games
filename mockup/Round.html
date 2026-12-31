@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Match, vote and results</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#2F6B3A}a:hover{color:#1F4A27}
+@keyframes bs-pop{from{transform:scale(.3) rotate(-14deg)}60%{transform:scale(1.12) rotate(5deg)}to{transform:none}}
+.bs-pop{animation:bs-pop .7s ease-out}
+@media (prefers-reduced-motion: reduce){.bs-pop{animation:none}}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;padding:0 20px 18px;display:flex;flex-direction:column;gap:12px;background:#EEF6E6;color:#232A22;font-family:Nunito,system-ui,sans-serif">
+  <div style="margin:0 -20px 2px;flex-shrink:0"><dc-import name="Nav" screen="{{ navScreen }}" layout="phone" label="Round 7" role="{{ navRole }}" open="{{ menuOpen }}" on-settings="{{ openSettings }}" hint-size="100%,56px"></dc-import></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+    <div>
+      <sc-if value="{{ notSettings }}" hint-placeholder-val="{{ true }}"><div style="font-size:13px;font-weight:800;color:#4F5B4A">Name something you'd find in a beach bag.</div></sc-if>
+      <h1 style="margin:2px 0 0;font-family:Fredoka,sans-serif;font-size:28px;line-height:1.15">{{ heading }}</h1>
+      <div style="margin-top:4px;font-size:14px;font-weight:700;line-height:1.35">{{ help }}</div>
+    </div>
+    
+  </div>
+
+  <sc-if value="{{ isVote }}" hint-placeholder-val="{{ false }}">
+    <button type="button" onClick="{{ switchView }}" style="flex-shrink:0;min-height:44px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;font:800 14px Nunito,sans-serif">{{ viewLabel }}</button>
+  </sc-if>
+
+  <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
+    <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+    <fieldset style="margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <legend style="padding:0;margin:0 0 12px;font:700 20px Fredoka,sans-serif">How you match answers</legend>
+      <label style="{{ dragBox }}">
+        <input type="radio" name="match-mode" checked="{{ isDrag }}" onChange="{{ dragMode }}" style="width:24px;height:24px;margin:0;flex-shrink:0;accent-color:#2F6B3A">
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font:700 20px Fredoka,sans-serif">Drag and drop</span><span style="font-size:14px;font-weight:700;line-height:1.35">Drag one answer onto another.</span></span>
+        <svg width="96" height="60" viewBox="0 0 96 60" aria-hidden="true" style="flex-shrink:0"><rect x="42" y="26" width="50" height="28" rx="8" fill="#EEF6E6" stroke="#2F6B3A" stroke-width="3" stroke-dasharray="6 4"/><rect x="6" y="8" width="50" height="28" rx="8" fill="#FFC93C" stroke="#232A22" stroke-width="3"/><path d="M40 24l4 18 4-6 7-1z" fill="#232A22" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/></svg>
+      </label>
+      <label style="{{ tapBox }}">
+        <input type="radio" name="match-mode" checked="{{ isTap }}" onChange="{{ tapMode }}" style="width:24px;height:24px;margin:0;flex-shrink:0;accent-color:#2F6B3A">
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font:700 20px Fredoka,sans-serif">Tap and tap</span><span style="font-size:14px;font-weight:700;line-height:1.35">Tap one answer, then the other.</span></span>
+        <svg width="96" height="60" viewBox="0 0 96 60" aria-hidden="true" style="flex-shrink:0"><g fill="#FFC93C" stroke="#232A22" stroke-width="3"><rect x="4" y="16" width="38" height="28" rx="8"/><rect x="54" y="16" width="38" height="28" rx="8"/></g><g fill="#232A22" font-family="Fredoka,sans-serif" font-weight="700" font-size="18" text-anchor="middle"><text x="23" y="36">1</text><text x="73" y="36">2</text></g></svg>
+      </label>
+    </fieldset>
+    </sc-if>
+    <sc-if value="{{ isMatch }}" hint-placeholder-val="{{ true }}">
+      <sc-for list="{{ suggestions }}" as="s" hint-placeholder-count="1">
+        <div style="flex-shrink:0;background:#FFC93C;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:15px;font-weight:800">Possible typo: {{ s.text }}</div>
+          <div style="display:flex;gap:8px">
+            <button type="button" onClick="{{ s.accept }}" style="flex:1;min-height:44px;border-radius:999px;border:0;background:#232A22;color:#FFFFFF;font:800 14px Nunito,sans-serif">Match them</button>
+            <button type="button" onClick="{{ s.dismiss }}" style="flex:1;min-height:44px;border-radius:999px;border:2px solid #232A22;background:transparent;color:#232A22;font:800 14px Nunito,sans-serif">Keep separate</button>
+          </div>
+        </div>
+      </sc-for>
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="5">
+        <div data-group="{{ g.id }}" style="{{ g.box }}">
+          <button type="button" onClick="{{ g.pick }}" onPointerDown="{{ g.down }}" onPointerMove="{{ g.move }}" onPointerUp="{{ g.up }}" onPointerCancel="{{ g.cancel }}" aria-pressed="{{ g.picked }}" style="touch-action:{{ touch }};cursor:{{ cursor }};user-select:none;-webkit-user-select:none;position:relative;width:100%;min-height:52px;border:0;background:transparent;color:#232A22;padding:8px 14px;text-align:left;font-family:Nunito,sans-serif;display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span style="display:flex;flex-direction:column">
+              <span style="font:700 19px Fredoka,sans-serif">{{ g.label }}</span>
+              <span style="font-size:13px;font-weight:700">{{ g.who }}</span>
+            </span>
+            <span style="display:flex;align-items:center;gap:10px"><span style="font-size:12px;font-weight:800;color:#1F4A27">{{ g.tag }}</span><sc-if value="{{ isDrag }}" hint-placeholder-val="{{ true }}"><svg width="14" height="22" viewBox="0 0 14 22" fill="#4F5B4A" aria-hidden="true" style="flex-shrink:0"><circle cx="3" cy="4" r="2"/><circle cx="11" cy="4" r="2"/><circle cx="3" cy="11" r="2"/><circle cx="11" cy="11" r="2"/><circle cx="3" cy="18" r="2"/><circle cx="11" cy="18" r="2"/></svg></sc-if></span>
+          </button>
+          <sc-for list="{{ g.merges }}" as="m" hint-placeholder-count="0">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 8px 8px 14px">
+              <span style="font-size:13px;font-weight:800">Proposed: {{ m.text }}</span>
+              <button type="button" onClick="{{ m.undo }}" style="min-height:44px;padding:0 16px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;font:800 13px Nunito,sans-serif">Undo</button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </sc-if>
+
+    <sc-if value="{{ isVote }}" hint-placeholder-val="{{ false }}">
+      <div style="flex-shrink:0;background:#FFFFFF;border-radius:16px;padding:10px 12px">
+        <h2 style="margin:0 0 6px;font:700 16px Fredoka,sans-serif">Everyone's answers</h2>
+        <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:4px 10px;font-size:14px;font-weight:700">
+          <sc-for list="{{ answers }}" as="a" hint-placeholder-count="6">
+            <div>{{ a.name }}: {{ a.text }}</div>
+          </sc-for>
+        </div>
+      </div>
+      <sc-for list="{{ ballots }}" as="b" hint-placeholder-count="2">
+        <div style="flex-shrink:0;background:#FFFFFF;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:16px;font-weight:800;line-height:1.3">{{ b.question }}</div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;color:#4F5B4A"><span>{{ b.tally }}</span><span>{{ b.status }}</span></div>
+          <sc-if value="{{ isPlayer }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;gap:8px">
+              <button type="button" onClick="{{ b.yes }}" aria-pressed="{{ b.saidYes }}" style="{{ b.yesStyle }}">Same answer</button>
+              <button type="button" onClick="{{ b.no }}" aria-pressed="{{ b.saidNo }}" style="{{ b.noStyle }}">Different</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isHost }}" hint-placeholder-val="{{ false }}">
+            <button type="button" onClick="{{ b.undo }}" style="min-height:44px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;font:800 14px Nunito,sans-serif">Undo this match</button>
+          </sc-if>
+        </div>
+      </sc-for>
+      <sc-if value="{{ noBallots }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:15px;font-weight:800">No matches left to vote on.</div>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{ isResults }}" hint-placeholder-val="{{ false }}">
+      <sc-for list="{{ results }}" as="r" hint-placeholder-count="3">
+        <div style="{{ r.box }}">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font:700 20px Fredoka,sans-serif">{{ r.label }}</span><span style="font-size:13px;font-weight:800">{{ r.tag }}</span></div>
+          <div style="font-size:13px;font-weight:700">{{ r.who }}</div>
+        </div>
+      </sc-for>
+      <sc-for list="{{ rejected }}" as="x" hint-placeholder-count="0">
+        <div style="font-size:13px;font-weight:800;color:#4F5B4A">Voted down: {{ x.text }}</div>
+      </sc-for>
+      <div style="flex-shrink:0;background:#FFFFFF;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:800">
+        <sc-for list="{{ scores }}" as="p" hint-placeholder-count="6">
+          <div style="display:flex;justify-content:space-between"><span>{{ p.name }}</span><span>{{ p.wool }} wool</span></div>
+        </sc-for>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+    <button type="button" onClick="{{ closeSettings }}" style="flex-shrink:0;min-height:54px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;font:600 19px Fredoka,sans-serif">Done</button>
+  </sc-if>
+  <sc-if value="{{ isMatch }}" hint-placeholder-val="{{ true }}">
+    <button type="button" onClick="{{ send }}" style="flex-shrink:0;min-height:54px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;font:600 19px Fredoka,sans-serif">{{ sendLabel }}</button>
+  </sc-if>
+  <sc-if value="{{ isHostVote }}" hint-placeholder-val="{{ false }}">
+    <div style="flex-shrink:0;display:flex;gap:8px">
+      <button type="button" onClick="{{ back }}" style="flex:1;min-height:54px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;font:600 17px Fredoka,sans-serif">Edit matches</button>
+      <button type="button" onClick="{{ close }}" style="flex:1;min-height:54px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;font:600 17px Fredoka,sans-serif">Close voting</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isPlayerVote }}" hint-placeholder-val="{{ false }}">
+    <div style="flex-shrink:0;text-align:center;font-size:13px;font-weight:800;color:#4F5B4A">You can change your vote until voting closes.</div>
+  </sc-if>
+  <sc-if value="{{ isResults }}" hint-placeholder-val="{{ false }}">
+    <a href="Tie.dc.html" style="flex-shrink:0;min-height:54px;border-radius:999px;background:#232A22;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 19px Fredoka,sans-serif;text-decoration:none">Next round</a>
+  </sc-if>
+<sc-if value="{{ isSheep }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:19;box-sizing:border-box;padding:80px 20px 18px;background:#FFC93C;color:#232A22;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px"><div style="margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:14px"><div class="bs-pop"><svg width="230" height="172" viewBox="0 0 96 72" aria-hidden="true" style="flex-shrink:0"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#232A22"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg></div><h1 style="margin:0;font:700 38px/1.1 Fredoka,sans-serif">{{ sheepTitle }}</h1><div style="font-size:18px;font-weight:800;line-height:1.4">Nobody else said "{{ sheepAnswer }}".</div><div style="max-width:320px;font-size:15px;font-weight:700;line-height:1.45">{{ sheepRule }}</div></div><button type="button" onClick="{{ toResults }}" style="min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none;background:#232A22;width:100%;max-width:420px">See the results</button></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":null},"menuOpen":{"editor":null},"$preview":{"width":390,"height":844}}'>
+const ANSWERS = [
+  { name: 'You', text: 'Towel', base: 4 },
+  { name: 'Ava', text: 'towel', base: 5 },
+  { name: 'Marcus', text: 'Towl', base: 3 },
+  { name: 'Priya', text: 'Sunscreen', base: 6 },
+  { name: 'Jo', text: 'Snorkel', base: 2 },
+  { name: 'Lena', text: 'Sun cream', base: 4 }
+];
+// Exact matches ignore capitals and extra spaces.
+const norm = (s) => s.toLowerCase().trim().replace(/\s+/g, ' ');
+const KEYS = [...new Set(ANSWERS.map((a) => norm(a.text)))];
+const label = (k) => { const t = ANSWERS.find((a) => norm(a.text) === k).text; return t[0].toUpperCase() + t.slice(1); };
+const count = (k) => ANSWERS.filter((a) => norm(a.text) === k).length;
+// Edit distance, used to suggest slight typos.
+const distance = (a, b) => {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+};
+const join = (list) => {
+  const parent = {};
+  KEYS.forEach((k) => { parent[k] = k; });
+  const find = (k) => (parent[k] === k ? k : find(parent[k]));
+  list.forEach((m) => { const a = find(m.a), b = find(m.b); if (a !== b) parent[b] = a; });
+  return find;
+};
+const makeMerge = (first, second, kind) => {
+  const swap = count(second) > count(first);
+  return { id: [first, second].sort().join('|'), a: swap ? second : first, b: swap ? first : second, kind };
+};
+// Sample votes from Marcus, Priya, Jo and Lena. Ava is the viewer.
+const SAMPLE = { 'towel|towl': [true, true, false, true] };
+const OTHERS = [true, false, true, true];
+const savedMode = () => { try { return localStorage.getItem('sheeple-match-mode') === 'tap' ? 'tap' : 'drag'; } catch (e) { return 'drag'; } };
+const saveMode = (m) => { try { localStorage.setItem('sheeple-match-mode', m); } catch (e) {} };
+const VERB = 'Tap';
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 'es');
+
+class Component extends DCLogic {
+state = {};
+under(e, self) {
+  const root = e.currentTarget.getRootNode();
+  for (const el of root.elementsFromPoint(e.clientX, e.clientY)) {
+    const box = el.closest('[data-group]');
+    if (box && box.dataset.group !== self) return box.dataset.group;
+  }
+  return null;
+}
+renderVals() {
+  const st = this.state;
+  const start = this.props.start ?? 'match';
+  const phase = st.phase ?? start;
+  const mode = st.mode ?? savedMode(), isDrag = mode === 'drag';
+  const drag = st.drag ?? null;
+  const merges = st.merges ?? (start === 'match' || start === 'settings' ? [] : [makeMerge('towel', 'towl', 'typo'), makeMerge('sunscreen', 'sun cream', 'manual')]);
+  const dismissed = st.dismissed ?? [];
+  const mine = st.mine ?? (['results', 'sheep'].includes(start) ? { 'towel|towl': true, 'sun cream|sunscreen': true } : {});
+  const host = st.host ?? false;
+  const undo = (id) => () => {
+    const votes = { ...mine };
+    delete votes[id];
+    this.setState({ merges: merges.filter((m) => m.id !== id), mine: votes, sel: null });
+  };
+  const add = (m) => this.setState({ merges: [...merges, m], sel: null });
+  const text = (m) => label(m.b) + ' → ' + label(m.a);
+
+  const find = join(merges);
+  const roots = [...new Set(KEYS.map(find))];
+  const members = (f, r) => ANSWERS.filter((a) => f(norm(a.text)) === r);
+  const who = (list) => list.map((a) => a.name + ': ' + a.text).join(' · ');
+
+  const groups = roots.map((r) => {
+    const inside = merges.filter((m) => find(m.a) === r);
+    const picked = st.sel === r, held = drag?.id === r, over = drag?.over === r;
+    const exact = KEYS.some((k) => find(k) === r && count(k) > 1);
+    return {
+      label: label(r), who: who(members(find, r)), picked,
+      tag: over ? 'Drop to match' : picked ? 'Selected' : exact ? 'Auto-merged' : '',
+      id: r,
+      box: 'flex-shrink:0;border-radius:16px;position:relative;background:' + (over ? '#FFC93C' : '#FFFFFF') + ';border:3px solid ' + (picked || held || over ? '#232A22' : '#FFFFFF')
+        + (held ? ';z-index:5;opacity:.88;box-shadow:0 10px 24px rgba(35,42,34,.3);transform:translate(' + drag.dx + 'px,' + drag.dy + 'px) rotate(-2deg) scale(.86)' : ''),
+      down: (e) => {
+        if (!isDrag || e.button > 0) return;
+        const el = e.currentTarget, rect = el.getBoundingClientRect();
+        // The canvas may be zoomed, so convert screen pixels to page pixels.
+        this.grab = { id: r, x: e.clientX, y: e.clientY, scale: rect.width / el.offsetWidth || 1, moved: false };
+        el.setPointerCapture(e.pointerId);
+      },
+      move: (e) => {
+        const g = this.grab;
+        if (!g || g.id !== r) return;
+        const x = e.clientX - g.x, y = e.clientY - g.y;
+        if (!g.moved && Math.hypot(x, y) < 6) return;
+        g.moved = true;
+        this.setState({ sel: null, drag: { id: r, dx: x / g.scale, dy: y / g.scale, over: this.under(e, r) } });
+      },
+      up: (e) => {
+        const g = this.grab;
+        this.grab = null;
+        if (!g || !g.moved) return;
+        const target = this.under(e, r);
+        if (target) add(makeMerge(target, r, 'manual'));
+        this.setState({ drag: null });
+      },
+      cancel: () => { this.grab = null; this.setState({ drag: null }); },
+      merges: inside.map((m) => ({ text: text(m), undo: undo(m.id) })),
+      pick: (e) => {
+        // In drag mode, Enter or Space still selects, so the keyboard works too.
+        if (isDrag && e.detail > 0) return;
+        if (!st.sel || st.sel === r) this.setState({ sel: picked ? null : r });
+        else add(makeMerge(st.sel, r, 'manual'));
+      }
+    };
+  });
+
+  const suggestions = [];
+  KEYS.forEach((x, i) => KEYS.slice(i + 1).forEach((y) => {
+    const m = makeMerge(x, y, 'typo');
+    if (Math.min(x.length, y.length) >= 4 && distance(x, y) === 1 && find(x) !== find(y) && !dismissed.includes(m.id)) {
+      suggestions.push({
+        text: label(m.b) + ' and ' + label(m.a),
+        accept: () => add(m),
+        dismiss: () => this.setState({ dismissed: [...dismissed, m.id] })
+      });
+    }
+  }));
+
+  const votes = merges.map((m) => {
+    const all = [...(SAMPLE[m.id] ?? OTHERS), ...(m.id in mine ? [mine[m.id]] : [])];
+    const yes = all.filter(Boolean).length;
+    return { m, yes, no: all.length - yes, passes: yes > all.length - yes };
+  });
+  const button = (on) => 'flex:1;min-height:44px;border-radius:999px;border:2px solid #232A22;font:800 14px Nunito,sans-serif;background:' + (on ? '#232A22' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#232A22');
+  const ballots = votes.map((v) => {
+    const saidYes = mine[v.m.id] === true, saidNo = mine[v.m.id] === false;
+    const cast = (value) => () => this.setState({ mine: { ...mine, [v.m.id]: value } });
+    return {
+      question: 'Is "' + label(v.m.b) + '" the same as "' + label(v.m.a) + '"?',
+      tally: v.yes + ' yes, ' + v.no + ' no',
+      status: v.passes ? 'Passing' : 'Not passing',
+      saidYes, saidNo, yes: cast(true), no: cast(false),
+      yesStyle: button(saidYes), noStyle: button(saidNo), undo: undo(v.m.id)
+    };
+  });
+
+  const final = join(votes.filter((v) => v.passes).map((v) => v.m));
+  const finalRoots = [...new Set(KEYS.map(final))].sort((a, b) => members(final, b).length - members(final, a).length);
+  const size = (r) => members(final, r).length;
+  const top = size(finalRoots[0]);
+  const winner = top > 1 && finalRoots.filter((r) => size(r) === top).length === 1 ? finalRoots[0] : null;
+  const singles = finalRoots.filter((r) => size(r) === 1);
+  const sheep = singles.length === 1 ? singles[0] : null;
+  const results = finalRoots.map((r) => ({
+    label: label(r), who: who(members(final, r)),
+    tag: r === winner ? '+1 wool each' : r === sheep ? 'Black Sheep' : 'No wool',
+    box: 'flex-shrink:0;border-radius:16px;padding:10px 14px;background:' + (r === winner ? '#2F6B3A;color:#FFFFFF' : r === sheep ? '#FFC93C;color:#232A22' : '#FFFFFF;color:#232A22')
+  }));
+  const scores = ANSWERS.map((a) => {
+    const root = final(norm(a.text));
+    return { name: a.name + (root === sheep ? ' (Black Sheep)' : ''), wool: a.base + (root === winner ? 1 : 0) };
+  }).sort((a, b) => b.wool - a.wool);
+
+  const isMatch = phase === 'match', isVote = phase === 'vote', isResults = phase === 'results', isSettings = phase === 'settings', isSheep = phase === 'sheep';
+  const loner = sheep ? members(final, sheep)[0] : null;
+  const optionBox = (on) => 'display:flex;align-items:center;gap:14px;min-height:92px;box-sizing:border-box;padding:14px;border-radius:18px;cursor:pointer;background:#FFFFFF;border:3px solid ' + (on ? '#2F6B3A' : '#FFFFFF');
+  const how = isDrag ? 'Drag one answer onto another to match them.' : VERB + ' two answers to match them.';
+  return {
+    isSheep, sheepTitle: !loner ? '' : loner.name === 'You' ? "You're the Black Sheep!" : loner.name + ' is the Black Sheep!', sheepAnswer: loner?.text ?? '', sheepRule: (loner?.name === 'You' ? "You can't" : (loner?.name ?? '') + " can't") + ' win the game until someone else takes over.', toResults: () => this.setState({ phase: 'results', merges }),
+    isMatch, isVote, isResults, isSettings, notSettings: !isSettings,
+    isDrag, isTap: !isDrag, dragBox: optionBox(isDrag), tapBox: optionBox(!isDrag),
+    dragMode: () => { saveMode('drag'); this.setState({ mode: 'drag', sel: null }); }, tapMode: () => { saveMode('tap'); this.setState({ mode: 'tap', sel: null }); },
+    touch: isDrag ? 'none' : 'auto', cursor: isDrag ? 'grab' : 'pointer', emptyHint: 'None yet. ' + how,
+    openSettings: () => this.setState({ phase: 'settings', merges, sel: null }),
+    closeSettings: () => this.setState({ phase: 'match', merges }),
+    isHost: host, isPlayer: !host, isHostVote: isVote && host, isPlayerVote: isVote && !host,
+    heading: isSettings ? 'Settings' : isMatch ? 'Match the answers' : isVote ? 'Same or different?' : winner ? 'The flock says: ' + label(winner) : 'No majority this round',
+    help: isSettings ? 'This only changes your own screen.' : isMatch ? 'Identical answers are already merged. ' + how : isVote ? 'A match needs more than half of the votes cast. A tie fails.' : 'Matches that passed the vote are now locked in.',
+    viewLabel: host ? "Host view. Switch to Ava's view" : "Ava's view. Switch to host view",
+    switchView: () => this.setState({ host: !host }),
+    suggestions, groups, ballots, noBallots: ballots.length === 0,
+    answers: host ? ANSWERS : ANSWERS.map((a) => ({ ...a, name: a.name === 'Ava' ? 'You' : a.name === 'You' ? 'Host' : a.name })),
+    menuOpen: this.props.menuOpen ?? false, navScreen: isResults ? 'results' : 'round', navRole: isVote && !host ? 'player' : 'host', results, scores,
+    rejected: votes.filter((v) => !v.passes).map((v) => ({ text: text(v.m) })),
+    sendLabel: merges.length ? 'Send ' + plural(merges.length, 'match') + ' to vote' : 'Show results',
+    send: () => this.setState({ phase: merges.length ? 'vote' : sheep ? 'sheep' : 'results', merges, host: true, sel: null }),
+    back: () => this.setState({ phase: 'match', merges }),
+    close: () => this.setState({ phase: sheep ? 'sheep' : 'results', merges })
+  };
+}
+}
+</script>
+</body>
+</html>

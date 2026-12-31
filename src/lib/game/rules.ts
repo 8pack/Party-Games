@@ -1,0 +1,17 @@
+import type { GameId } from './settings.ts';
+
+export const RULES: Record<GameId, string[]> = {
+	sheeple: [
+		'Write the answer you think most people will write.',
+		"If you're in the biggest group, you win a ball of wool. A tie for biggest wins nothing.",
+		"If yours is the only answer nobody shares, you're the Black Sheep. You can't win until someone else takes over.",
+		'First to the wool goal wins.'
+	],
+	wolf: [
+		'Everyone sees the same secret word, except the wolf. Bigger groups can have more than one.',
+		"Take turns giving a short clue, for as many clue rounds as the host sets. Prove you know the word, but don't help the wolf work it out.",
+		"Talk it over, then vote for who you think the wolf is. If there's more than one, everyone picks that many people, and that many are voted out.",
+		'Each wolf you catch gets one guess at the word. A wrong guess wins every sheep 1 point.',
+		'A wolf that gets away or guesses the word wins 2 points. Anyone tied for the last place out stays in.'
+	]
+};

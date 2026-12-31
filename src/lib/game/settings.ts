@@ -1,0 +1,131 @@
+// Room settings for both games: defaults, ranges and checks. Shared by server and browser.
+
+export type GameId = 'sheeple' | 'wolf';
+export type Mode = 'online' | 'live';
+export type WolfSees = 'nothing' | 'category' | 'hint' | 'word';
+
+export interface SheepleSettings {
+	mode: Mode;
+	maxPlayers: number;
+	goal: number;
+	answerTime: number;
+}
+
+export interface WolfSettings {
+	mode: Mode;
+	maxPlayers: number;
+	wolves: number;
+	wolvesKnow: boolean;
+	sees: WolfSees;
+	rounds: number;
+	clueTime: number;
+	talkTime: number;
+	voteTime: number;
+	keepScore: boolean;
+}
+
+export const MAX_PLAYERS = 20;
+export const GAMES = {
+	sheeple: { name: 'Sheeple', about: 'Give the answer most people give.', least: 4 },
+	wolf: {
+		name: 'Wolf in the Wool',
+		about: "Find the player who doesn't know the word.",
+		least: 3
+	}
+} as const;
+
+export const otherGame = (game: GameId): GameId => (game === 'wolf' ? 'sheeple' : 'wolf');
+export const isGame = (value: unknown): value is GameId => value === 'sheeple' || value === 'wolf';
+
+// 0 means the timer is off.
+export const ANSWER_TIMES = [0, 15, 20, 30, 45, 60, 90, 120];
+export const WOLF_TIMES = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
+export const GOAL = { min: 5, max: 15 };
+export const CLUE_ROUNDS = { min: 1, max: 5 };
+export const SEES: WolfSees[] = ['nothing', 'category', 'hint', 'word'];
+
+export const defaultSheeple = (): SheepleSettings => ({
+	mode: 'online',
+	maxPlayers: 20,
+	goal: 8,
+	answerTime: 45
+});
+
+export const defaultWolf = (): WolfSettings => ({
+	mode: 'online',
+	maxPlayers: 20,
+	wolves: 1,
+	wolvesKnow: true,
+	sees: 'category',
+	rounds: 2,
+	clueTime: 30,
+	talkTime: 60,
+	voteTime: 60,
+	keepScore: true
+});
+
+export const mostWolves = (players: number) => Math.max(1, Math.floor((players - 1) / 2));
+export const suggestedWolves = (players: number) =>
+	Math.min(5, Math.max(1, Math.ceil((players - 2) / 4)));
+
+/** Longest a Wolf round can take, in minutes, or null when a timer it depends on is off. */
+export function longestRound(s: WolfSettings, players: number): number | null {
+	if (!s.clueTime || !s.voteTime) return null;
+	return Math.ceil((players * s.rounds * s.clueTime + s.talkTime + s.voteTime + 30) / 60);
+}
+
+export const timeText = (s: number) =>
+	!s ? 'Off' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+const whole = (min: number, max: number) => (v: unknown) =>
+	Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const oneOf = (list: readonly unknown[]) => (v: unknown) => list.includes(v);
+const yesNo = (v: unknown) => typeof v === 'boolean';
+const mode = oneOf(['online', 'live']);
+
+const CHECKS: Record<GameId, Record<string, (v: unknown) => boolean>> = {
+	sheeple: {
+		mode,
+		maxPlayers: whole(GAMES.sheeple.least, MAX_PLAYERS),
+		goal: whole(GOAL.min, GOAL.max),
+		answerTime: oneOf(ANSWER_TIMES)
+	},
+	wolf: {
+		mode,
+		maxPlayers: whole(GAMES.wolf.least, MAX_PLAYERS),
+		wolves: whole(1, mostWolves(MAX_PLAYERS)),
+		wolvesKnow: yesNo,
+		sees: oneOf(SEES),
+		rounds: whole(CLUE_ROUNDS.min, CLUE_ROUNDS.max),
+		clueTime: oneOf(WOLF_TIMES),
+		talkTime: oneOf(WOLF_TIMES),
+		voteTime: oneOf(WOLF_TIMES),
+		keepScore: yesNo
+	}
+};
+
+/** Returns the settings with the changes applied, or null if any change isn't allowed. */
+export function changeSettings<T extends SheepleSettings | WolfSettings>(
+	game: GameId,
+	now: T,
+	changes: unknown
+): T | null {
+	if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return null;
+	for (const [key, value] of Object.entries(changes)) {
+		if (!Object.hasOwn(CHECKS[game], key) || !CHECKS[game][key](value)) return null;
+	}
+	return { ...now, ...changes };
+}
+
+/** Why the game can't start yet, or null when it can. */
+export function startProblem(
+	game: GameId,
+	settings: SheepleSettings | WolfSettings,
+	players: number
+): string | null {
+	const { name, least } = GAMES[game];
+	if (players < least) return `${name} needs at least ${least} players.`;
+	if (game === 'wolf' && (settings as WolfSettings).wolves > mostWolves(players))
+		return `Too many wolves for ${players} players. The most is ${mostWolves(players)}.`;
+	return null;
+}

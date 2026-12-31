@@ -1,0 +1,266 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { matchMode, setMatchMode } from '#lib/client/device.ts';
+	import type { RoomLink } from '#lib/client/room.svelte.ts';
+	import {
+		ANSWER_TIMES,
+		CLUE_ROUNDS,
+		GAMES,
+		GOAL,
+		longestRound,
+		MAX_PLAYERS,
+		mostWolves,
+		suggestedWolves,
+		timeText,
+		WOLF_TIMES,
+		type SheepleSettings,
+		type WolfSettings
+	} from '#lib/game/settings.ts';
+	import type { RoomView } from '#lib/game/types.ts';
+	import Segments from './Segments.svelte';
+	import Stepper from './Stepper.svelte';
+
+	let { view, link, ondone }: { view: RoomView; link: RoomLink; ondone: () => void } = $props();
+
+	// Taps show at once; the server's answer then replaces them.
+	let draft = $state.raw<Record<string, unknown>>({});
+	let sending = 0;
+	let error = $state('');
+	let match = $state<'tap' | 'drag'>('drag');
+	onMount(() => (match = matchMode()));
+
+	const settings = $derived({ ...view.settings, ...draft });
+	const sheeple = $derived(settings as SheepleSettings);
+	const wolf = $derived(settings as WolfSettings);
+	const live = $derived(settings.mode === 'live');
+	const count = $derived(view.players.length);
+	const suggested = $derived(suggestedWolves(count));
+	const least = $derived(GAMES[view.game].least);
+	const minutes = $derived(longestRound(wolf, count));
+
+	const range = (min: number, max: number) =>
+		Array.from({ length: max - min + 1 }, (_, i) => min + i);
+	const players = (n: number) => `${n} ${n === 1 ? 'player' : 'players'}`;
+
+	const set = (key: string) => async (value: unknown) => {
+		draft = { ...draft, [key]: value };
+		sending++;
+		const reply = await link.act('settings', { changes: { [key]: value } });
+		error = reply.ok ? '' : reply.error;
+		if (!--sending) draft = {};
+	};
+</script>
+
+<main class="page">
+	<div>
+		<h1>Game settings</h1>
+		<p class="soft">
+			{#if view.game === 'wolf' && !live}
+				{minutes === null
+					? 'No limit on round length while a timer is off.'
+					: `With ${players(count)}, a round takes up to ${minutes} min.`}
+			{:else}These apply to everyone in the room.{/if}
+		</p>
+	</div>
+	<Segments
+		label="How you're playing"
+		options={[
+			{ id: 'online', name: 'Online' },
+			{ id: 'live', name: 'In person' }
+		]}
+		value={settings.mode}
+		onpick={set('mode')}
+	/>
+	<Stepper
+		label="Most players"
+		note="{least} to {MAX_PLAYERS} people"
+		value={settings.maxPlayers}
+		values={range(least, MAX_PLAYERS)}
+		onpick={set('maxPlayers')}
+	/>
+	{#if view.game === 'sheeple'}
+		<Stepper
+			label="Wool to win"
+			note="A tie plays on until someone leads"
+			value={sheeple.goal}
+			values={range(GOAL.min, GOAL.max)}
+			onpick={set('goal')}
+		/>
+		{#if !live}
+			<Stepper
+				label="Time to answer"
+				note="Off gives everyone as long as they like"
+				value={sheeple.answerTime}
+				values={ANSWER_TIMES}
+				text={timeText}
+				onpick={set('answerTime')}
+			/>
+			<div class="card">
+				<div class="label">
+					How you match answers<small class="soft">This one only changes your own screen</small>
+				</div>
+				<Segments
+					inset
+					label="How you match answers"
+					options={[
+						{ id: 'drag', name: 'Drag and drop' },
+						{ id: 'tap', name: 'Tap and tap' }
+					]}
+					value={match}
+					onpick={(m) => setMatchMode((match = m))}
+				/>
+			</div>
+		{/if}
+	{:else}
+		<Stepper
+			label="Wolves"
+			note="Suggested for {players(count)}: {suggested}"
+			value={wolf.wolves}
+			values={range(1, mostWolves(settings.maxPlayers))}
+			onpick={set('wolves')}
+		/>
+		{#if wolf.wolves !== suggested}
+			<button type="button" class="btn plain small" onclick={() => set('wolves')(suggested)}>
+				Use the suggested number
+			</button>
+		{/if}
+		{#if wolf.wolves > 1}
+			<label class="card check">
+				<input
+					type="checkbox"
+					checked={wolf.wolvesKnow}
+					onchange={(e) => set('wolvesKnow')(e.currentTarget.checked)}
+				/>
+				<span class="label">
+					Wolves know each other<small class="soft">Each wolf's card names the others</small>
+				</span>
+			</label>
+		{/if}
+		<Stepper
+			label="Clue rounds"
+			note="Before the vote"
+			value={wolf.rounds}
+			values={range(CLUE_ROUNDS.min, CLUE_ROUNDS.max)}
+			onpick={set('rounds')}
+		/>
+		{#if !live}
+			<Stepper
+				label="Time per clue"
+				note="Or you miss your turn"
+				value={wolf.clueTime}
+				values={WOLF_TIMES}
+				text={timeText}
+				onpick={set('clueTime')}
+			/>
+			<Stepper
+				label="Time to talk"
+				note="Off skips the discussion"
+				value={wolf.talkTime}
+				values={WOLF_TIMES}
+				text={timeText}
+				onpick={set('talkTime')}
+			/>
+			<Stepper
+				label="Time to vote"
+				note="Picks count at zero"
+				value={wolf.voteTime}
+				values={WOLF_TIMES}
+				text={timeText}
+				onpick={set('voteTime')}
+			/>
+		{/if}
+		<div class="card">
+			<div class="label">
+				What the wolf sees<small class="soft">
+					{{
+						nothing: 'Only that they are the wolf',
+						category: 'The kind of thing the word is',
+						hint: 'A vague hint about the word',
+						word: 'A different word they can say'
+					}[wolf.sees]}
+				</small>
+			</div>
+			<Segments
+				inset
+				label="What the wolf sees"
+				options={[
+					{ id: 'nothing', name: 'Nothing' },
+					{ id: 'category', name: 'Category' },
+					{ id: 'hint', name: 'Hint' },
+					{ id: 'word', name: 'Word' }
+				]}
+				value={wolf.sees}
+				onpick={set('sees')}
+			/>
+		</div>
+		{#if live}
+			<label class="card check">
+				<input
+					type="checkbox"
+					checked={wolf.keepScore}
+					onchange={(e) => set('keepScore')(e.currentTarget.checked)}
+				/>
+				<span class="label">
+					Keep score<small class="soft">Worked out from the host's vote count</small>
+				</span>
+			</label>
+		{/if}
+	{/if}
+	<div class="dock push">
+		<div class="bad" role="status">{error}</div>
+		<button class="btn" onclick={ondone}>Done</button>
+	</div>
+</main>
+
+<style>
+	h1 {
+		font-size: 30px;
+	}
+	p {
+		margin-top: 4px;
+		font-size: 15px;
+	}
+	.label {
+		font-size: 16px;
+		font-weight: 800;
+		line-height: 1.35;
+	}
+	.label + :global(div) {
+		margin-top: 10px;
+	}
+	small {
+		display: block;
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		cursor: pointer;
+	}
+	.check input {
+		width: 24px;
+		height: 24px;
+		margin: 0;
+		flex-shrink: 0;
+		accent-color: var(--main);
+	}
+	.page {
+		padding-bottom: 0;
+	}
+	.dock {
+		position: sticky;
+		bottom: 0;
+		padding: 12px 0 max(20px, env(safe-area-inset-bottom));
+		background: var(--bg);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	@media (min-width: 760px) {
+		h1 {
+			font-size: 42px;
+		}
+	}
+</style>

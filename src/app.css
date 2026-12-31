@@ -1,0 +1,213 @@
+@import '@fontsource-variable/fredoka';
+@import '@fontsource-variable/nunito';
+
+:root {
+	--title: 'Fredoka Variable', Fredoka, sans-serif;
+	--text: 'Nunito Variable', Nunito, system-ui, sans-serif;
+}
+
+/* Each page wraps itself in .theme plus one of these. */
+.home {
+	--bg: #f7f3e8;
+	--ink: #232a22;
+	--soft: #555c50;
+	--card: #ffffff;
+	--main: #232a22;
+	--main-ink: #ffffff;
+	--link: #2f6b3a;
+	--bad: #a32a1f;
+	--bar: #ffffff;
+	--code-bg: #232a22;
+	--code-ink: #ffc93c;
+	--seg: #ffffff;
+	--seg-on: #232a22;
+	--seg-on-ink: #ffffff;
+	--ring: #232a22;
+}
+.sheeple {
+	--bg: #eef6e6;
+	--ink: #232a22;
+	--soft: #4f5b4a;
+	--card: #ffffff;
+	--main: #2f6b3a;
+	--main-ink: #ffffff;
+	--link: #2f6b3a;
+	--bad: #a32a1f;
+	--bar: #ffffff;
+	--code-bg: #232a22;
+	--code-ink: #ffc93c;
+	--seg: #ffffff;
+	--seg-on: #232a22;
+	--seg-on-ink: #ffffff;
+	--ring: #232a22;
+}
+.wolf {
+	--bg: #1b2140;
+	--ink: #ffffff;
+	--soft: #d3d9f2;
+	--card: #2a3263;
+	--main: #ffd86b;
+	--main-ink: #12172e;
+	--link: #ffd86b;
+	--bad: #ffb39c;
+	--bar: #12172e;
+	--code-bg: #12172e;
+	--code-ink: #ffd86b;
+	--seg: #12172e;
+	--seg-on: #ffd86b;
+	--seg-on-ink: #12172e;
+	--ring: #ffd86b;
+}
+html:has(.theme.home) {
+	background: #f7f3e8;
+}
+html:has(.theme.sheeple) {
+	background: #eef6e6;
+}
+html:has(.theme.wolf) {
+	background: #1b2140;
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+html {
+	-webkit-text-size-adjust: 100%;
+}
+body {
+	margin: 0;
+}
+h1,
+h2,
+p {
+	margin: 0;
+}
+h1,
+h2 {
+	font-family: var(--title);
+	font-weight: 700;
+	line-height: 1.15;
+}
+button,
+input {
+	font: inherit;
+	color: inherit;
+}
+button {
+	cursor: pointer;
+	touch-action: manipulation;
+}
+:focus-visible {
+	outline: 3px solid var(--ring);
+	outline-offset: 3px;
+}
+
+.theme {
+	position: relative;
+	min-height: 100vh;
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+	background: var(--bg);
+	color: var(--ink);
+	font-family: var(--text);
+	font-weight: 700;
+	line-height: 1.45;
+	overflow-wrap: break-word;
+}
+/* A single column: forms, settings and messages. */
+.page {
+	flex: 1;
+	width: 100%;
+	max-width: 560px;
+	margin: 0 auto;
+	padding: 20px max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+		max(20px, env(safe-area-inset-left));
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.push {
+	margin-top: auto;
+}
+.soft {
+	color: var(--soft);
+}
+.big {
+	font-size: 36px;
+}
+.card {
+	background: var(--card);
+	border-radius: 18px;
+	padding: 14px 16px;
+}
+.btn {
+	min-height: 56px;
+	flex-shrink: 0;
+	padding: 8px 28px;
+	border-radius: 999px;
+	border: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	text-decoration: none;
+	font: 600 20px/1.2 var(--title);
+	background: var(--main);
+	color: var(--main-ink);
+}
+.btn:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.btn.plain {
+	background: transparent;
+	border: 2px solid var(--ink);
+	color: var(--ink);
+}
+.btn.small {
+	min-height: 48px;
+	padding: 6px 18px;
+	font: 800 15px/1.2 var(--text);
+}
+.back {
+	align-self: flex-start;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--link);
+	font: 800 15px var(--text);
+	display: flex;
+	align-items: center;
+	text-decoration: none;
+}
+.bad {
+	color: var(--bad);
+	font-size: 14px;
+	font-weight: 800;
+}
+
+@media (min-width: 760px) {
+	.page {
+		padding: 48px 32px;
+		gap: 20px;
+	}
+	.page > .push {
+		margin-top: 0;
+	}
+	.big {
+		font-size: 52px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.btn {
+		transition: transform 0.08s;
+	}
+	.btn:not(:disabled):active {
+		transform: scale(0.98);
+	}
+}

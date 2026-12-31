@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheeple in person</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#2F6B3A}a:hover{color:#1F4A27}
+</style>
+</helmet>
+<div style="{{ rootStyle }}">
+<dc-import name="Nav" screen="round" hide="settings scores" people="{{ names }}" layout="{{ layout }}" label="{{ navLabel }}" role="{{ role }}" on-skip="{{ skip }}" on-end="{{ end }}" hint-size="100%,56px"></dc-import>
+<main style="{{ mainStyle }}">
+  <div style="{{ colA }}">
+    <sc-if value="{{ playing }}" hint-placeholder-val="{{ true }}"><div style="background:#2F6B3A;color:#FFFFFF;border-radius:24px;padding:{{ cardPad }};text-align:center"><h1 style="margin:0;font:700 {{ h1 }}/1.2 Fredoka,sans-serif">{{ question }}</h1></div>
+    <div style="font-size:15px;font-weight:700;line-height:1.45">Write your answer on paper. When everyone is ready, show them all at once.</div></sc-if>
+    <sc-if value="{{ over }}" hint-placeholder-val="{{ false }}"><div style="background:#232A22;color:#FFFFFF;border-radius:24px;padding:{{ cardPad }};text-align:center"><h1 style="margin:0;font:700 {{ h1 }}/1.2 Fredoka,sans-serif">{{ overTitle }}</h1></div></sc-if>
+  </div>
+  <div style="{{ colB }}">
+    <div style="font-size:15px;font-weight:800;line-height:1.4">{{ listTitle }}</div>
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><div style="flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:52px;box-sizing:border-box;padding:4px 6px 4px 14px;border-radius:14px;background:#FFFFFF">
+      <span style="flex:1;min-width:0;font-size:16px;font-weight:800">{{ r.name }}<span style="display:block;font-size:13px;font-weight:700;color:#4F5B4A">{{ r.wool }}</span></span>
+      <sc-if value="{{ scoring }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ r.give }}" aria-pressed="{{ r.won }}" aria-label="{{ r.giveLabel }}" style="{{ r.giveStyle }}">+1 wool</button><button type="button" onClick="{{ r.mark }}" aria-pressed="{{ r.sheep }}" aria-label="{{ r.markLabel }}" style="{{ r.markStyle }}">Black Sheep</button></sc-if>
+    </div></sc-for>
+    <sc-if value="{{ scoring }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ next }}" style="{{ dock }}margin-top:{{ push }};min-height:56px;flex-shrink:0;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none">Next question</button></sc-if>
+    <sc-if value="{{ waiting }}" hint-placeholder-val="{{ false }}"><div style="margin-top:{{ push }};text-align:center;font-size:15px;font-weight:800;color:#4F5B4A">The host starts the next question.</div></sc-if>
+    <sc-if value="{{ over }}" hint-placeholder-val="{{ false }}"><a href="{{ lobby }}" style="margin-top:{{ push }};min-height:56px;flex-shrink:0;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none">Back to lobby</a></sc-if>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"role":{"editor":"enum","options":["host","player"],"default":"host"},"layout":{"editor":"enum","options":["phone","desk"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+const QUESTIONS = ["Name something you'd find in a beach bag.", 'Name a reason to be late for work.', 'Name something people always forget to pack.', 'Name a food you eat with your hands.'];
+// The host's settings, kept in this browser so every Sheeple screen can read them.
+const readRules = () => { const d = { players: 6, goal: 8, time: 45 }; try { return { ...d, ...JSON.parse(localStorage.getItem('sheeple-rules') ?? '{}') }; } catch (e) { return d; } };
+const EVERYONE = ['You', 'Ava', 'Marcus', 'Priya', 'Jo', 'Lena', 'Theo', 'Nina', 'Omar', 'Ruth', 'Kai', 'Bea', 'Sam', 'Ivy', 'Leo', 'Zara', 'Finn', 'Maya', 'Eli', 'Rosa'];
+const time = (s) => (s ? (s < 60 ? s + 's' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')) : 'Off');
+const START = { You: 4, Ava: 5, Marcus: 3, Priya: 6, Jo: 2, Lena: 4 };
+class Component extends DCLogic {
+state = {};
+renderVals() {
+  const st = this.state, desk = this.props.layout === 'desk', host = (this.props.role ?? 'host') === 'host';
+  const { players, goal } = readRules(), NAMES = EVERYONE.slice(0, players), START_AT = Object.fromEntries(NAMES.map((x, i) => [x, Math.min(START[x] ?? i % 4, goal - 1)]));
+  const n = st.n ?? 0, wool = st.wool ?? START_AT, won = st.won ?? [], sheep = st.sheep ?? null, over = st.over ?? null;
+  const label = (x) => (host ? x : x === 'Ava' ? 'You' : x === 'You' ? 'Host' : x);
+  const chip = (on, dark) => 'min-height:44px;flex-shrink:0;padding:0 12px;border-radius:999px;font:800 13px Nunito,sans-serif;border:2px solid #232A22;' + (on ? (dark ? 'background:#232A22;color:#FFFFFF' : 'background:#FFC93C;color:#232A22') : 'background:#FFFFFF;color:#232A22');
+  const best = (w, able) => { const s = able.slice().sort((a, b) => w[b] - w[a]); return s.length && (s.length === 1 || w[s[0]] > w[s[1]]) ? s[0] : null; };
+  const next = () => {
+    const w = { ...wool };
+    won.forEach((x) => { w[x] += 1; });
+    // First to the goal wins, unless they hold the Black Sheep. A tie plays on.
+    const winner = best(w, NAMES.filter((x) => w[x] >= goal && x !== sheep));
+    this.setState({ wool: w, won: [], n: n + 1, over: winner });
+  };
+  const col = 'display:flex;flex-direction:column;min-width:0;';
+  return {
+    layout: desk ? 'desk' : 'phone', role: host ? 'host' : 'player', navLabel: (desk ? 'Room WOOL · ' : '') + 'Round ' + (7 + n) + ' · First to ' + goal, names: NAMES,
+    playing: !over, over: !!over, scoring: host && !over, waiting: !host && !over, question: QUESTIONS[n % QUESTIONS.length],
+    overTitle: over === 'tie' ? "It's a tie!" : over === 'You' ? 'You win!' : over + ' wins!', lobby: desk ? 'DeskLobby.dc.html' : 'Main.dc.html',
+    listTitle: over ? 'Final scores' : host ? 'Give wool to everyone in the biggest group. If just one answer stands alone, mark the Black Sheep.' : 'Scores',
+    rows: NAMES.map((x) => ({
+      name: label(x), wool: wool[x] + ' wool' + (sheep === x ? ', Black Sheep' : ''), won: won.includes(x), sheep: sheep === x,
+      give: () => this.setState({ won: won.includes(x) ? won.filter((y) => y !== x) : [...won, x] }), giveLabel: '+1 wool for ' + x, giveStyle: chip(won.includes(x)),
+      mark: () => this.setState({ sheep: sheep === x ? null : x }), markLabel: 'Black Sheep: ' + x, markStyle: chip(sheep === x, true)
+    })),
+    next, skip: () => this.setState({ n: n + 1, won: [] }), end: () => this.setState({ over: best(wool, NAMES) ?? 'tie' }),
+    rootStyle: 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;background:#EEF6E6;color:#232A22;font-family:Nunito,system-ui,sans-serif;' + (desk ? 'min-height:max(800px,100vh)' : 'width:390px;height:844px'),
+    mainStyle: desk ? 'box-sizing:border-box;width:100%;max-width:1160px;margin:0 auto;padding:36px 32px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px' : 'flex:1;min-height:0;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px',
+    colA: col + (desk ? 'flex:999 1 500px;gap:18px' : 'flex-shrink:0;gap:12px'), colB: col + (desk ? 'flex:1 1 420px;gap:10px' : 'flex:1 0 auto;gap:8px'),
+    h1: desk ? '48px' : '28px', cardPad: desk ? '90px 40px' : '30px 20px', push: desk ? '0' : 'auto', dock: !desk && players > 8 ? 'position:sticky;bottom:0;box-shadow:0 0 0 12px #EEF6E6;' : ''
+  };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+import { expect, test } from '@playwright/test';
+import { create, device, join, SECOND, setHidden, sql } from './helpers.ts';
+
+test('six browsers on two server copies see each other within about 2 seconds', async ({ browser }) => {
+	const host = await device(browser);
+	const code = await create(host, 'Ava');
+	const names = ['Marcus', 'Priya', 'Jo', 'Lena', 'Theo'];
+	const pages = await Promise.all(names.map((_, i) => device(browser, i % 2 ? SECOND : undefined)));
+	await Promise.all(pages.slice(0, 4).map((p, i) => join(p, code, names[i])));
+	for (const p of pages.slice(0, 4)) await expect(p.getByText("You're in")).toBeVisible();
+	await join(pages[4], code, 'Theo');
+	await pages[4].waitForURL(/room/);
+	const start = Date.now();
+	for (const p of [host, ...pages])
+		for (const name of ['Ava', ...names])
+			await expect(p.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+	console.log(`everyone visible after ${Date.now() - start} ms`);
+	expect(Date.now() - start).toBeLessThan(3000);
+	await expect(host.getByText('6 of 20 players')).toBeVisible();
+});
+
+test('refreshing, and locking the phone for a minute, keep the seat', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const host = await device(browser);
+	const code = await create(host, 'Ava');
+	const sam = await device(browser, SECOND);
+	await join(sam, code, 'Sam');
+	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
+	await sam.reload();
+	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
+
+	await setHidden(sam, true);
+	const row = host.getByRole('listitem').filter({ hasText: 'Sam' });
+	await expect(row.getByText('Reconnecting...')).toBeVisible({ timeout: 50_000 });
+	await sam.waitForTimeout(15_000);
+	await setHidden(sam, false);
+	await expect(row.getByText('Reconnecting...')).toBeHidden({ timeout: 4000 });
+	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
+	await expect(host.getByText('2 of 20 players')).toBeVisible();
+	await expect(host.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+});
+
+test('the same name on a second device asks, then moves the seat', async ({ browser }) => {
+	const host = await device(browser);
+	const code = await create(host, 'Ava');
+	const phone = await device(browser);
+	await join(phone, code, 'Sam');
+	await expect(phone.getByText("You're in, Sam!")).toBeVisible();
+
+	const laptop = await device(browser, SECOND);
+	await join(laptop, code, 'sam');
+	await expect(laptop.getByText('Is that you?')).toBeVisible();
+	await laptop.getByRole('button', { name: 'Pick another name' }).click();
+	await expect(laptop.getByLabel('Your name')).toHaveValue('');
+	await laptop.getByLabel('Your name').fill('sam');
+	await laptop.getByRole('button', { name: 'Join room' }).click();
+	await laptop.getByRole('button', { name: "Yes, that's me" }).click();
+
+	await expect(laptop.getByText("You're in, Sam!")).toBeVisible();
+	await expect(phone.getByText("You're playing on another device")).toBeVisible();
+	await expect(host.getByText('Sam switched devices')).toBeVisible();
+	await expect(host.getByText('2 of 20 players')).toBeVisible();
+	await phone.reload();
+	await phone.getByRole('button', { name: 'Play on this one instead' }).click();
+	await expect(phone.getByText("You're in, Sam!")).toBeVisible();
+	await expect(laptop.getByText("You're playing on another device")).toBeVisible();
+});
+
+test('when the host closes their tab, someone else becomes host', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const host = await device(browser);
+	const code = await create(host, 'Ava');
+	const sam = await device(browser);
+	const jo = await device(browser, SECOND);
+	await join(sam, code, 'Sam');
+	await expect(sam.getByText("You're in")).toBeVisible();
+	await join(jo, code, 'Jo');
+	await expect(jo.getByText("You're in")).toBeVisible();
+	await host.context().close();
+	await expect(sam.getByText("You're the host now")).toBeVisible({ timeout: 80_000 });
+	await expect(jo.getByText('Sam is the host now')).toBeVisible();
+	await sam.getByRole('button', { name: 'Got it' }).click();
+	await expect(sam.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+});
+
+test('host controls: settings, handing over, removing and closing', async ({ browser }) => {
+	const host = await device(browser);
+	const code = await create(host, 'Ava', 'wolf');
+	const sam = await device(browser);
+	const jo = await device(browser, SECOND);
+	await join(sam, code, 'Sam');
+	await expect(sam.getByText("You're in")).toBeVisible();
+	await join(jo, code, 'Jo');
+	await expect(jo.getByText("You're in")).toBeVisible();
+
+	await host.getByRole('button', { name: 'Game settings' }).click();
+	const more = host.getByRole('button', { name: 'Wolves: more' });
+	await more.click();
+	await more.click();
+	await expect(host.getByText('Wolves know each other')).toBeVisible();
+	await host.getByRole('button', { name: 'Done' }).click();
+	await expect(host.getByText('Too many wolves for 3 players. The most is 1.')).toBeVisible();
+
+	await host.getByRole('button', { name: 'Menu', exact: true }).click();
+	await host.getByRole('button', { name: 'Players', exact: true }).click();
+	await host.getByRole('button', { name: 'Remove Jo' }).click();
+	await host.getByRole('button', { name: 'Yes, remove' }).click();
+	await expect(jo.getByText("You're out of the room")).toBeVisible();
+	await jo.getByRole('link', { name: 'Join again' }).click();
+	await jo.getByLabel('Your name').fill('Jo');
+	await jo.getByRole('button', { name: 'Join room' }).click();
+	await expect(jo.getByText("You're in, Jo!")).toBeVisible();
+
+	await host.getByRole('button', { name: 'Make Sam the host' }).click();
+	await expect(sam.getByText("You're the host now")).toBeVisible();
+	await sam.getByRole('button', { name: 'Got it' }).click();
+	await expect(host.getByText("You're in, Ava!")).toBeVisible();
+	await sam.getByRole('button', { name: 'Menu', exact: true }).click();
+	await sam.getByRole('button', { name: 'Close room' }).click();
+	await sam.getByRole('button', { name: 'Close room' }).click();
+	await expect(jo.getByText('This room has closed')).toBeVisible();
+	await sam.waitForURL(/\/wolf$/);
+});
+
+test('codes for the other game, leaving and coming back', async ({ browser }) => {
+	const host = await device(browser);
+	const code = await create(host, 'Ava', 'wolf');
+	const sam = await device(browser);
+	await sam.goto('/sheeple');
+	await sam.getByRole('button', { name: 'Join with a code' }).click();
+	await sam.getByLabel('Room code').pressSequentially('bcdf');
+	await expect(sam.getByText('No room uses that code')).toBeVisible();
+	await sam.getByLabel('Room code').fill(code.toLowerCase());
+	await expect(sam.getByText('That code is for a Wolf in the Wool room.')).toBeVisible();
+	await sam.getByRole('link', { name: 'Go to Wolf in the Wool' }).click();
+	await sam.getByLabel('Your name').fill('Sam');
+	await sam.getByRole('button', { name: 'Join room' }).click();
+	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
+	await sam.goto('/');
+	await expect(sam.getByRole('link', { name: `Back to room ${code}` })).toBeVisible();
+	await sam.goto(`/room/${code}`);
+	await sam.getByRole('button', { name: 'Menu', exact: true }).click();
+	await sam.getByRole('button', { name: 'Leave game' }).click();
+	await sam.getByRole('button', { name: 'Leave game' }).click();
+	await sam.waitForURL(/\/wolf$/);
+	await expect(host.getByText('1 of 20 players')).toBeVisible();
+	await sam.goto(`/join/${code}`);
+	await expect(sam.getByText("You're in, Sam!")).toBeVisible();
+	await expect(host.getByText('2 of 20 players')).toBeVisible();
+});
+
+test('an idle room asks "Still playing?", and the server going away shows a message', async ({ browser }) => {
+	const host = await device(browser);
+	const code = await create(host, 'Ava');
+	await expect(host.getByText('1 of 20 players')).toBeVisible();
+	await sql('UPDATE rooms SET last_action_at = ? WHERE code = ?', [Date.now() - 16 * 60_000, code]);
+	await expect(host.getByText('Still playing?')).toBeVisible();
+	await host.getByRole('button', { name: 'Tap to carry on' }).click();
+	await expect(host.getByText('1 of 20 players')).toBeVisible();
+
+	await host.context().setOffline(true);
+	await setHidden(host, true);
+	await setHidden(host, false);
+	await expect(host.getByText("You've lost connection")).toBeVisible({ timeout: 8000 });
+	await host.context().setOffline(false);
+	await expect(host.getByText('1 of 20 players')).toBeVisible({ timeout: 20_000 });
+});

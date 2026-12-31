@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tiebreaker</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#2F6B3A}a:hover{color:#2F6B3A}
+</style>
+</helmet>
+<div style="{{ rootStyle }}">
+<dc-import name="Nav" game="sheeple" screen="{{ navScreen }}" layout="{{ layout }}" label="{{ navLabel }}" role="host" nudge="{{ nudge }}" hint-size="100%,56px"></dc-import><main style="{{ oneStyle }}">
+  <sc-if value="{{ isTie }}" hint-placeholder-val="{{ true }}"><div style="text-align:center"><div style="font-size:15px;font-weight:800;color:#4F5B4A">First to {{ goal }} wins, but...</div><h1 style="margin:0;font:700 {{ big }}/1.15 Fredoka,sans-serif">It's a tie!</h1></div><div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px"><sc-for list="{{ pair }}" as="p" hint-placeholder-count="2"><div style="background:#FFC93C;border-radius:22px;padding:22px 10px;text-align:center"><div style="font:700 26px Fredoka,sans-serif">{{ p.name }}</div><div style="font:700 60px/1.1 Fredoka,sans-serif">{{ p.wool }}</div><div style="font-size:14px;font-weight:800">balls of wool</div></div></sc-for></div><div style="background:#FFFFFF;border-radius:18px;padding:14px 16px;font-size:16px;font-weight:700;line-height:1.45">Everyone keeps playing, one question at a time. The first of the two to pull ahead wins.</div><button type="button" onClick="{{ ask }}" style="margin-top:{{ push }};min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none">Ask the tiebreaker</button></sc-if>
+  <sc-if value="{{ isAsk }}" hint-placeholder-val="{{ false }}"><div style="background:#2F6B3A;color:#FFFFFF;border-radius:24px;padding:36px 20px;text-align:center"><div style="font-size:14px;font-weight:800;color:#FFC93C">Tiebreaker</div><h1 style="margin:10px 0 0;font:700 {{ h1 }}/1.2 Fredoka,sans-serif">Name a reason to be late for work.</h1></div><label for="tie" style="font-size:15px;font-weight:800">Your answer (hidden until everyone locks in)</label><input id="tie" type="text" value="{{ answer }}" onChange="{{ type }}" maxlength="40" style="height:56px;flex-shrink:0;box-sizing:border-box;width:100%;border-radius:14px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0 16px;font:700 18px Nunito,sans-serif"><button type="button" onClick="{{ lock }}" disabled="{{ empty }}" style="opacity:{{ fade }};min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none;background:#FFC93C;color:#232A22">Lock it in</button></sc-if>
+  <sc-if value="{{ isWon }}" hint-placeholder-val="{{ false }}"><div style="text-align:center"><svg width="130" height="98" viewBox="0 0 96 72" aria-hidden="true" style="flex-shrink:0"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#FFFFFF"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg><div style="font-size:15px;font-weight:800;color:#4F5B4A">The flock said: Traffic</div><h1 style="margin:0;font:700 {{ big }}/1.15 Fredoka,sans-serif">Ava wins, {{ won }} to {{ goal }}!</h1><p style="margin:4px 0 0;font-size:15px;font-weight:700;line-height:1.45;color:#4F5B4A">Ava matched the flock. Priya said "Bus strike".</p></div><div style="background:#FFFFFF;border-radius:18px;padding:14px 16px"><sc-for list="{{ final }}" as="p" hint-placeholder-count="6"><div style="display:flex;justify-content:space-between;padding:9px 0;font-size:16px;font-weight:800"><span>{{ p.name }}</span><span>{{ p.wool }}</span></div></sc-for></div><a href="{{ lobby }}" style="margin-top:{{ push }};min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none">Play again</a><button type="button" onClick="{{ moreGames }}" style="min-height:48px;flex-shrink:0;box-sizing:border-box;padding:0 18px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none">More games</button></sc-if>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":null},"layout":{"editor":"enum","options":["phone","desk"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+// The host's settings, kept in this browser so every Sheeple screen can read them.
+const readRules = () => { const d = { players: 6, goal: 8, time: 45 }; try { return { ...d, ...JSON.parse(localStorage.getItem('sheeple-rules') ?? '{}') }; } catch (e) { return d; } };
+const EVERYONE = ['You', 'Ava', 'Marcus', 'Priya', 'Jo', 'Lena', 'Theo', 'Nina', 'Omar', 'Ruth', 'Kai', 'Bea', 'Sam', 'Ivy', 'Leo', 'Zara', 'Finn', 'Maya', 'Eli', 'Rosa'];
+const time = (s) => (s ? (s < 60 ? s + 's' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')) : 'Off');
+const frame = (desk, bg, ink, dock) => {
+  const col = 'display:flex;flex-direction:column;min-width:0;';
+  return {
+    layout: desk ? 'desk' : 'phone', isDesk: desk, isPhone: !desk, h1: desk ? '42px' : '30px', big: desk ? '52px' : '36px', push: desk ? '0' : 'auto',
+    rootStyle: 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;background:' + bg + ';color:' + ink + ';font-family:Nunito,system-ui,sans-serif;' + (desk ? 'min-height:max(800px,100vh)' : 'width:390px;height:844px'),
+    mainStyle: desk ? 'box-sizing:border-box;width:100%;max-width:1160px;margin:0 auto;padding:36px 32px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px' : 'flex:1;min-height:0;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px',
+    oneStyle: desk ? 'box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:48px 32px;display:flex;flex-direction:column;gap:20px' : 'flex:1;min-height:0;overflow-y:auto;padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px',
+    colA: col + (desk ? 'flex:999 1 500px;gap:18px' : 'flex-shrink:0;gap:12px'),
+    colB: col + (desk ? 'flex:1 1 360px;gap:14px' : 'flex:1 0 auto;gap:12px') + (dock && !desk ? ';position:sticky;bottom:-20px;margin-bottom:-20px;padding:12px 0 20px;background:' + bg : '')
+  };
+};
+class Component extends DCLogic {
+state = {};
+renderVals() {
+  const st = this.state, desk = this.props.layout === 'desk', phase = st.phase ?? this.props.start ?? 'tie', goal = readRules().goal, answer = st.answer ?? '';
+  return { ...frame(desk, '#EEF6E6', '#232A22'), isTie: phase === 'tie', isAsk: phase === 'ask', isWon: phase === 'won', goal, won: goal + 1, navScreen: phase === 'won' ? 'winner' : 'round', navLabel: (desk ? 'Room WOOL · ' : '') + 'Tiebreaker',
+    pair: [{ name: 'Ava', wool: goal }, { name: 'Priya', wool: goal }], ask: () => this.setState({ phase: 'ask' }),
+    answer, type: (e) => this.setState({ answer: e.target.value }), empty: !answer.trim(), fade: answer.trim() ? '1' : '.5', lock: () => { if (answer.trim()) this.setState({ phase: 'won' }); },
+    final: [['1. Ava', goal + 1], ['2. Priya', goal], ['3. You', goal - 2], ['4. Lena', goal - 3], ['5. Marcus', goal - 3], ['6. Jo, still the Black Sheep', goal - 4]].map(([name, wool]) => ({ name, wool })),
+    lobby: (desk ? 'DeskLobby' : 'Main') + '.dc.html', nudge: this.state.nudge ?? 0, moreGames: () => this.setState({ nudge: (this.state.nudge ?? 0) + 1 }) };
+}
+}
+</script>
+</body>
+</html>

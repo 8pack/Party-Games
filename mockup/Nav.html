@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nav bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-nav="true" onKeyDown="{{ onKey }}" style="color:#232A22;font-family:Nunito,system-ui,sans-serif;text-align:left">
+  <nav aria-label="{{ gameName }}" style="{{ barStyle }}">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      <div style="min-height:44px;display:flex;align-items:center;gap:10px;font:700 26px Fredoka,sans-serif"><span role="img" aria-label="{{ gameName }}" style="display:flex"><sc-if value="{{ inSheeple }}" hint-placeholder-val="{{ true }}"><svg width="48" height="36" viewBox="0 0 96 72" aria-hidden="true"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#FFFFFF"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg></sc-if><sc-if value="{{ inWolf }}" hint-placeholder-val="{{ false }}"><svg width="46" height="39" viewBox="0 0 100 84" aria-hidden="true" style="flex-shrink:0"><g fill="#12172E" stroke="#12172E" stroke-width="5"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><g fill="#FFFFFF"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><path d="M32 40L27 13L46 29ZM68 40L73 13L54 29Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M29 38Q50 24 71 38L64 58Q50 80 36 58Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M40 58Q50 50 60 58Q56 72 50 72Q44 72 40 58Z" fill="#E3E7F3"/><ellipse cx="50" cy="58" rx="4.5" ry="3.2" fill="#12172E"/><path d="M36 42L47 46Q42 52 36 42ZM64 42L53 46Q58 52 64 42Z" fill="#FFD86B" stroke="#12172E" stroke-width="1.6" stroke-linejoin="round"/></svg></sc-if></span><sc-if value="{{ isDesk }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true">{{ gameName }}</span></sc-if></div>
+      <sc-if value="{{ isPhone }}" hint-placeholder-val="{{ true }}"><span style="font-size:14px;font-weight:800">{{ label }}</span></sc-if></div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <sc-if value="{{ isDesk }}" hint-placeholder-val="{{ false }}"><span style="font-size:15px;font-weight:800">{{ label }}</span></sc-if>
+      <button type="button" onClick="{{ toggle }}" aria-label="Menu" aria-expanded="{{ open }}" style="{{ buttonStyle }}"><svg width="26" height="26" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="{{ icon }}"/></svg></button>
+    </div>
+  </nav>
+  <sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+    <div style="{{ sheetStyle }}">
+      <sc-if value="{{ onMenu }}" hint-placeholder-val="{{ true }}">
+        <div style="padding:6px 12px 8px;font-size:13px;font-weight:800;color:#4F5B4A">{{ who }}</div>
+        <sc-for list="{{ items }}" as="i" hint-placeholder-count="3">
+          <button type="button" onClick="{{ i.go }}" style="width:100%;min-height:48px;box-sizing:border-box;padding:0 12px;border:0;border-radius:12px;background:transparent;text-align:left;font:800 16px Nunito,sans-serif;display:flex;align-items:center;justify-content:space-between;color:#232A22"><span>{{ i.text }}</span><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="#4F5B4A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg></button>
+        </sc-for>
+        <div style="margin:6px 0 0;padding-top:6px;border-top:2px solid #D8E5CF">
+          <sc-if value="{{ hasHostItems }}" hint-placeholder-val="{{ true }}"><div style="padding:6px 12px 4px;font-size:13px;font-weight:800;color:#4F5B4A">Host only</div></sc-if>
+          <sc-for list="{{ lastItems }}" as="i" hint-placeholder-count="2">
+            <button type="button" onClick="{{ i.go }}" style="width:100%;min-height:48px;box-sizing:border-box;padding:0 12px;border:0;border-radius:12px;background:transparent;text-align:left;font:800 16px Nunito,sans-serif;display:flex;align-items:center;justify-content:space-between;color:{{ i.color }}">{{ i.text }}</button>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ onPanel }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:6px 12px 12px;display:flex;flex-direction:column;gap:12px;font-size:15px;font-weight:700;line-height:1.45">
+          <button type="button" onClick="{{ back }}" style="align-self:flex-start;min-height:44px;padding:0;border:0;background:transparent;color:#2F6B3A;font:800 15px Nunito,sans-serif">{{ backText }}</button>
+          <h2 style="margin:0;font:700 22px/1.2 Fredoka,sans-serif">{{ title }}</h2>
+          <sc-if value="{{ isMore }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ games }}" as="g" hint-placeholder-count="1"><button type="button" onClick="{{ g.pick }}" style="width:100%;display:flex;align-items:center;gap:12px;min-height:76px;box-sizing:border-box;padding:10px 14px;border-radius:14px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;text-align:left;font-family:Nunito,sans-serif"><sc-if value="{{ g.sheep }}" hint-placeholder-val="{{ true }}"><svg width="48" height="36" viewBox="0 0 96 72" aria-hidden="true" style="flex-shrink:0"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#FFFFFF"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg></sc-if><sc-if value="{{ g.wolf }}" hint-placeholder-val="{{ false }}"><svg width="46" height="39" viewBox="0 0 100 84" aria-hidden="true" style="flex-shrink:0"><g fill="#12172E" stroke="#12172E" stroke-width="5"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><g fill="#FFFFFF"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><path d="M32 40L27 13L46 29ZM68 40L73 13L54 29Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M29 38Q50 24 71 38L64 58Q50 80 36 58Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M40 58Q50 50 60 58Q56 72 50 72Q44 72 40 58Z" fill="#E3E7F3"/><ellipse cx="50" cy="58" rx="4.5" ry="3.2" fill="#12172E"/><path d="M36 42L47 46Q42 52 36 42ZM64 42L53 46Q58 52 64 42Z" fill="#FFD86B" stroke="#12172E" stroke-width="1.6" stroke-linejoin="round"/></svg></sc-if><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font:700 18px Fredoka,sans-serif">{{ g.name }}</span><span style="font-size:14px;font-weight:700;line-height:1.3">{{ g.about }}</span></span><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="#4F5B4A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M2 2l6 6-6 6"/></svg></button></sc-for></sc-if>
+          <sc-if value="{{ isMove }}" hint-placeholder-val="{{ false }}"><div>{{ moveText }}</div>
+            <sc-if value="{{ bringHref }}" hint-placeholder-val="{{ true }}"><a href="{{ bringHref }}" style="min-height:48px;box-sizing:border-box;padding:0 18px;border-radius:999px;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none;background:#2F6B3A;color:#FFFFFF">Bring everyone</a></sc-if>
+            <a href="{{ aloneHref }}" style="min-height:48px;box-sizing:border-box;padding:0 18px;border-radius:999px;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none;border:2px solid #232A22;background:#FFFFFF;color:#232A22">{{ aloneLabel }}</a>
+            <button type="button" onClick="{{ close }}" style="min-height:48px;box-sizing:border-box;padding:0 18px;border-radius:999px;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none;border:0;background:transparent;color:#232A22">Stay here</button>
+            <sc-if value="{{ aloneNote }}" hint-placeholder-val="{{ true }}"><div style="font-size:14px;color:#4F5B4A">{{ aloneNote }}</div></sc-if></sc-if>
+          <sc-if value="{{ isInvite }}" hint-placeholder-val="{{ false }}"><div>Share this room code.</div><div style="border-radius:14px;background:#232A22;color:#FFC93C;text-align:center;padding:10px;font:700 40px Fredoka,sans-serif;letter-spacing:6px">{{ room }}</div></sc-if>
+          <sc-if value="{{ isHow }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ rules }}" as="r" hint-placeholder-count="4"><div>{{ r.text }}</div></sc-for></sc-if>
+          <sc-if value="{{ isScores }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ scores }}" as="p" hint-placeholder-count="6"><div style="display:flex;justify-content:space-between;font-weight:800"><span>{{ p.name }}</span><span>{{ p.points }}</span></div></sc-for></sc-if>
+          <sc-if value="{{ isPlayers }}" hint-placeholder-val="{{ false }}"><div>{{ playersNote }}</div><div role="status">{{ playersNews }}</div><sc-for list="{{ people }}" as="p" hint-placeholder-count="6"><div style="border-top:2px solid #D8E5CF;padding-top:8px"><div style="display:flex;align-items:center;gap:6px;min-height:44px"><span style="flex:1;min-width:0;font-weight:800">{{ p.name }}<span style="display:block;font-size:13px;color:#4F5B4A">{{ p.note }}</span></span><sc-if value="{{ p.manage }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ p.promote }}" aria-label="{{ p.promoteLabel }}" style="min-height:44px;padding:0 12px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;font:800 13px Nunito,sans-serif">Make host</button><button type="button" onClick="{{ p.ask }}" aria-label="{{ p.removeLabel }}" style="min-height:44px;padding:0 12px;border-radius:999px;border:2px solid #A32A1F;background:#FFFFFF;color:#A32A1F;font:800 13px Nunito,sans-serif">Remove</button></sc-if><sc-if value="{{ p.asking }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ p.cancel }}" style="min-height:44px;padding:0 12px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;font:800 13px Nunito,sans-serif">Keep</button><button type="button" onClick="{{ p.remove }}" style="min-height:44px;padding:0 12px;border-radius:999px;border:0;background:#A32A1F;color:#FFFFFF;font:800 13px Nunito,sans-serif">Yes, remove</button></sc-if></div></div></sc-for></sc-if><sc-if value="{{ isSound }}" hint-placeholder-val="{{ false }}"><div>For your turn, and when time is nearly up. This only changes your own device.</div><label style="display:flex;align-items:center;gap:12px;min-height:48px;font-weight:800"><input type="checkbox" checked="{{ soundOn }}" onChange="{{ toggleSound }}" style="width:22px;height:22px;margin:0;accent-color:#2F6B3A">Sound</label><label style="display:flex;align-items:center;gap:12px;min-height:48px;font-weight:800"><input type="checkbox" checked="{{ buzzOn }}" onChange="{{ toggleBuzz }}" style="width:22px;height:22px;margin:0;accent-color:#2F6B3A">Vibration</label><button type="button" onClick="{{ tryCue }}" style="min-height:46px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;font:800 15px Nunito,sans-serif">Try it</button></sc-if><sc-if value="{{ isTv }}" hint-placeholder-val="{{ false }}"><div>Open this on a TV or laptop everyone can see. It never shows the secret word or anyone's hidden answer.</div><a href="{{ tvHref }}" style="min-height:46px;border-radius:999px;background:#232A22;color:#FFFFFF;text-decoration:none;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif">Open the TV view</a></sc-if><sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}"><div>How you match answers</div><div><label style="display:flex;align-items:center;gap:12px;min-height:48px;font-weight:800"><input type="radio" name="nav-match-mode" checked="{{ dragOn }}" onChange="{{ dragSet }}" style="width:22px;height:22px;margin:0;accent-color:#2F6B3A">Drag and drop</label><label style="display:flex;align-items:center;gap:12px;min-height:48px;font-weight:800"><input type="radio" name="nav-match-mode" checked="{{ tapOn }}" onChange="{{ tapSet }}" style="width:22px;height:22px;margin:0;accent-color:#2F6B3A">Tap and tap</label></div></sc-if>
+          <sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}"><div>{{ confirmText }}</div>
+            <div style="display:flex;gap:8px">
+              <button type="button" onClick="{{ back }}" style="min-height:46px;padding:0 20px;border-radius:999px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none;flex:1;border:2px solid #232A22;background:#FFFFFF;color:#232A22">Cancel</button>
+              <sc-if value="{{ confirmHref }}" hint-placeholder-val="{{ false }}"><a href="{{ confirmHref }}" style="min-height:46px;padding:0 20px;border-radius:999px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none;flex:1;background:#A32A1F;color:#FFFFFF">{{ confirmLabel }}</a></sc-if>
+              <sc-if value="{{ confirmHere }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ finish }}" style="min-height:46px;padding:0 20px;border-radius:999px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none;flex:1;border:0;background:#A32A1F;color:#FFFFFF">{{ confirmLabel }}</button></sc-if>
+            </div></sc-if>
+          <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div>{{ doneText }}</div></sc-if>
+        </div>
+      </sc-if>
+    </div>
+    <button type="button" onClick="{{ close }}" aria-label="Close menu" style="position:absolute;inset:0;z-index:20;width:100%;height:100%;border:0;padding:0;background:rgba(35,42,34,.45)"></button>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["lobby","round","results","winner"],"default":"round"},"role":{"editor":"enum","options":["host","player"],"default":"host"},"layout":{"editor":"enum","options":["phone","desk"],"default":"phone"},"label":{"editor":null},"open":{"editor":"boolean","default":false},"panel":{"editor":null},"game":{"editor":"enum","options":["sheeple","wolf"],"default":"sheeple"},"hide":{"editor":null},"people":{"editor":null},"scores":{"editor":null},"onSkip":{"editor":null},"onEnd":{"editor":null},"onSettings":{"editor":null},"room":{"editor":null},"nudge":{"editor":null},"$preview":{"width":390,"height":56}}'>
+const NAMES = { invite: 'Invite friends', how: 'How to play', scores: 'Scoreboard', settings: 'Settings', players: 'Players', sound: 'Sound and vibration', tv: 'Show on a TV', more: 'More games', bring: 'Bring everyone along?', away: 'Leave this room?', skip: 'Skip this question', end: 'End game', closeRoom: 'Close room', leave: 'Leave game' };
+// What the menu offers, by screen and role.
+const MENUS = {
+  lobby: { host: ['invite', 'players', 'how', 'settings', 'sound', 'tv', 'more'], hostOnly: ['closeRoom'], player: ['invite', 'players', 'how', 'sound', 'more'] },
+  round: { host: ['scores', 'players', 'how', 'settings', 'sound', 'tv', 'more'], hostOnly: ['skip', 'end'], player: ['scores', 'players', 'how', 'sound', 'more'] },
+  results: { host: ['players', 'how', 'settings', 'sound', 'tv', 'more'], hostOnly: ['end'], player: ['players', 'how', 'sound', 'more'] },
+  winner: { host: ['invite', 'players', 'how', 'settings', 'sound', 'tv', 'more'], hostOnly: ['closeRoom'], player: ['invite', 'players', 'how', 'sound', 'more'] }
+};
+const GAMES = {
+  sheeple: { name: 'Sheeple', about: 'Give the answer most people give.', room: 'WOOL', start: 'Start', moved: 'SheepleMoved', least: 4, unit: ' wool',
+    scores: [['Priya', 6], ['Ava', 5], ['You', 4], ['Lena', 4], ['Marcus', 3], ['Jo', 2]],
+    rules: ['Write the answer you think most people will write.', "If you're in the biggest group, you win a ball of wool. A tie for biggest wins nothing.", "If yours is the only answer nobody shares, you're the Black Sheep. You can't win until someone else takes over.", 'First to 8 wins.'] },
+  wolf: { name: 'Wolf in the Wool', about: "Find the player who doesn't know the word.", room: 'HOWL', start: 'WolfStart', moved: 'WolfMoved', least: 3, unit: ' points',
+    scores: [['Ava', 4], ['Priya', 4], ['You', 3], ['Lena', 3], ['Marcus', 2], ['Jo', 2]],
+    rules: ['Everyone sees the same secret word, except the wolf. Bigger groups can have more than one.', "Take turns giving a short clue, for as many clue rounds as the host sets. Prove you know the word, but don't help the wolf work it out.", "Talk it over, then vote for who you think the wolf is. If there's more than one, everyone picks that many people, and that many are voted out.", 'Each wolf you catch gets one guess at the word. A wrong guess wins every sheep 1 point.', 'A wolf that gets away or guesses the word wins 2 points. Anyone tied for the last place out stays in.'] }
+};
+const WOLF_CONFIRM = {
+  skip: ['Nobody scores, and everyone gets a new word.', 'Skip it'],
+  end: ['Everyone goes back to the lobby.', 'End game']
+};
+const CONFIRM = {
+  skip: ['Nobody scores, and everyone gets a new question.', 'Skip it', 'Answer'],
+  end: ['The game stops here, and whoever is ahead wins.', 'End game', 'Winner'],
+  closeRoom: ['Everyone will be sent out of the room.', 'Close room', 'Start'],
+  leave: ['The others will carry on without you. You can come back with the same code.', 'Leave game', 'Start']
+};
+// Sound and vibration, off until someone turns them on in the menu.
+const pref = (k) => { try { return localStorage.getItem('sheeple-' + k) === 'on'; } catch (e) { return false; } };
+const cue = () => {
+  try { if (pref('buzz') && navigator.vibrate) navigator.vibrate([80, 60, 80]); } catch (e) {}
+  if (!pref('sound')) return;
+  try {
+    const ctx = new AudioContext(), osc = ctx.createOscillator(), vol = ctx.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(440, ctx.currentTime); osc.frequency.setValueAtTime(660, ctx.currentTime + 0.14);
+    vol.gain.setValueAtTime(0.15, ctx.currentTime); vol.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.connect(vol).connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.4); osc.onended = () => ctx.close();
+  } catch (e) {}
+};
+const savedMode = () => { try { return localStorage.getItem('sheeple-match-mode') === 'tap' ? 'tap' : 'drag'; } catch (e) { return 'drag'; } };
+class Component extends DCLogic {
+state = {};
+renderVals() {
+  const st = this.state, desk = this.props.layout === 'desk', host = (this.props.role ?? 'host') === 'host';
+  // A page can open More games itself by raising `nudge`.
+  const nudge = this.props.nudge ?? 0, called = nudge !== (st.nudge ?? 0);
+  const open = called || (st.open ?? this.props.open ?? false), panel = called ? 'more' : st.panel !== undefined ? st.panel : this.props.panel ?? null;
+  const id = this.props.game ?? 'sheeple', wolf = id === 'wolf', game = GAMES[id], otherId = wolf ? 'sheeple' : 'wolf', other = GAMES[otherId], room = this.props.room ?? game.room, D = desk ? 'Desk' : '';
+  const mid = ['round', 'results'].includes(this.props.screen ?? 'round');
+  const menu = MENUS[this.props.screen ?? 'round'];
+  // Keep keyboard focus in the nav when the pressed button goes away.
+  const refocus = (e) => e?.currentTarget?.closest('[data-nav]')?.querySelector('[aria-label="Menu"]')?.focus();
+  const go = (id) => (e) => {
+    refocus(e);
+    if (id === 'settings' && this.props.onSettings) { this.setState({ nudge, open: false, panel: null }); this.props.onSettings(); }
+    else this.setState({ nudge, open: true, panel: id, done: false });
+  };
+  const item = (id) => ({ text: wolf && id === 'skip' ? 'Skip this word' : NAMES[id], go: go(id), color: id === 'skip' ? '#232A22' : '#A32A1F' });
+  const act = { skip: this.props.onSkip, end: this.props.onEnd }[panel];
+  const hide = (this.props.hide ?? '').split(' ');
+  const ask = (wolf && WOLF_CONFIRM[panel]) || CONFIRM[panel], mode = st.mode ?? savedMode();
+  const set = (m) => () => { try { localStorage.setItem('sheeple-match-mode', m); } catch (e) {} this.setState({ mode: m }); };
+  const everyone = this.props.people ?? ['Ava', 'Marcus', 'You', 'Priya', 'Jo', 'Lena'], gone = st.gone ?? [], boss = st.boss ?? 'You', moving = ['bring', 'away'].includes(panel), enough = everyone.length >= other.least, shown = (n) => (host ? n : n === 'Ava' ? 'You' : n === 'You' ? 'Host' : n);
+  const flip = (k) => () => { try { localStorage.setItem('sheeple-' + k, pref(k) ? 'off' : 'on'); } catch (e) {} this.setState({ prefs: (st.prefs ?? 0) + 1 }); };
+  const close = (e) => { refocus(e); this.setState({ nudge, open: false, panel: null, done: false }); };
+  return {
+    isDesk: desk, isPhone: !desk, open, close, toggle: () => (open ? close() : this.setState({ nudge, open: true })),
+    onKey: (e) => { if (e.key === 'Escape' && open) close(); },
+    label: this.props.label ?? 'Round 7',
+    barStyle: 'position:relative;z-index:21;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:12px;' + (wolf ? 'background:#12172E;color:#FFFFFF;' : 'background:#FFFFFF;') + (desk ? 'min-height:64px;padding:8px 32px' : 'height:56px;padding:0 12px 0 14px'),
+    buttonStyle: 'width:44px;height:44px;flex-shrink:0;padding:0;border-radius:12px;border:0;display:flex;align-items:center;justify-content:center;background:' + (wolf ? (open ? '#FFFFFF;color:#12172E' : '#12172E;color:#FFFFFF') : open ? '#232A22;color:#FFFFFF' : '#FFFFFF;color:#232A22'),
+    icon: open ? 'M3 3l12 12M15 3L3 15' : 'M2 4h14M2 9h14M2 14h14',
+    sheetStyle: 'position:absolute;z-index:22;box-sizing:border-box;padding:10px;background:#FFFFFF;border-radius:18px;box-shadow:0 14px 34px rgba(35,42,34,.3);overflow-y:auto;' + (desk ? 'max-height:calc(100% - 96px);top:72px;right:32px;width:' + (['more', 'bring', 'away', 'players'].includes(panel) ? 400 : 320) + 'px' : 'max-height:calc(100% - 80px);top:64px;left:12px;right:12px'),
+    who: host ? "You're the host" : "You're playing as Ava",
+    inSheeple: !wolf, inWolf: wolf, gameName: game.name, room, isMore: panel === 'more', isMove: moving,
+    games: [{ name: other.name, about: other.about, sheep: wolf, wolf: !wolf, pick: go(host ? 'bring' : 'away') }],
+    moveText: !host ? 'The others will carry on without you. You can come back with the code ' + room + '.' : !enough ? other.name + ' needs at least ' + other.least + " players, and there are only " + everyone.length + ' of you.' : 'Room ' + room + ' will change from ' + game.name + ' to ' + other.name + '. The code stays the same.' + (mid ? ' This ends the current game.' : ''),
+    bringHref: host && enough ? D + other.moved + '.dc.html' : '', aloneHref: D + other.start + '.dc.html', aloneLabel: host ? 'Go on my own' : 'Leave and play ' + other.name, aloneNote: host ? 'If you go on your own, someone else takes over as host here.' : '',
+    rules: game.rules.map((text) => ({ text })),
+    items: menu[host ? 'host' : 'player'].filter((k) => !hide.includes(k)).map(item), hasHostItems: host, lastItems: (host ? menu.hostOnly : ['leave']).map(item),
+    onMenu: !panel, onPanel: !!panel, title: (wolf && panel === 'skip' ? 'Skip this word' : NAMES[panel]) ?? '', backText: moving ? 'Back to more games' : 'Back to menu', back: (e) => { refocus(e); this.setState({ nudge, open: true, panel: moving ? 'more' : null, done: false }); },
+    isInvite: panel === 'invite', isHow: panel === 'how', isScores: panel === 'scores', isSettings: panel === 'settings',
+    isPlayers: panel === 'players', isSound: panel === 'sound', isTv: panel === 'tv', tvHref: wolf ? 'TVWolf.dc.html' : 'TV.dc.html',
+    playersNote: host ? 'Anyone you remove needs the code to come back.' : 'Only the host can remove someone.', playersNews: st.news ?? '',
+    people: everyone.filter((n) => !gone.includes(n)).map((n) => ({
+      name: shown(n), note: n === boss ? 'Host' : n === 'Marcus' ? 'Reconnecting...' : '', manage: host && boss === 'You' && n !== 'You' && st.asking !== n, asking: host && st.asking === n,
+      promoteLabel: 'Make ' + n + ' the host', removeLabel: 'Remove ' + n,
+      promote: (e) => { refocus(e); this.setState({ boss: n, asking: null, news: n + ' is the host now.' }); }, ask: (e) => { refocus(e); this.setState({ asking: n, news: '' }); }, cancel: (e) => { refocus(e); this.setState({ asking: null }); },
+      remove: (e) => { refocus(e); this.setState({ gone: [...gone, n], asking: null, news: n + ' has been removed.' }); }
+    })),
+    soundOn: pref('sound'), buzzOn: pref('buzz'), toggleSound: flip('sound'), toggleBuzz: flip('buzz'), tryCue: cue,
+    dragOn: mode === 'drag', tapOn: mode === 'tap', dragSet: set('drag'), tapSet: set('tap'),
+    scores: (this.props.scores ?? game.scores).map(([n, points]) => ({ name: shown(n), points: points + game.unit })),
+    isConfirm: !!ask && !st.done, isDone: !!ask && !!st.done, confirmText: ask?.[0], confirmLabel: ask?.[1], doneText: ask?.[3],
+    confirmHref: ask?.[2] && !act ? D + (ask[2] === 'Start' ? game.start : ask[2]) + '.dc.html' : '', confirmHere: !!ask && (!!act || !ask[2]),
+    finish: (e) => { refocus(e); if (act) { this.setState({ open: false, panel: null }); act(); } else this.setState({ done: true }); }
+  };
+}
+}
+</script>
+</body>
+</html>

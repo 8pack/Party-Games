@@ -1,0 +1,142 @@
+// Live streams. All the streams for one room on this server copy share one database check.
+import { advance, inRoom, isConnected, viewFor } from '../game/engine.ts';
+import type { Gone, RoomView } from '../game/types.ts';
+import { advanceRoom, loadRoom, type Snapshot } from './rooms.ts';
+
+export const IDLE_AFTER = 15 * 60_000;
+const PLAYING_EVERY = 1000;
+const WAITING_EVERY = 2000;
+
+export type StreamEvent =
+	| { event: 'view'; data: RoomView }
+	| { event: 'gone'; data: Gone }
+	| { event: 'idle'; data: null };
+
+export interface Listener {
+	player: string;
+	device: string;
+	/** Which version this stream last saw. */
+	seen: string;
+	openedAt: number;
+	send(event: StreamEvent): void;
+	/** Ends the stream. Always follows a final `gone` or `idle`, or a player who has dropped. */
+	end(): void;
+}
+
+/** Why this device no longer has the seat, or null if it still does. */
+export function whyGone(snap: Snapshot | null, player: string, device: string): Gone | null {
+	if (!snap) return { reason: 'closed' };
+	const { game } = snap.room;
+	const seat = snap.players.find((p) => p.id === player);
+	if (!seat) return { reason: 'removed', game };
+	if (seat.deviceHash !== device) return { reason: 'moved', game, name: seat.name };
+	return seat.leftAt !== null ? { reason: 'left', game, name: seat.name } : null;
+}
+
+class Watcher {
+	listeners = new Set<Listener>();
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	private busy = false;
+	private again = false;
+	private stopped = false;
+
+	constructor(private code: string) {}
+
+	/** Check now, or as soon as the check in progress finishes. */
+	async check() {
+		if (this.busy) {
+			this.again = true;
+			return;
+		}
+		clearTimeout(this.timer);
+		this.busy = true;
+		let wait = WAITING_EVERY;
+		try {
+			do {
+				this.again = false;
+				wait = await this.look();
+			} while (this.again && !this.stopped);
+		} catch (error) {
+			// Never log room contents: they hold secrets.
+			console.error('Room check failed:', (error as { code?: string })?.code ?? 'unknown');
+		} finally {
+			this.busy = false;
+			if (!this.stopped) this.timer = setTimeout(() => this.check(), wait);
+		}
+	}
+
+	private async look(): Promise<number> {
+		let snap = await loadRoom(this.code);
+		let now = Date.now();
+		if (snap && (await advanceIfDue(snap, now))) {
+			snap = await loadRoom(this.code);
+			now = Date.now();
+		}
+		const idle = !!snap && now - snap.room.lastActionAt > IDLE_AFTER;
+		const mark = snap ? markOf(snap, now) : '';
+
+		for (const listener of [...this.listeners]) {
+			const gone = whyGone(snap, listener.player, listener.device);
+			if (gone) {
+				listener.send({ event: 'gone', data: gone });
+				listener.end();
+				continue;
+			}
+			const { room, players } = snap!;
+			if (listener.seen !== mark) {
+				listener.seen = mark;
+				listener.send({
+					event: 'view',
+					data: viewFor(room, players, { player: listener.player }, now)
+				});
+			}
+			if (idle) {
+				listener.send({ event: 'idle', data: null });
+				listener.end();
+			} else if (
+				!isConnected(players.find((p) => p.id === listener.player)!, now) &&
+				now - listener.openedAt > 5000
+			) {
+				// The phone has stopped checking in. Vercel doesn't say when a browser goes away,
+				// so without this the stream would run on, using up the monthly allowance.
+				listener.end();
+			}
+		}
+		return snap?.room.state.phase === 'lobby' || snap?.room.state.settings.mode === 'live'
+			? WAITING_EVERY
+			: PLAYING_EVERY;
+	}
+
+	stop() {
+		this.stopped = true;
+		clearTimeout(this.timer);
+	}
+}
+
+/** Changes whenever any screen would look different. */
+const markOf = ({ room, players }: Snapshot, now: number) =>
+	`${room.version}:${inRoom(players)
+		.map((p) => (isConnected(p, now) ? '1' : '0'))
+		.join('')}`;
+
+async function advanceIfDue({ room, players }: Snapshot, now: number) {
+	return advance(room, players, now) ? advanceRoom(room.code, now) : false;
+}
+
+const watchers = new Map<string, Watcher>();
+
+export function listen(code: string, listener: Listener): () => void {
+	let watcher = watchers.get(code);
+	if (!watcher) watchers.set(code, (watcher = new Watcher(code)));
+	watcher.listeners.add(listener);
+	void watcher.check();
+	return () => {
+		watcher.listeners.delete(listener);
+		if (watcher.listeners.size) return;
+		watcher.stop();
+		if (watchers.get(code) === watcher) watchers.delete(code);
+	};
+}
+
+/** After an action: update everyone on this server copy straight away. */
+export const poke = (code: string) => void watchers.get(code)?.check();

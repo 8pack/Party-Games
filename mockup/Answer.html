@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Answer in secret</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#2F6B3A}a:hover{color:#2F6B3A}
+</style>
+</helmet>
+<div style="{{ rootStyle }}">
+<dc-import name="Nav" game="sheeple" screen="round" layout="{{ layout }}" label="{{ navLabel }}" role="host" open="{{ menuOpen }}" people="{{ names }}" hint-size="100%,56px"></dc-import><main style="{{ mainStyle }}">
+  <div style="{{ colA }}">
+    <div style="background:#2F6B3A;color:#FFFFFF;border-radius:24px;padding:{{ cardPad }};text-align:center"><div style="font-size:14px;font-weight:800;color:#FFC93C">Ava is the shepherd this round</div><h1 style="margin:10px 0 0;font:700 {{ h1 }}/1.2 Fredoka,sans-serif">Name something you'd find in a beach bag.</h1></div>
+    <sc-if value="{{ isAsk }}" hint-placeholder-val="{{ true }}"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><label for="answer" style="font-size:15px;font-weight:800">Your answer (hidden until everyone locks in)</label><sc-if value="{{ timed }}" hint-placeholder-val="{{ true }}"><div role="timer" aria-label="Time left" style="{{ timerStyle }}">{{ timeLeft }}</div></sc-if></div>
+    <input id="answer" type="text" value="{{ answer }}" onChange="{{ type }}" onFocus="{{ begin }}" maxlength="40" placeholder="What will the others say?" style="height:56px;flex-shrink:0;box-sizing:border-box;width:100%;border-radius:14px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0 16px;font:700 18px Nunito,sans-serif">
+    <button type="button" onClick="{{ lock }}" disabled="{{ empty }}" style="opacity:{{ fade }};min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none;background:#FFC93C;color:#232A22">Lock it in</button></sc-if>
+    <sc-if value="{{ isLocked }}" hint-placeholder-val="{{ false }}"><div style="background:#FFFFFF;border-radius:18px;padding:14px 16px;text-align:center"><div style="font-size:14px;font-weight:800;color:#4F5B4A">{{ lockedNote }}</div><div style="font:700 28px/1.25 Fredoka,sans-serif;overflow-wrap:anywhere">{{ mine }}</div><sc-if value="{{ waiting }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ change }}" style="margin-top:6px;min-height:44px;padding:0 14px;border:0;background:transparent;color:#2F6B3A;font:800 15px Nunito,sans-serif">Change my answer</button></sc-if></div></sc-if>
+  </div>
+  <div style="{{ colB }}">
+    <div role="status" style="font:700 20px Fredoka,sans-serif">{{ count }}</div>
+    <div style="display:grid;grid-template-columns:repeat({{ cols }}, minmax(0, 1fr));gap:8px"><sc-for list="{{ people }}" as="p" hint-placeholder-count="6"><div style="display:flex;align-items:center;gap:10px;background:#FFFFFF;border-radius:14px;padding:8px 10px;min-width:0"><span aria-hidden="true" style="{{ p.dot }}">{{ p.letter }}</span><span style="min-width:0;font-size:15px;font-weight:800">{{ p.name }}<span style="display:block;font-size:12px;font-weight:800;color:#4F5B4A">{{ p.note }}</span></span></div></sc-for></div>
+    <sc-if value="{{ waiting }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ baa }}" style="margin-top:{{ push }};min-height:48px;flex-shrink:0;box-sizing:border-box;padding:0 18px;border-radius:999px;border:2px solid #232A22;background:#FFFFFF;color:#232A22;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;text-decoration:none">{{ baaLabel }}</button></sc-if>
+    <sc-if value="{{ isLocked }}" hint-placeholder-val="{{ false }}"><a href="{{ roundHref }}" style="min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none">{{ goLabel }}</a></sc-if>
+  </div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":null},"menuOpen":{"editor":null},"layout":{"editor":"enum","options":["phone","desk"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+// Sound and vibration, off until someone turns them on in the menu.
+const pref = (k) => { try { return localStorage.getItem('sheeple-' + k) === 'on'; } catch (e) { return false; } };
+const cue = () => {
+  try { if (pref('buzz') && navigator.vibrate) navigator.vibrate([80, 60, 80]); } catch (e) {}
+  if (!pref('sound')) return;
+  try {
+    const ctx = new AudioContext(), osc = ctx.createOscillator(), vol = ctx.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(440, ctx.currentTime); osc.frequency.setValueAtTime(660, ctx.currentTime + 0.14);
+    vol.gain.setValueAtTime(0.15, ctx.currentTime); vol.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.connect(vol).connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.4); osc.onended = () => ctx.close();
+  } catch (e) {}
+};
+// The host's settings, kept in this browser so every Sheeple screen can read them.
+const readRules = () => { const d = { players: 6, goal: 8, time: 45 }; try { return { ...d, ...JSON.parse(localStorage.getItem('sheeple-rules') ?? '{}') }; } catch (e) { return d; } };
+const EVERYONE = ['You', 'Ava', 'Marcus', 'Priya', 'Jo', 'Lena', 'Theo', 'Nina', 'Omar', 'Ruth', 'Kai', 'Bea', 'Sam', 'Ivy', 'Leo', 'Zara', 'Finn', 'Maya', 'Eli', 'Rosa'];
+const time = (s) => (s ? (s < 60 ? s + 's' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')) : 'Off');
+const frame = (desk, bg, ink, dock) => {
+  const col = 'display:flex;flex-direction:column;min-width:0;';
+  return {
+    layout: desk ? 'desk' : 'phone', isDesk: desk, isPhone: !desk, h1: desk ? '42px' : '30px', big: desk ? '52px' : '36px', push: desk ? '0' : 'auto',
+    rootStyle: 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;background:' + bg + ';color:' + ink + ';font-family:Nunito,system-ui,sans-serif;' + (desk ? 'min-height:max(800px,100vh)' : 'width:390px;height:844px'),
+    mainStyle: desk ? 'box-sizing:border-box;width:100%;max-width:1160px;margin:0 auto;padding:36px 32px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px' : 'flex:1;min-height:0;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px',
+    oneStyle: desk ? 'box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:48px 32px;display:flex;flex-direction:column;gap:20px' : 'flex:1;min-height:0;overflow-y:auto;padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px',
+    colA: col + (desk ? 'flex:999 1 500px;gap:18px' : 'flex-shrink:0;gap:12px'),
+    colB: col + (desk ? 'flex:1 1 360px;gap:14px' : 'flex:1 0 auto;gap:12px') + (dock && !desk ? ';position:sticky;bottom:-20px;margin-bottom:-20px;padding:12px 0 20px;background:' + bg : '')
+  };
+};
+const TINTS = ['#FFC93C', '#A8DDB5', '#B9D0FF', '#FFB9A3', '#E3C4F5', '#9FE3E3'];
+const face = (name, i, small) => ({ name, letter: name[0], note: '', dot: 'width:' + (small ? 26 : 34) + 'px;height:' + (small ? 26 : 34) + 'px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:' + (small ? 13 : 15) + 'px;background:' + TINTS[i % 6] });
+class Component extends DCLogic {
+state = {};
+componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.sim); }
+renderVals() {
+  const st = this.state, desk = this.props.layout === 'desk', rules = readRules(), names = EVERYONE.slice(0, rules.players), locked = st.locked ?? this.props.start === 'locked', all = st.all ?? false;
+  const answer = st.answer ?? '', left = st.left ?? rules.time, waiting = !locked || !all;
+  const settle = () => { clearInterval(this.timer); this.timer = null; this.setState({ locked: true }); clearTimeout(this.sim); this.sim = setTimeout(() => { cue(); this.setState({ all: true }); }, 4000); };
+  // In this mockup the clock starts when you tap the box, so the frame stays still until then.
+  const begin = () => {
+    if (this.timer || !rules.time) return;
+    let n = left;
+    this.timer = setInterval(() => { n -= 1; this.setState({ left: n }); if (n === 5) cue(); if (n <= 0) settle(); }, 1000);
+  };
+  const state = (x) => (x === 'You' ? locked : x === 'Marcus' ? locked && all : true), done = names.filter(state).length;
+  return {
+    ...frame(desk, '#EEF6E6', '#232A22'), menuOpen: this.props.menuOpen ?? false, names, navLabel: (desk ? 'Room WOOL · ' : '') + 'Round 7 · Your wool: ' + Math.min(4, rules.goal - 1) + ' of ' + rules.goal, cardPad: desk ? '56px 40px' : '24px 20px',
+    isAsk: !locked, isLocked: locked, waiting, answer, type: (e) => this.setState({ answer: e.target.value }), begin, empty: !answer.trim(), fade: answer.trim() ? '1' : '.5', lock: () => { if (answer.trim()) settle(); },
+    timed: !!rules.time, timeLeft: Math.floor(left / 60) + ':' + String(Math.max(0, left % 60)).padStart(2, '0'), timerStyle: 'flex-shrink:0;min-width:64px;box-sizing:border-box;text-align:center;border-radius:999px;padding:6px 14px;font:700 20px Fredoka,sans-serif;font-variant-numeric:tabular-nums;' + (left <= 5 ? 'background:#A32A1F;color:#FFFFFF' : 'background:#232A22;color:#FFFFFF'),
+    mine: answer.trim() || (this.props.start === 'locked' && st.locked === undefined ? 'Towel' : 'No answer'), lockedNote: st.locked && !answer.trim() ? 'You ran out of time' : 'You locked in', change: () => { clearTimeout(this.sim); this.setState({ locked: false, all: false }); },
+    count: done === names.length ? "Everyone's in!" : done + ' of ' + names.length + ' locked in', cols: desk ? 2 : names.length > 8 ? 3 : 2,
+    people: names.map((x, i) => ({ ...face(x, i, true), note: state(x) ? 'Locked in' : 'Thinking...' })),
+    baaLabel: st.baas ? 'Baa! x' + st.baas : 'Baa! at the slow ones', baa: () => { cue(); this.setState({ baas: (st.baas ?? 0) + 1 }); },
+    goLabel: all ? 'See the answers' : 'Go on without Marcus', roundHref: (desk ? 'DeskRound' : 'Round') + '.dc.html'
+  };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Party Games
+
+Sheeple and Wolf in the Wool, as one website. [PLAN.md](PLAN.md) has the rules, the design and the build order.
+
+**Done so far:** milestone 1 (rooms, joining, reconnecting), apart from its checks on the deployed site.
+
+## Run it
+
+Needs Node 24.
+
+    npm install
+    npm run dev
+
+It keeps its data in `local.db`, which it creates by itself. To try it from phones on the same Wi-Fi, use `npm run dev -- --host`.
+
+## Check it
+
+    npm run check       types
+    npm test            rules and database
+    npm run test:e2e    several browsers in one room (uses Edge on Windows)
+    npm run test:long   a room left open past the 5-minute cut-off
+
+## Put it online
+
+See "Going live" in PLAN.md. `npm run db:setup` creates the tables in whichever database `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` point at.
+
+## Where this differs from the plan
+
+- Each open screen sends a small "still here" every 15 seconds, and that is what keeps a player connected. The plan had the live stream do it, but Vercel doesn't tell the server when a browser goes away, so a closed tab would have looked connected for minutes.
+- Lobbies are checked every 2 seconds instead of 3, so people appear within about 2 seconds even when they are on different server copies.
+- All routes share one Vercel function (`maxDuration` is set once, in `vite.config.ts`), so an action can wake the live streams straight away.

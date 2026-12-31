@@ -1,0 +1,334 @@
+<script lang="ts">
+	import type { RoomLink } from '#lib/client/room.svelte.ts';
+	import {
+		GAMES,
+		startProblem,
+		timeText,
+		type SheepleSettings,
+		type WolfSettings
+	} from '#lib/game/settings.ts';
+	import type { RoomView } from '#lib/game/types.ts';
+	import Face from './Face.svelte';
+	import Logo from './Logo.svelte';
+	import Segments from './Segments.svelte';
+
+	let {
+		view,
+		link,
+		isHost,
+		say,
+		onsettings,
+		onedit
+	}: {
+		view: RoomView;
+		link: RoomLink;
+		isHost: boolean;
+		say: (text: string) => void;
+		onsettings: () => void;
+		onedit: () => void;
+	} = $props();
+
+	const me = $derived(view.players.find((p) => p.id === view.you));
+	const isAway = (p: RoomView['players'][number]) => !p.connected && p.id !== view.you;
+	const wolf = $derived(view.game === 'wolf' ? (view.settings as WolfSettings) : null);
+	const live = $derived(view.settings.mode === 'live');
+	const problem = $derived(startProblem(view.game, view.settings, view.players.length));
+	const tagline = $derived(
+		!wolf
+			? 'Think like the flock.'
+			: wolf.wolves > 1
+				? `${wolf.wolves} of you don't know the word.`
+				: "Someone here doesn't know the word."
+	);
+	const modeText = $derived(
+		live
+			? 'Same room. The host runs the game, and you give clues and vote out loud.'
+			: 'Play from anywhere. Clues and votes happen on screen.'
+	);
+	const summary = $derived.by(() => {
+		if (wolf) {
+			const sees = {
+				nothing: 'no help',
+				category: 'sees category',
+				hint: 'gets a hint',
+				word: 'gets a word'
+			}[wolf.sees];
+			return [
+				`${wolf.wolves} ${wolf.wolves > 1 ? 'wolves' : 'wolf'}`,
+				sees,
+				`${wolf.rounds} clue ${wolf.rounds > 1 ? 'rounds' : 'round'}`,
+				...(live
+					? []
+					: [
+							`clue ${timeText(wolf.clueTime)}`,
+							`talk ${timeText(wolf.talkTime)}`,
+							`vote ${timeText(wolf.voteTime)}`
+						])
+			].join(' · ');
+		}
+		const s = view.settings as SheepleSettings;
+		const time = s.answerTime ? `${timeText(s.answerTime)} to answer` : 'no time limit';
+		return `First to ${s.goal} wool · ${live ? 'answers on paper' : time}`;
+	});
+
+	let copied = $state(false);
+	async function copy() {
+		const url = `${location.origin}/join/${view.code}`;
+		try {
+			await navigator.clipboard.writeText(url);
+			copied = true;
+			setTimeout(() => (copied = false), 3000);
+		} catch {
+			say(`Copy this link: ${url}`);
+		}
+	}
+
+	async function setMode(mode: 'online' | 'live') {
+		if (mode === view.settings.mode) return;
+		const reply = await link.act('settings', { changes: { mode } });
+		if (!reply.ok) say(reply.error);
+	}
+</script>
+
+{#snippet people()}
+	<ul class={{ crowded: view.players.length > 8 }}>
+		{#each view.players as p (p.id)}
+			<li class={{ away: isAway(p) }}>
+				<Face name={p.name} colour={p.colour} size={26} />
+				<span>
+					{p.name}
+					{#if isAway(p)}<small>Reconnecting...</small>
+					{:else if p.id === view.hostId}<small>{p.id === view.you ? 'Host · You' : 'Host'}</small>
+					{:else if p.id === view.you}<small>You</small>{/if}
+				</span>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+{#if isHost}
+	<main>
+		<div class="a">
+			<div class="top">
+				<Logo game={view.game} width={110} />
+				<h1 class="big">{GAMES[view.game].name}</h1>
+				<p class="soft">{tagline}</p>
+			</div>
+			<div class="code">
+				<div>Friends join with this code</div>
+				<strong>{view.code}</strong>
+				<button type="button" onclick={copy}>{copied ? 'Link copied' : 'Copy invite link'}</button>
+			</div>
+		</div>
+		<div class="b">
+			<div class="heading">
+				<h2>In the room</h2>
+				<span class="soft">{view.players.length} of {view.settings.maxPlayers} players</span>
+			</div>
+			{@render people()}
+			<Segments
+				label="How you're playing"
+				options={[
+					{ id: 'online', name: 'Online' },
+					{ id: 'live', name: 'In person' }
+				]}
+				value={view.settings.mode}
+				onpick={setMode}
+			/>
+			{#if wolf}<p class="soft note">{modeText}</p>{/if}
+			<button type="button" class="card settings" onclick={onsettings}>
+				<span>Game settings<small class="soft">{summary}</small></span>
+				<b>Change</b>
+			</button>
+			<div class="dock">
+				<p class="soft note">{problem ?? 'Rounds are still being built, so this room is just for trying out joining.'}</p>
+				<button class="btn" disabled>Start game</button>
+			</div>
+		</div>
+	</main>
+{:else}
+	<main class="page">
+		<div class="top">
+			<Logo game={view.game} width={110} />
+			<h1 class="big">You're in, {me?.name}!</h1>
+			<p class="soft">Room {view.code}</p>
+		</div>
+		{@render people()}
+		<div class="card wait" role="status">Waiting for the host to start...</div>
+		<button class="btn plain small push" onclick={onedit}>Change my name</button>
+	</main>
+{/if}
+
+<style>
+	main:not(.page) {
+		flex: 1;
+		width: 100%;
+		padding: 16px 20px 0;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.a,
+	.b {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+	.b {
+		flex: 1;
+	}
+	.top {
+		text-align: center;
+	}
+	.top p {
+		margin-top: 4px;
+		font-size: 15px;
+	}
+	.code {
+		background: var(--code-bg);
+		color: #ffffff;
+		border-radius: 20px;
+		padding: 12px;
+		text-align: center;
+		font-size: 14px;
+	}
+	.code strong {
+		display: block;
+		/* balances the space after the last letter */
+		padding-left: 8px;
+		font: 700 44px/1.2 var(--title);
+		letter-spacing: 8px;
+		color: var(--code-ink);
+	}
+	.code button {
+		margin-top: 6px;
+		min-height: 44px;
+		padding: 0 20px;
+		border-radius: 999px;
+		border: 2px solid #ffffff;
+		background: transparent;
+		font: 800 14px var(--text);
+	}
+	.code button:focus-visible {
+		outline-color: var(--code-ink);
+	}
+	.heading {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+	}
+	h2 {
+		font-size: 20px;
+	}
+	.heading span {
+		font-size: 14px;
+		font-weight: 800;
+	}
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		min-height: 48px;
+		padding: 8px;
+		border-radius: 14px;
+		background: var(--card);
+		font-size: 14px;
+		font-weight: 800;
+		line-height: 1.25;
+	}
+	li > span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	li.away :global(> span:first-child) {
+		opacity: 0.5;
+	}
+	li small {
+		display: block;
+		font-size: 12px;
+		color: var(--soft);
+	}
+	ul.crowded {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
+	}
+	.crowded li {
+		gap: 6px;
+		padding: 6px;
+		font-size: 13px;
+	}
+	.note {
+		font-size: 14px;
+		line-height: 1.4;
+	}
+	.settings {
+		width: 100%;
+		min-height: 60px;
+		border: 0;
+		text-align: left;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		font-weight: 800;
+		font-size: 15px;
+	}
+	.settings small {
+		display: block;
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.settings b {
+		font-size: 14px;
+		color: var(--link);
+	}
+	.dock {
+		margin-top: auto;
+		position: sticky;
+		bottom: 0;
+		padding: 12px 0 max(20px, env(safe-area-inset-bottom));
+		background: var(--bg);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		text-align: center;
+	}
+	.wait {
+		text-align: center;
+		font-size: 16px;
+		font-weight: 800;
+	}
+	@media (min-width: 760px) {
+		main:not(.page) {
+			max-width: 1160px;
+			margin: 0 auto;
+			padding: 36px 32px;
+			flex: none;
+			flex-direction: row;
+			align-items: flex-start;
+			gap: 28px;
+		}
+		.a {
+			flex: 1.3;
+			gap: 18px;
+		}
+		.b {
+			gap: 14px;
+		}
+		.dock {
+			position: static;
+			margin-top: 0;
+			padding: 0;
+		}
+	}
+</style>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Winner</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#FFC93C}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;padding:0 24px 30px;display:flex;flex-direction:column;gap:20px;background:#232A22;color:#FFFFFF;font-family:Nunito,system-ui,sans-serif;text-align:center">
+  <div style="margin:0 -24px 6px;flex-shrink:0"><dc-import name="Nav" screen="winner" layout="phone" label="Room WOOL" role="host" nudge="{{ nudge }}" open="{{ menuOpen }}" hint-size="100%,56px"></dc-import></div>
+  <div style="font-size:15px;font-weight:800;color:#FFC93C">Game over after 9 rounds</div>
+  <h1 style="margin:0;font-family:Fredoka,sans-serif;font-size:46px;line-height:1.1">Ava wins!</h1>
+  <div style="align-self:center;width:168px;height:168px;border-radius:50%;background:#FFC93C;color:#232A22;display:flex;flex-direction:column;align-items:center;justify-content:center">
+    <span style="font:700 68px Fredoka,sans-serif;line-height:1">8</span>
+    <span style="font-size:15px;font-weight:800">balls of wool</span>
+  </div>
+
+  <div style="background:#FFFFFF;color:#232A22;border-radius:20px;padding:8px 18px;text-align:left;font-size:16px;font-weight:800">
+    <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #D8E5CF"><span>1. Ava</span><span>8</span></div>
+    <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #D8E5CF"><span>2. Priya</span><span>7</span></div>
+    <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #D8E5CF"><span>3. You</span><span>6</span></div>
+    <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #D8E5CF"><span>4. Marcus</span><span>5</span></div>
+    <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #D8E5CF"><span>5. Lena</span><span>5</span></div>
+    <div style="display:flex;justify-content:space-between;padding:10px 0"><span>6. Jo, still the Black Sheep</span><span>3</span></div>
+  </div>
+
+  <a href="Main.dc.html" style="margin-top:auto;min-height:58px;border-radius:999px;background:#FFC93C;color:#232A22;display:flex;align-items:center;justify-content:center;font:600 21px Fredoka,sans-serif;text-decoration:none">Play again</a>
+  <button type="button" onClick="{{ moreGames }}" style="min-height:44px;border:0;background:transparent;color:#FFFFFF;font:800 15px Nunito,sans-serif;text-decoration:underline">More games</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"menuOpen":{"editor":null},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = {};
+renderVals() { return { menuOpen: this.props.menuOpen ?? false, nudge: this.state.nudge ?? 0, moreGames: () => this.setState({ nudge: (this.state.nudge ?? 0) + 1 }) }; }
+}
+</script>
+</body>
+</html>

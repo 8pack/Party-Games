@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When someone drops out</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#2F6B3A}a:hover{color:#2F6B3A}
+</style>
+</helmet>
+<div style="{{ rootStyle }}">
+<dc-import name="Nav" game="{{ game }}" screen="round" layout="{{ layout }}" label="{{ navLabel }}" role="{{ role }}" hint-size="100%,56px"></dc-import>
+<main style="{{ oneStyle }}">
+  <div style="text-align:center;padding-top:24px"><sc-if value="{{ onWolf }}" hint-placeholder-val="{{ false }}"><svg width="130" height="109" viewBox="0 0 100 84" aria-hidden="true" style="flex-shrink:0"><g fill="#12172E" stroke="#12172E" stroke-width="5"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><g fill="#FFFFFF"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><path d="M32 40L27 13L46 29ZM68 40L73 13L54 29Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M29 38Q50 24 71 38L64 58Q50 80 36 58Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M40 58Q50 50 60 58Q56 72 50 72Q44 72 40 58Z" fill="#E3E7F3"/><ellipse cx="50" cy="58" rx="4.5" ry="3.2" fill="#12172E"/><path d="M36 42L47 46Q42 52 36 42ZM64 42L53 46Q58 52 64 42Z" fill="#FFD86B" stroke="#12172E" stroke-width="1.6" stroke-linejoin="round"/></svg></sc-if><sc-if value="{{ onSheep }}" hint-placeholder-val="{{ true }}"><svg width="140" height="105" viewBox="0 0 96 72" aria-hidden="true" style="flex-shrink:0"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#FFFFFF"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg></sc-if><h1 style="margin:0;font:700 {{ big }}/1.15 Fredoka,sans-serif">{{ title }}</h1><p style="margin:8px 0 0;font-size:16px;font-weight:700;line-height:1.45;color:{{ soft }}">{{ text }}</p></div>
+  <div role="status" style="background:{{ card }};border-radius:18px;padding:16px;text-align:center;font-size:16px;font-weight:800;line-height:1.45">{{ news }}</div>
+  <sc-if value="{{ choosing }}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px"><sc-for list="{{ people }}" as="p" hint-placeholder-count="4"><button type="button" onClick="{{ p.pick }}" style="{{ plain }}">{{ p.name }}</button></sc-for></div></sc-if>
+  <div style="margin-top:{{ push }};display:flex;flex-direction:column;gap:10px">
+    <sc-if value="{{ mainAct }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ act }}" style="{{ strong }}">{{ actLabel }}</button></sc-if><sc-if value="{{ mainHref }}" hint-placeholder-val="{{ false }}"><a href="{{ mainHref }}" style="{{ strong }}">{{ mainLabel }}</a></sc-if>
+    <sc-if value="{{ second }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ second }}" style="{{ plain }}">{{ secondLabel }}</button></sc-if><sc-if value="{{ secondHref }}" hint-placeholder-val="{{ false }}"><a href="{{ secondHref }}" style="{{ plain }}">{{ secondLabel }}</a></sc-if>
+  </div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["offline","dropped","late","newhost","removed"],"default":"offline"},"game":{"editor":"enum","options":["sheeple","wolf"],"default":"sheeple"},"layout":{"editor":"enum","options":["phone","desk"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+const frame = (desk, bg, ink, dock) => {
+  const col = 'display:flex;flex-direction:column;min-width:0;';
+  return {
+    layout: desk ? 'desk' : 'phone', isDesk: desk, isPhone: !desk, h1: desk ? '42px' : '30px', big: desk ? '52px' : '36px', push: desk ? '0' : 'auto',
+    rootStyle: 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;background:' + bg + ';color:' + ink + ';font-family:Nunito,system-ui,sans-serif;' + (desk ? 'min-height:max(800px,100vh)' : 'width:390px;height:844px'),
+    mainStyle: desk ? 'box-sizing:border-box;width:100%;max-width:1160px;margin:0 auto;padding:36px 32px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px' : 'flex:1;min-height:0;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px',
+    oneStyle: desk ? 'box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:48px 32px;display:flex;flex-direction:column;gap:20px' : 'flex:1;min-height:0;overflow-y:auto;padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px',
+    colA: col + (desk ? 'flex:999 1 500px;gap:18px' : 'flex-shrink:0;gap:12px'),
+    colB: col + (desk ? 'flex:1 1 360px;gap:14px' : 'flex:1 0 auto;gap:12px') + (dock && !desk ? ';position:sticky;bottom:-20px;margin-bottom:-20px;padding:12px 0 20px;background:' + bg : '')
+  };
+};
+class Component extends DCLogic {
+state = {};
+renderVals() {
+  const st = this.state, desk = this.props.layout === 'desk', kind = this.props.kind ?? 'offline', wolf = this.props.game === 'wolf', done = st.done ?? null, D = desk ? 'Desk' : '';
+  const set = (d) => () => this.setState({ done: d }), home = D + (wolf ? 'WolfStart' : 'Start') + '.dc.html', game = (wolf ? D + 'Wolf' : desk ? 'DeskLobby' : 'Main') + '.dc.html';
+  const k = {
+    offline: done ? { title: "You're back!", text: 'You picked up right where you left off.', news: 'Nothing was lost.', mainHref: wolf ? D + 'WolfClue.dc.html' : D + 'Answer.dc.html', mainLabel: 'Back to the game' }
+      : { title: "You've lost connection", text: 'Your place and your points are saved.', news: 'Trying to reconnect...', act: set('back'), actLabel: 'Try now', secondHref: home, secondLabel: 'Leave game' },
+    dropped: done === 'on' ? { title: 'Carrying on without Marcus', text: 'Marcus can come back at any time with the same code.', news: wolf ? 'If Marcus was the wolf, everyone gets a new word.' : "Marcus's answer won't count this round.", mainHref: wolf ? D + 'WolfClue.dc.html' : D + 'Round.dc.html', mainLabel: 'Back to the game' }
+      : done === 'wait' ? { title: 'Marcus is back!', text: 'The game carries on where it stopped.', news: 'Everyone is here.', mainHref: wolf ? D + 'WolfClue.dc.html' : D + 'Answer.dc.html', mainLabel: 'Back to the game' }
+      : { title: 'Marcus has dropped out', text: 'The game is paused, and all timers are stopped.', news: 'Waiting for Marcus to reconnect...', act: set('on'), actLabel: 'Carry on without Marcus', second: set('wait'), secondLabel: 'Keep waiting' },
+    late: { title: 'You made it!', text: "A round is going on, so you'll join at the start of the next one.", news: "You'll start level with whoever is in last place, so you're still in it.", mainHref: D + (wolf ? 'WolfWord' : 'Answer') + '.dc.html', mainLabel: 'Mockup: the next round starts', secondHref: home, secondLabel: 'Leave game' },
+    newhost: done && done !== 'choose' ? { title: done === 'ok' ? 'Over to you!' : done + ' is the host now', text: done === 'ok' ? "The host's controls are now on your screen." : "You're playing as normal.", news: 'The game carries on.', mainHref: game, mainLabel: 'Back to the game' }
+      : { title: "You're the host now", text: 'The host left, so the game picked the player who joined first.', news: wolf ? 'You start each round and move it along.' : 'You start each round, match answers and close the votes.', act: set('ok'), actLabel: 'Got it', second: done === 'choose' ? null : set('choose'), secondLabel: 'Pass it to someone else' },
+    removed: { title: "You're out of the room", text: 'The host removed you from this game.', news: 'If that was a mistake, you can join again with the code.', mainHref: home, mainLabel: 'Back to the start' }
+  }[kind];
+  const btn = 'min-height:52px;box-sizing:border-box;padding:0 18px;border-radius:999px;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font:600 18px Fredoka,sans-serif;';
+  return { ...frame(desk, wolf ? '#1B2140' : '#EEF6E6', wolf ? '#FFFFFF' : '#232A22'), ...k, game: wolf ? 'wolf' : 'sheeple', onWolf: wolf, onSheep: !wolf, role: ['dropped', 'newhost'].includes(kind) ? 'host' : 'player', navLabel: 'Room ' + (wolf ? 'HOWL' : 'WOOL'), mainAct: !!k.act,
+    choosing: kind === 'newhost' && done === 'choose', people: ['Marcus', 'Priya', 'Jo', 'Lena'].map((name) => ({ name, pick: set(name) })), soft: wolf ? '#D3D9F2' : '#4F5B4A', card: wolf ? '#2A3263' : '#FFFFFF',
+    strong: btn + 'border:0;' + (wolf ? 'background:#FFD86B;color:#12172E' : 'background:#2F6B3A;color:#FFFFFF'), plain: btn + 'background:transparent;border:2px solid ' + (wolf ? '#FFFFFF;color:#FFFFFF' : '#232A22;color:#232A22') };
+}
+}
+</script>
+</body>
+</html>

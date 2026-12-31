@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheeple lobby</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#2F6B3A}a:hover{color:#2F6B3A}
+</style>
+</helmet>
+<div style="{{ rootStyle }}">
+<dc-import name="Nav" game="sheeple" screen="lobby" layout="{{ layout }}" label="Room {{ room }}" room="{{ room }}" role="host" open="{{ menuOpen }}" panel="{{ menuPanel }}" people="{{ names }}" on-settings="{{ openSettings }}" hint-size="100%,56px"></dc-import><sc-if value="{{ isLobby }}" hint-placeholder-val="{{ true }}"><main style="{{ mainStyle }}">
+  <div style="{{ colA }}">
+    <div style="text-align:center"><svg width="84" height="63" viewBox="0 0 96 72" aria-hidden="true" style="flex-shrink:0"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#FFFFFF"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg><h1 style="margin:0;font:700 {{ big }}/1.15 Fredoka,sans-serif">Sheeple</h1><p style="margin:4px 0 0;font-size:15px;font-weight:700;line-height:1.45;color:#4F5B4A">{{ tagline }}</p></div>
+    <div style="background:#232A22;color:#FFFFFF;border-radius:20px;padding:12px;text-align:center"><div style="font-size:14px;font-weight:700">Friends join with this code</div><div style="font:700 44px/1.2 Fredoka,sans-serif;letter-spacing:8px;color:#FFC93C">{{ room }}</div><button type="button" onClick="{{ copy }}" style="min-height:44px;padding:0 20px;border-radius:999px;border:2px solid #FFFFFF;background:transparent;color:#FFFFFF;font:800 14px Nunito,sans-serif">{{ copyLabel }}</button></div>
+  </div>
+  <div style="{{ colB }}">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font:700 20px Fredoka,sans-serif">In the room</h2><span style="font-size:14px;font-weight:800;color:#4F5B4A">{{ playersText }} players</span></div>
+    <div style="display:grid;grid-template-columns:repeat({{ cols }}, minmax(0, 1fr));gap:8px"><sc-for list="{{ people }}" as="p" hint-placeholder-count="6"><div style="display:flex;align-items:center;gap:8px;background:#FFFFFF;border-radius:14px;padding:8px;min-width:0"><span aria-hidden="true" style="{{ p.dot }}">{{ p.letter }}</span><span style="font-size:14px;font-weight:800">{{ p.name }}</span></div></sc-for></div>
+    <div role="group" aria-label="How you're playing" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:4px;padding:4px;border-radius:999px;background:#FFFFFF"><button type="button" onClick="{{ setOnline }}" aria-pressed="{{ online }}" style="{{ onlineStyle }}">Online</button><button type="button" onClick="{{ setLive }}" aria-pressed="{{ live }}" style="{{ liveStyle }}">In person</button></div>
+    <button type="button" onClick="{{ openSettings }}" style="background:#FFFFFF;border-radius:18px;padding:14px 16px;flex-shrink:0;border:0;min-height:60px;color:#232A22;text-align:left;font-family:Nunito,sans-serif;display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="font-size:15px;font-weight:800">Game settings<span style="display:block;font-size:13px;font-weight:700;color:#4F5B4A">{{ summary }}</span></span><span style="font-size:14px;font-weight:800;color:#2F6B3A">Change</span></button>
+    <div style="{{ startDock }}"><a href="{{ startHref }}" style="min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none">Start game</a></div>
+  </div>
+</main></sc-if><sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}"><main style="{{ oneStyle }}">
+  <div><h1 style="margin:0;font:700 {{ h1 }}/1.15 Fredoka,sans-serif">Game settings</h1><p style="margin:4px 0 0;font-size:15px;font-weight:700;line-height:1.45;color:#4F5B4A">These apply to everyone in the room.</p></div>
+  <div role="group" aria-label="How you're playing" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:4px;padding:4px;border-radius:999px;background:#FFFFFF"><button type="button" onClick="{{ setOnline }}" aria-pressed="{{ online }}" style="{{ onlineStyle }}">Online</button><button type="button" onClick="{{ setLive }}" aria-pressed="{{ live }}" style="{{ liveStyle }}">In person</button></div>
+  <div style="background:#FFFFFF;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;font-size:16px;font-weight:800">Players<span style="display:block;font-size:13px;font-weight:700;color:#4F5B4A">4 to 20 people</span></div><button type="button" onClick="{{ playersLess }}" aria-label="Players: less" style="width:44px;height:44px;flex-shrink:0;border-radius:50%;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0;font:700 24px/1 Fredoka,sans-serif">−</button><span aria-live="polite" style="min-width:44px;text-align:center;font:700 20px Fredoka,sans-serif">{{ playersText }}</span><button type="button" onClick="{{ playersMore }}" aria-label="Players: more" style="width:44px;height:44px;flex-shrink:0;border-radius:50%;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0;font:700 24px/1 Fredoka,sans-serif">+</button></div>
+  <div style="background:#FFFFFF;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;font-size:16px;font-weight:800">Wool to win<span style="display:block;font-size:13px;font-weight:700;color:#4F5B4A">A tie plays on until someone leads</span></div><button type="button" onClick="{{ goalLess }}" aria-label="Wool to win: less" style="width:44px;height:44px;flex-shrink:0;border-radius:50%;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0;font:700 24px/1 Fredoka,sans-serif">−</button><span aria-live="polite" style="min-width:44px;text-align:center;font:700 20px Fredoka,sans-serif">{{ goalText }}</span><button type="button" onClick="{{ goalMore }}" aria-label="Wool to win: more" style="width:44px;height:44px;flex-shrink:0;border-radius:50%;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0;font:700 24px/1 Fredoka,sans-serif">+</button></div>
+  <sc-if value="{{ online }}" hint-placeholder-val="{{ true }}"><div style="background:#FFFFFF;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;font-size:16px;font-weight:800">Time to answer<span style="display:block;font-size:13px;font-weight:700;color:#4F5B4A">Off gives everyone as long as they like</span></div><button type="button" onClick="{{ timeLess }}" aria-label="Time to answer: less" style="width:44px;height:44px;flex-shrink:0;border-radius:50%;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0;font:700 24px/1 Fredoka,sans-serif">−</button><span aria-live="polite" style="min-width:44px;text-align:center;font:700 20px Fredoka,sans-serif">{{ timeText }}</span><button type="button" onClick="{{ timeMore }}" aria-label="Time to answer: more" style="width:44px;height:44px;flex-shrink:0;border-radius:50%;border:2px solid #232A22;background:#FFFFFF;color:#232A22;padding:0;font:700 24px/1 Fredoka,sans-serif">+</button></div></sc-if>
+  <sc-if value="{{ online }}" hint-placeholder-val="{{ true }}"><div style="background:#FFFFFF;border-radius:18px;padding:14px 16px"><div style="font-size:16px;font-weight:800">How you match answers<span style="display:block;font-size:13px;font-weight:700;color:#4F5B4A">This one only changes your own screen</span></div><div style="margin-top:10px"><div role="group" aria-label="How you match answers" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:4px;padding:4px;border-radius:999px;background:#EEF6E6"><button type="button" onClick="{{ setDrag }}" aria-pressed="{{ drag }}" style="{{ dragStyle }}">Drag and drop</button><button type="button" onClick="{{ setTap }}" aria-pressed="{{ tap }}" style="{{ tapStyle }}">Tap and tap</button></div></div></div></sc-if>
+  <button type="button" onClick="{{ closeSettings }}" style="margin-top:{{ push }};min-height:56px;flex-shrink:0;box-sizing:border-box;padding:0 28px;border-radius:999px;border:0;background:#2F6B3A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:600 20px Fredoka,sans-serif;text-decoration:none">Done</button>
+</main></sc-if></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":null},"room":{"editor":null},"moved":{"editor":null},"menuOpen":{"editor":null},"menuPanel":{"editor":null},"layout":{"editor":"enum","options":["phone","desk"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+// The host's settings, kept in this browser so every Sheeple screen can read them.
+const readRules = () => { const d = { players: 6, goal: 8, time: 45 }; try { return { ...d, ...JSON.parse(localStorage.getItem('sheeple-rules') ?? '{}') }; } catch (e) { return d; } };
+const EVERYONE = ['You', 'Ava', 'Marcus', 'Priya', 'Jo', 'Lena', 'Theo', 'Nina', 'Omar', 'Ruth', 'Kai', 'Bea', 'Sam', 'Ivy', 'Leo', 'Zara', 'Finn', 'Maya', 'Eli', 'Rosa'];
+const time = (s) => (s ? (s < 60 ? s + 's' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')) : 'Off');
+const frame = (desk, bg, ink, dock) => {
+  const col = 'display:flex;flex-direction:column;min-width:0;';
+  return {
+    layout: desk ? 'desk' : 'phone', isDesk: desk, isPhone: !desk, h1: desk ? '42px' : '30px', big: desk ? '52px' : '36px', push: desk ? '0' : 'auto',
+    rootStyle: 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;background:' + bg + ';color:' + ink + ';font-family:Nunito,system-ui,sans-serif;' + (desk ? 'min-height:max(800px,100vh)' : 'width:390px;height:844px'),
+    mainStyle: desk ? 'box-sizing:border-box;width:100%;max-width:1160px;margin:0 auto;padding:36px 32px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px' : 'flex:1;min-height:0;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px',
+    oneStyle: desk ? 'box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:48px 32px;display:flex;flex-direction:column;gap:20px' : 'flex:1;min-height:0;overflow-y:auto;padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px',
+    colA: col + (desk ? 'flex:999 1 500px;gap:18px' : 'flex-shrink:0;gap:12px'),
+    colB: col + (desk ? 'flex:1 1 360px;gap:14px' : 'flex:1 0 auto;gap:12px') + (dock && !desk ? ';position:sticky;bottom:-20px;margin-bottom:-20px;padding:12px 0 20px;background:' + bg : '')
+  };
+};
+const TINTS = ['#FFC93C', '#A8DDB5', '#B9D0FF', '#FFB9A3', '#E3C4F5', '#9FE3E3'];
+const face = (name, i, small) => ({ name, letter: name[0], note: '', dot: 'width:' + (small ? 26 : 34) + 'px;height:' + (small ? 26 : 34) + 'px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:' + (small ? 13 : 15) + 'px;background:' + TINTS[i % 6] });
+const seg = (on) => 'min-height:44px;border:0;border-radius:999px;font:800 15px Nunito,sans-serif;background:' + (on ? '#232A22;color:#FFFFFF' : 'transparent;color:#232A22');
+const TIMES = [0, 15, 20, 30, 45, 60, 90, 120];
+const readMode = () => { try { return localStorage.getItem('sheeple-match-mode') === 'tap' ? 'tap' : 'drag'; } catch (e) { return 'drag'; } };
+class Component extends DCLogic {
+state = {};
+renderVals() {
+  const st = this.state, desk = this.props.layout === 'desk', phase = st.phase ?? this.props.start ?? 'lobby', live = st.live ?? false, room = this.props.room ?? 'WOOL';
+  const rules = st.rules ?? readRules(), drag = (st.mode ?? readMode()) === 'drag', names = EVERYONE.slice(0, rules.players), crowded = rules.players > 8;
+  const save = (more) => { const next = { ...rules, ...more }; try { localStorage.setItem('sheeple-rules', JSON.stringify(next)); } catch (e) {} this.setState({ rules: next }); };
+  const setMode = (m) => () => { try { localStorage.setItem('sheeple-match-mode', m); } catch (e) {} this.setState({ mode: m }); };
+  const t = TIMES.indexOf(rules.time);
+  return {
+    ...frame(desk, '#EEF6E6', '#232A22'), room, tagline: !this.props.moved ? 'Think like the flock.' : 'Everyone came along from Wolf in the Wool. The code is still ' + room + '.', menuOpen: this.props.menuOpen ?? false, menuPanel: this.props.menuPanel ?? null, isLobby: phase === 'lobby', isSettings: phase === 'settings', names,
+    people: names.map((x, i) => face(x, i, true)).map((p, i) => (i ? p : { ...p, name: 'You (host)' })), cols: crowded ? 3 : 2,
+    startDock: desk ? '' : 'margin-top:auto' + (crowded ? ';position:sticky;bottom:-20px;margin-bottom:-20px;padding:12px 0 20px;background:#EEF6E6' : ''),
+    online: !live, live, onlineStyle: seg(!live), liveStyle: seg(live), setOnline: () => this.setState({ live: false }), setLive: () => this.setState({ live: true }),
+    drag, tap: !drag, dragStyle: seg(drag), tapStyle: seg(!drag), setDrag: setMode('drag'), setTap: setMode('tap'),
+    summary: 'First to ' + rules.goal + ' wool' + (live ? ' · answers on paper' : ' · ' + (rules.time ? time(rules.time) + ' to answer' : 'no time limit')),
+    startHref: (desk ? 'Desk' : '') + (live ? 'Live' : 'Answer') + '.dc.html', openSettings: () => this.setState({ phase: 'settings' }), closeSettings: () => this.setState({ phase: 'lobby' }),
+    copyLabel: st.copied ? 'Link copied' : 'Copy invite link', copy: () => { try { navigator.clipboard.writeText('Join my Sheeple room with the code ' + room)?.catch(() => {}); } catch (e) {} this.setState({ copied: true }); },
+    playersText: rules.players, playersLess: () => save({ players: Math.max(4, rules.players - 1) }), playersMore: () => save({ players: Math.min(20, rules.players + 1) }),
+    goalText: rules.goal, goalLess: () => save({ goal: Math.max(5, rules.goal - 1) }), goalMore: () => save({ goal: Math.min(15, rules.goal + 1) }),
+    timeText: time(rules.time), timeLess: () => save({ time: TIMES[Math.max(0, t - 1)] }), timeMore: () => save({ time: TIMES[Math.min(TIMES.length - 1, t + 1)] })
+  };
+}
+}
+</script>
+</body>
+</html>

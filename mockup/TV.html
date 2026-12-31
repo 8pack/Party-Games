@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TV view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="{{ rootStyle }}">
+<header style="display:flex;justify-content:space-between;align-items:center;gap:20px"><div style="display:flex;align-items:center;gap:14px;font:700 34px Fredoka,sans-serif"><sc-if value="{{ onSheep }}" hint-placeholder-val="{{ true }}"><svg width="72" height="54" viewBox="0 0 96 72" aria-hidden="true" style="flex-shrink:0"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#FFFFFF"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg></sc-if><sc-if value="{{ onWolf }}" hint-placeholder-val="{{ false }}"><svg width="68" height="57" viewBox="0 0 100 84" aria-hidden="true" style="flex-shrink:0"><g fill="#12172E" stroke="#12172E" stroke-width="5"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><g fill="#FFFFFF"><circle cx="22" cy="46" r="15"/><circle cx="33" cy="28" r="15"/><circle cx="50" cy="20" r="15"/><circle cx="67" cy="28" r="15"/><circle cx="78" cy="46" r="15"/><circle cx="67" cy="62" r="14"/><circle cx="33" cy="62" r="14"/><circle cx="50" cy="44" r="26"/></g><path d="M32 40L27 13L46 29ZM68 40L73 13L54 29Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M29 38Q50 24 71 38L64 58Q50 80 36 58Z" fill="#7C86A8" stroke="#12172E" stroke-width="3" stroke-linejoin="round"/><path d="M40 58Q50 50 60 58Q56 72 50 72Q44 72 40 58Z" fill="#E3E7F3"/><ellipse cx="50" cy="58" rx="4.5" ry="3.2" fill="#12172E"/><path d="M36 42L47 46Q42 52 36 42ZM64 42L53 46Q58 52 64 42Z" fill="#FFD86B" stroke="#12172E" stroke-width="1.6" stroke-linejoin="round"/></svg></sc-if>{{ gameName }}</div><div style="font:700 28px Fredoka,sans-serif">Join with <span style="color:{{ accent }};letter-spacing:6px">{{ room }}</span></div></header>
+<main style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:26px">
+  <sc-if value="{{ isJoin }}" hint-placeholder-val="{{ true }}"><div style="text-align:center"><div style="font:600 34px Fredoka,sans-serif">Join on your phone with this code</div><h1 style="margin:0;font:700 170px/1.1 Fredoka,sans-serif;letter-spacing:26px;color:{{ accent }}">{{ room }}</h1><div style="margin-top:12px;font:600 30px Fredoka,sans-serif">You, Ava, Marcus, Priya, Jo and Lena are in</div></div></sc-if>
+  <sc-if value="{{ isBig }}" hint-placeholder-val="{{ false }}"><div style="text-align:center"><div style="font:600 28px Fredoka,sans-serif;color:{{ accent }}">{{ kicker }}</div><h1 style="margin:10px auto 0;max-width:1080px;font:700 72px/1.15 Fredoka,sans-serif">{{ title }}</h1></div></sc-if>
+  <sc-if value="{{ isList }}" hint-placeholder-val="{{ false }}"><div><div style="font:600 26px Fredoka,sans-serif;color:{{ accent }}">{{ kicker }}</div><h1 style="margin:4px 0 0;font:700 54px/1.15 Fredoka,sans-serif">{{ title }}</h1></div></sc-if>
+  <sc-if value="{{ rows }}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:repeat({{ cols }}, minmax(0, 1fr));gap:14px"><sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><div style="{{ r.box }}"><span style="font:700 30px Fredoka,sans-serif">{{ r.name }}</span><span style="font:700 28px Fredoka,sans-serif">{{ r.text }}</span></div></sc-for></div></sc-if>
+</main>
+<footer style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px"><div role="group" aria-label="Mockup: what the TV shows" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:2px dashed {{ dash }};border-radius:16px;padding:8px 12px"><span style="font-size:14px;font-weight:800">Mockup: what the TV shows</span><sc-for list="{{ scenes }}" as="s" hint-placeholder-count="4"><button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="{{ s.box }}">{{ s.name }}</button></sc-for></div><a href="{{ back }}" style="min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:800">Back to the game</a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":null},"game":{"editor":"enum","options":["sheeple","wolf"],"default":"sheeple"},"layout":{"editor":null},"$preview":{"width":1280,"height":720}}'>
+const SHEEP = {
+  join: ['Join'], question: ['Question', 'big', 'Ava is the shepherd', "Name something you'd find in a beach bag.", 3, [['You', 'Locked in', 1], ['Ava', 'Locked in', 1], ['Marcus', 'Thinking...'], ['Priya', 'Locked in', 1], ['Jo', 'Locked in', 1], ['Lena', 'Locked in', 1]]],
+  answers: ['Answers', 'list', "Name something you'd find in a beach bag.", 'The flock says: Towel', 1, [['Towel: You, Ava, Marcus', '+1 wool each', 1], ['Sunscreen: Priya, Lena', 'No wool'], ['Snorkel: Jo', 'Black Sheep', 2]]],
+  scores: ['Scores', 'list', 'First to 8 wins', 'The wool so far', 2, [['Priya', '6', 1], ['Ava', '6', 1], ['You', '5'], ['Marcus', '4'], ['Lena', '4'], ['Jo, Black Sheep', '2', 2]]]
+};
+const WOLF = {
+  join: ['Join'], clues: ['Clues', 'list', 'Clue round 1 of 2', "Priya's turn", 2, [['Ava', 'Bucket'], ['Marcus', 'Temporary'], ['You', 'Towers'], ['Priya', 'Thinking...', 1], ['Jo', 'Waiting'], ['Lena', 'Waiting']]],
+  vote: ['Vote', 'list', '4 of 6 votes in', "Who's the wolf?", 3, [['Ava', '0'], ['Marcus', '1'], ['You', '0'], ['Priya', '0'], ['Jo', '3', 1], ['Lena', '0']]],
+  reveal: ['Reveal', 'big', 'The word was Sandcastle', 'Jo was the wolf!', 2, [['Sheep', '+1 point each', 1], ['Jo guessed "Beach ball"', 'Wrong!']]]
+};
+class Component extends DCLogic {
+state = {};
+renderVals() {
+  const wolf = this.props.game === 'wolf', all = wolf ? WOLF : SHEEP, id = this.state.scene ?? this.props.scene ?? 'join', [, kind, kicker, title, cols, rows] = all[id];
+  const card = wolf ? '#2A3263' : '#3A4438', accent = wolf ? '#FFD86B' : '#FFC93C', ink = wolf ? '#12172E' : '#232A22';
+  return { room: wolf ? 'HOWL' : 'WOOL', onWolf: wolf, onSheep: !wolf, gameName: wolf ? 'Wolf in the Wool' : 'Sheeple', accent, dash: wolf ? '#7C86B8' : '#8E9C86', back: wolf ? 'DeskWolf.dc.html' : 'DeskLobby.dc.html',
+    rootStyle: 'position:relative;box-sizing:border-box;min-height:max(720px,100vh);padding:28px 48px 22px;display:flex;flex-direction:column;gap:20px;color:#FFFFFF;font-family:Nunito,system-ui,sans-serif;background:' + (wolf ? '#1B2140' : '#232A22'),
+    isJoin: id === 'join', isBig: kind === 'big', isList: kind === 'list', kicker, title, cols: cols ?? 1,
+    rows: rows ? rows.map(([name, text, mark]) => ({ name, text, box: 'display:flex;justify-content:space-between;align-items:center;gap:16px;border-radius:18px;padding:16px 24px;' + (mark === 1 ? 'background:' + accent + ';color:' + ink : mark === 2 ? 'background:#FFFFFF;color:#232A22' : 'background:' + card) })) : null,
+    scenes: Object.keys(all).map((k) => ({ name: all[k][0], on: k === id, pick: () => this.setState({ scene: k }), box: 'min-height:44px;padding:0 16px;border-radius:999px;border:0;font:800 14px Nunito,sans-serif;' + (k === id ? 'background:#FFFFFF;color:#232A22' : 'background:transparent;color:#FFFFFF') })) };
+}
+}
+</script>
+</body>
+</html>

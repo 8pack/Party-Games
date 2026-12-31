@@ -1,0 +1,382 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+	import type { RoomLink } from '#lib/client/room.svelte.ts';
+	import { RULES } from '#lib/game/rules.ts';
+	import { GAMES } from '#lib/game/settings.ts';
+	import type { RoomView } from '#lib/game/types.ts';
+	import Logo from './Logo.svelte';
+
+	let {
+		view,
+		link,
+		isHost,
+		say,
+		onsettings,
+		onedit,
+		onleave
+	}: {
+		view: RoomView;
+		link: RoomLink;
+		isHost: boolean;
+		say: (text: string) => void;
+		onsettings: () => void;
+		onedit: () => void;
+		onleave: (type: 'leave' | 'close') => void;
+	} = $props();
+
+	type Panel = 'invite' | 'players' | 'how' | 'leave' | 'close';
+	const TITLES: Record<Panel, string> = {
+		invite: 'Invite friends',
+		players: 'Players',
+		how: 'How to play',
+		leave: 'Leave game',
+		close: 'Close room'
+	};
+	let open = $state(false);
+	let panel = $state<Panel | null>(null);
+	let asking = $state('');
+	let button: HTMLButtonElement;
+	let sheet = $state<HTMLDivElement>();
+	const me = $derived(view.players.find((p) => p.id === view.you));
+
+	async function focusSheet() {
+		await tick();
+		sheet?.focus();
+	}
+	function toggle() {
+		open = !open;
+		panel = null;
+		asking = '';
+		if (open) void focusSheet();
+	}
+	function close() {
+		open = false;
+		panel = null;
+		button.focus();
+	}
+	function show(next: Panel | null) {
+		panel = next;
+		asking = '';
+		void focusSheet();
+	}
+	const go = (then: () => void) => () => {
+		close();
+		then();
+	};
+	async function manage(type: 'makeHost' | 'remove', player: string) {
+		asking = '';
+		const reply = await link.act(type, { player });
+		if (!reply.ok) say(reply.error);
+		void focusSheet();
+	}
+</script>
+
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && open) close();
+	}}
+/>
+
+{#snippet item(text: string, act: () => void, danger = false)}
+	<button type="button" class={["item", { danger }]} onclick={act}>{text}</button>
+{/snippet}
+
+<nav aria-label={GAMES[view.game].name}>
+	<div class="brand">
+		<Logo game={view.game} width={48} />
+		<span class="wide">{GAMES[view.game].name}</span>
+	</div>
+	<span class="label">Room {view.code}</span>
+	<button
+		type="button"
+		class="burger"
+		aria-label="Menu"
+		aria-expanded={open}
+		bind:this={button}
+		onclick={toggle}
+	>
+		<svg width="26" height="26" viewBox="0 0 18 18" aria-hidden="true">
+			<path d={open ? 'M3 3l12 12M15 3L3 15' : 'M2 4h14M2 9h14M2 14h14'} />
+		</svg>
+	</button>
+</nav>
+
+{#if open}
+	<div class="sheet" bind:this={sheet} tabindex="-1" role="dialog" aria-label="Menu">
+		{#if !panel}
+			<div class="who">{isHost ? "You're the host" : `You're playing as ${me?.name}`}</div>
+			{@render item('Invite friends', () => show('invite'))}
+			{@render item('Players', () => show('players'))}
+			{@render item('How to play', () => show('how'))}
+			{@render item('Change my name', go(onedit))}
+			{#if isHost}{@render item('Settings', go(onsettings))}{/if}
+			<hr />
+			{@render item('Leave game', () => show('leave'), true)}
+			{#if isHost}
+				<div class="who">Host only</div>
+				{@render item('Close room', () => show('close'), true)}
+			{/if}
+		{:else}
+			<button type="button" class="menu-back" onclick={() => show(null)}>Back to menu</button>
+			<h2>{TITLES[panel]}</h2>
+			{#if panel === 'invite'}
+				<p>Share this room code.</p>
+				<div class="code">{view.code}</div>
+			{:else if panel === 'how'}
+				{#each RULES[view.game] as rule (rule)}<p>{rule}</p>{/each}
+			{:else if panel === 'players'}
+				<p>
+					{isHost
+						? 'Anyone you remove needs the code to come back.'
+						: 'Only the host can remove someone.'}
+				</p>
+				{#each view.players as p (p.id)}
+					<div class="player">
+						<span>
+							{p.name}
+							<small>
+								{p.id === view.hostId ? 'Host' : !p.connected && p.id !== view.you ? 'Reconnecting...' : ''}
+							</small>
+						</span>
+						{#if isHost && p.id !== view.you}
+							{#if asking === p.id}
+								<button type="button" class="chip" onclick={() => (asking = '')}>Keep</button>
+								<button type="button" class="chip solid" onclick={() => manage('remove', p.id)}>
+									Yes, remove
+								</button>
+							{:else}
+								<button
+									type="button"
+									class="chip"
+									aria-label="Make {p.name} the host"
+									onclick={() => manage('makeHost', p.id)}>Make host</button
+								>
+								<button
+									type="button"
+									class="chip red"
+									aria-label="Remove {p.name}"
+									onclick={() => (asking = p.id)}>Remove</button
+								>
+							{/if}
+						{/if}
+					</div>
+				{/each}
+			{:else}
+				<p>
+					{panel === 'close'
+						? 'Everyone will be sent out of the room.'
+						: 'The others will carry on without you. You can come back with the same code.'}
+				</p>
+				<div class="pair">
+					<button type="button" class="chip" onclick={() => show(null)}>Cancel</button>
+					<button
+						type="button"
+						class="chip solid"
+						onclick={() => {
+							const what = panel as 'leave' | 'close';
+							close();
+							onleave(what);
+						}}>{TITLES[panel]}</button
+					>
+				</div>
+			{/if}
+		{/if}
+	</div>
+	<button type="button" class="shade" aria-label="Close menu" onclick={close}></button>
+{/if}
+
+<style>
+	nav {
+		position: relative;
+		z-index: 21;
+		min-height: 56px;
+		padding: 6px max(12px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left));
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		background: var(--bar);
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font: 700 26px var(--title);
+	}
+	.wide {
+		display: none;
+	}
+	.label {
+		flex: 1;
+		font-size: 14px;
+		font-weight: 800;
+	}
+	.burger {
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 12px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: transparent;
+	}
+	.burger[aria-expanded='true'] {
+		background: var(--ink);
+		color: var(--bar);
+	}
+	.burger svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: round;
+	}
+	/* The menu is light in both games. */
+	.sheet {
+		position: absolute;
+		z-index: 22;
+		top: 64px;
+		left: 12px;
+		right: 12px;
+		max-height: calc(100dvh - 80px);
+		overflow-y: auto;
+		padding: 10px;
+		border-radius: 18px;
+		background: #ffffff;
+		color: #232a22;
+		color-scheme: light;
+		--ring: #232a22;
+		box-shadow: 0 14px 34px rgb(35 42 34 / 0.3);
+		font-size: 15px;
+	}
+	.sheet:focus {
+		outline: none;
+	}
+	.who {
+		padding: 6px 12px 8px;
+		font-size: 13px;
+		font-weight: 800;
+		color: #4f5b4a;
+	}
+	.item {
+		width: 100%;
+		min-height: 48px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 12px;
+		background: transparent;
+		text-align: left;
+		font: 800 16px var(--text);
+	}
+	.item:hover {
+		background: #eef6e6;
+	}
+	.item:focus-visible {
+		outline-offset: -3px;
+	}
+	.item.danger,
+	.chip.red {
+		color: #a32a1f;
+	}
+	hr {
+		margin: 6px 0;
+		border: 0;
+		border-top: 2px solid #d8e5cf;
+	}
+	.menu-back {
+		min-height: 44px;
+		padding: 0 12px;
+		border: 0;
+		background: transparent;
+		color: #2f6b3a;
+		font: 800 15px var(--text);
+	}
+	h2 {
+		padding: 0 12px 6px;
+		font-size: 22px;
+	}
+	.sheet p {
+		padding: 4px 12px 8px;
+	}
+	.code {
+		margin: 4px 12px 12px;
+		padding: 10px 10px 10px 16px;
+		border-radius: 14px;
+		background: #232a22;
+		color: #ffc93c;
+		text-align: center;
+		font: 700 40px var(--title);
+		letter-spacing: 6px;
+	}
+	.player {
+		margin: 0 12px;
+		min-height: 60px;
+		border-top: 2px solid #d8e5cf;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-weight: 800;
+	}
+	.player > span {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		line-height: 1.25;
+	}
+	small {
+		display: block;
+		font-size: 13px;
+		color: #4f5b4a;
+	}
+	.chip {
+		min-height: 44px;
+		padding: 0 12px;
+		border-radius: 999px;
+		border: 2px solid currentColor;
+		background: #ffffff;
+		font: 800 13px var(--text);
+	}
+	.chip.solid {
+		border-color: #a32a1f;
+		background: #a32a1f;
+		color: #ffffff;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		padding: 4px 12px 12px;
+	}
+	.pair .chip {
+		font-size: 15px;
+	}
+	.shade {
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+		width: 100%;
+		border: 0;
+		padding: 0;
+		background: rgb(35 42 34 / 0.45);
+	}
+	@media (min-width: 760px) {
+		nav {
+			min-height: 64px;
+			padding: 8px 32px;
+			gap: 16px;
+		}
+		.wide {
+			display: inline;
+		}
+		.label {
+			text-align: right;
+			font-size: 15px;
+		}
+		.sheet {
+			top: 72px;
+			left: auto;
+			right: 32px;
+			width: 400px;
+		}
+	}
+</style>
