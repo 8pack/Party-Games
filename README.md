@@ -11,7 +11,7 @@ Needs Node 24.
     npm install
     npm run dev
 
-It keeps its data in `local.db`, which it creates by itself. To try it from phones on the same Wi-Fi, use `npm run dev -- --host`.
+It keeps its data in `local.db`, which it creates by itself. Phones on the same Wi-Fi can use the "Network" address it prints. Open that address on your computer too before you copy the invite link, because a localhost link only works on the computer itself.
 
 ## Check it
 

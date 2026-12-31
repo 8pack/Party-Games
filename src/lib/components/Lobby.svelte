@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { copyText } from '#lib/client/copy.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import {
 		GAMES,
@@ -74,13 +75,9 @@
 	let copied = $state(false);
 	async function copy() {
 		const url = `${location.origin}/join/${view.code}`;
-		try {
-			await navigator.clipboard.writeText(url);
-			copied = true;
-			setTimeout(() => (copied = false), 3000);
-		} catch {
-			say(`Copy this link: ${url}`);
-		}
+		if (!(await copyText(url))) return say(`Copy this link: ${url}`);
+		copied = true;
+		setTimeout(() => (copied = false), 3000);
 	}
 
 	async function setMode(mode: 'online' | 'live') {

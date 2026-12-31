@@ -14,6 +14,8 @@ export default defineConfig({
 				process.platform === 'win32' ? undefined : adapter({ regions: ['iad1'], maxDuration: 300 })
 		})
 	],
+	// Lets phones on the same Wi-Fi open the copy running on your computer.
+	server: { host: true },
 	test: {
 		include: ['src/**/*.test.ts'],
 		environment: 'node',
