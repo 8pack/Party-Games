@@ -400,8 +400,8 @@ async function pick({ game, state: { used = [] } }: Room): Promise<Draw> {
 	const table = game === 'wolf' ? 'words' : 'questions';
 	const find = async (skip: number[]) => {
 		const { rows } = await client.execute({
-			sql: `SELECT * FROM ${table} WHERE id NOT IN (SELECT value FROM json_each(?))
-				ORDER BY random() LIMIT 1`,
+			sql: `SELECT * FROM ${table} WHERE id = (SELECT id FROM ${table}
+				WHERE id NOT IN (SELECT value FROM json_each(?)) ORDER BY random() LIMIT 1)`,
 			args: [JSON.stringify(skip)]
 		});
 		return rows[0];

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import type { Client } from '@libsql/client';
 import { QUESTIONS } from './questions.ts';
 import { WORDS } from './words.ts';
 
@@ -50,15 +52,23 @@ const SCHEMA = [
 		category TEXT NOT NULL,
 		hint TEXT NOT NULL, -- no longer used: a hint is now one of wolf_words
 		wolf_words TEXT NOT NULL
-	)`
+	)`,
+	`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`
 ];
 
-/** Creates the tables and loads the questions and words. Safe to run more than once. */
-export const SETUP = [
-	...SCHEMA,
+const QUESTION_LIST = JSON.stringify(QUESTIONS);
+const WORD_LIST = JSON.stringify(WORDS);
+const LISTS = createHash('sha256').update(QUESTION_LIST).update(WORD_LIST).digest('hex');
+
+/** Adds and removes rows so the tables match the lists. New rows go in first, so a removed id isn't handed out again. */
+const LOAD = [
 	{
 		sql: 'INSERT OR IGNORE INTO questions (text) SELECT value FROM json_each(?)',
-		args: [JSON.stringify(QUESTIONS)]
+		args: [QUESTION_LIST]
+	},
+	{
+		sql: 'DELETE FROM questions WHERE text NOT IN (SELECT value FROM json_each(?))',
+		args: [QUESTION_LIST]
 	},
 	{
 		// Better categories and hints replace the old ones. SQLite needs the WHERE to read ON CONFLICT correctly.
@@ -66,6 +76,27 @@ export const SETUP = [
 			SELECT value ->> 0, value ->> 1, '', value -> 2 FROM json_each(?) WHERE true
 			ON CONFLICT(word) DO UPDATE SET
 				category = excluded.category, hint = excluded.hint, wolf_words = excluded.wolf_words`,
-		args: [JSON.stringify(WORDS)]
-	}
+		args: [WORD_LIST]
+	},
+	{
+		sql: 'DELETE FROM words WHERE word NOT IN (SELECT value ->> 0 FROM json_each(?))',
+		args: [WORD_LIST]
+	},
+	{ sql: "INSERT OR REPLACE INTO meta (key, value) VALUES ('lists', ?)", args: [LISTS] }
 ];
+
+/** Creates the tables, and loads the questions and words if they have changed. Safe to run more than once. */
+export async function setUp(client: Client) {
+	const results = await client.batch(
+		[
+			...SCHEMA,
+			`SELECT (SELECT value FROM meta WHERE key = 'lists') AS lists,
+				(SELECT count(*) FROM questions) AS questions, (SELECT count(*) FROM words) AS words`
+		],
+		'write'
+	);
+	const now = results.at(-1)!.rows[0];
+	const loaded =
+		now.lists === LISTS && Number(now.questions) === QUESTIONS.length && Number(now.words) === WORDS.length;
+	if (!loaded) await client.batch(LOAD, 'write');
+}

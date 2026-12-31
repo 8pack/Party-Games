@@ -388,7 +388,7 @@ Rules engine first with tests, then screens. Use 20 test questions.
 
 **6. Installable app and content**
 - [ ] Installs on an iPhone, an Android phone and a computer.
-- [ ] About 100 questions and 100 words are loaded, and none repeat within a room until all have been used.
+- [ ] 1,000 questions of mixed types and 1,000 words are loaded, and none repeat within a room until all have been used.
 - [ ] After a real game night, check the Vercel usage page and note how much it used.
 
 ### Content

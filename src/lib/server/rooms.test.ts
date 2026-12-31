@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db.ts';
-import { SETUP } from './schema.ts';
+import { QUESTIONS } from './questions.ts';
+import { setUp } from './schema.ts';
+import { WORDS } from './words.ts';
 import {
 	advanceRoom,
 	changeRoom,
@@ -174,7 +176,7 @@ describe('a Sheeple round', () => {
 		const { host } = await begin();
 		const { rows } = await (await db()).execute('SELECT count(*) AS n FROM questions');
 		const total = Number(rows[0].n);
-		expect(total).toBeGreaterThanOrEqual(100);
+		expect(total).toBe(1000);
 		const asked = [(await snapOf()).room.state.sheeple!.question];
 		for (let i = 1; i < total; i++) {
 			await hostAction(code, host.id, { type: 'skip' }, NOW);
@@ -185,7 +187,7 @@ describe('a Sheeple round', () => {
 		const { state } = (await snapOf()).room;
 		expect(state.used).toHaveLength(1);
 		expect(state.sheeple!.question).not.toBe(asked.at(-1));
-	});
+	}, 60_000);
 	it('only lets the host run it', async () => {
 		const { ids } = await begin();
 		expect(await hostAction(code, ids[1], { type: 'skip' }, NOW)).toBe('Only the host can do that.');
@@ -217,19 +219,44 @@ describe('words', () => {
 		await hostAction(code, host.id, { type: 'switch' }, NOW);
 		await hostAction(code, host.id, { type: 'start' }, NOW);
 		const dealt = [(await loadRoom(code))!.room.state.wolf!.word];
-		for (let i = 1; i < 100; i++) {
+		for (let i = 1; i < 1000; i++) {
 			await hostAction(code, host.id, { type: 'skip' }, NOW);
 			dealt.push((await loadRoom(code))!.room.state.wolf!.word);
 		}
-		expect(new Set(dealt).size).toBe(100);
+		expect(new Set(dealt).size).toBe(1000);
+	}, 60_000);
+	it('come up in a different order in each room', async () => {
+		const orders = [];
+		for (const device of ['x', 'y']) {
+			const room = await createRoom('sheeple', `${device}-host`, who('Ava'), NOW);
+			for (const n of [1, 2, 3]) await joinRoom(room, `${device}-${n}`, who(`P${n}`), false, NOW);
+			const host = await seat(room, `${device}-host`);
+			await hostAction(room, host.id, { type: 'start' }, NOW);
+			for (let i = 0; i < 5; i++) await hostAction(room, host.id, { type: 'skip' }, NOW);
+			orders.push((await loadRoom(room))!.room.state.used);
+		}
+		expect(orders[0]).toHaveLength(6);
+		expect(orders[0]).not.toEqual(orders[1]);
 	});
 	it('are brought up to date in a database that already has the old ones', async () => {
 		const client = await db();
+		await client.execute("UPDATE meta SET value = 'old' WHERE key = 'lists'");
+		await client.execute("INSERT INTO questions (text) VALUES ('Name something old.')");
 		await client.execute("UPDATE words SET category = 'Old', hint = 'Old', wolf_words = '[]' WHERE word = 'Umbrella'");
-		await client.batch(SETUP, 'write');
+		await setUp(client);
+		const questions = await client.execute('SELECT text FROM questions');
+		expect(questions.rows.map((r) => r.text).sort()).toEqual([...QUESTIONS].sort());
+		expect((await client.execute('SELECT id FROM words')).rows).toHaveLength(WORDS.length);
 		const { rows } = await client.execute("SELECT * FROM words WHERE word = 'Umbrella'");
 		expect(rows).toHaveLength(1);
 		expect(rows[0].category).toBe('Things you carry');
 		expect(JSON.parse(String(rows[0].wolf_words)).length).toBeGreaterThanOrEqual(9);
+	});
+	it('are not written again when nothing has changed', async () => {
+		const client = await db();
+		await client.execute("UPDATE words SET hint = 'kept' WHERE word = 'Umbrella'");
+		await setUp(client);
+		const { rows } = await client.execute("SELECT hint FROM words WHERE word = 'Umbrella'");
+		expect(rows[0].hint).toBe('kept');
 	});
 });

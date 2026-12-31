@@ -1,7 +1,7 @@
 import type { Client } from '@libsql/client';
 import { error } from '@sveltejs/kit';
 import { TURSO_AUTH_TOKEN, TURSO_DATABASE_URL, VERCEL } from '$app/env/private';
-import { SETUP } from './schema.ts';
+import { setUp } from './schema.ts';
 
 async function connect(): Promise<Client> {
 	const url = TURSO_DATABASE_URL || 'file:local.db';
@@ -10,7 +10,7 @@ async function connect(): Promise<Client> {
 		const { createClient } = await import('@libsql/client/web');
 		const client = createClient({ url, authToken: TURSO_AUTH_TOKEN || undefined });
 		// Once per server start, so a new database or a new table needs no separate step.
-		await client.batch(SETUP, 'write');
+		await setUp(client);
 		return client;
 	}
 	if (VERCEL) {
@@ -20,7 +20,7 @@ async function connect(): Promise<Client> {
 	const { createClient } = await import('@libsql/client');
 	const client = createClient({ url, timeout: 5000 });
 	await client.execute('PRAGMA journal_mode = WAL');
-	await client.batch(SETUP, 'write');
+	await setUp(client);
 	return client;
 }
 

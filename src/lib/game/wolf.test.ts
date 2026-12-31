@@ -549,6 +549,9 @@ describe('secrets', () => {
 });
 
 describe('the words', () => {
+	it('are 1,000 different ones', () => {
+		expect(new Set(WORDS.map(([word]) => letters(word))).size).toBe(1000);
+	});
 	it.each(WORDS)('%s has enough usable, different words, and none gives it away', (word, category, hints) => {
 		expect(new Set(hints.map(letters)).size).toBe(hints.length);
 		expect(hints.length).toBeGreaterThanOrEqual(9);

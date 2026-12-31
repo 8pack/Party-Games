@@ -2,7 +2,7 @@
 
 Sheeple and Wolf in the Wool, as one website. [PLAN.md](PLAN.md) has the rules, the design and the build order.
 
-**Done so far:** milestones 1 to 6: rooms, Sheeple and Wolf in the Wool, each online and in person, moving a room between games, a TV view (`/tv/CODE`) and sound. The site can also be installed as an app, with 100 questions and 100 words (6).
+**Done so far:** milestones 1 to 6: rooms, Sheeple and Wolf in the Wool, each online and in person, moving a room between games, a TV view (`/tv/CODE`) and sound. The site can also be installed as an app, with 1,000 questions and 1,000 words (6).
 
 ## Run it
 
