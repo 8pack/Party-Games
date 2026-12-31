@@ -190,3 +190,14 @@ describe('a Sheeple round', () => {
 		expect(await hostAction(code, ids[1], { type: 'skip' }, NOW)).toBe('Only the host can do that.');
 	});
 });
+
+describe('moving to the other game', () => {
+	it('is saved, and everyone who asks for the code gets the new game', async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		expect(await hostAction(code, host.id, { type: 'switch' }, NOW)).toBeNull();
+		const snap = (await loadRoom(code))!;
+		expect(snap.room).toMatchObject({ code, game: 'wolf', state: { settings: { wolves: 1 } } });
+		expect(snap.players).toHaveLength(4);
+	});
+});

@@ -14,8 +14,16 @@
 		view,
 		link,
 		isHost,
-		say
-	}: { view: RoomView; link: RoomLink; isHost: boolean; say: (text: string) => void } = $props();
+		say,
+		onmore
+	}: {
+		view: RoomView;
+		link: RoomLink;
+		isHost: boolean;
+		say: (text: string) => void;
+		/** Opens "More games" in the menu. */
+		onmore: () => void;
+	} = $props();
 
 	const game = $derived(view.sheeple!);
 	const me = $derived(view.players.find((p) => p.id === view.you));
@@ -64,6 +72,6 @@
 	{:else if view.phase === 'tie'}
 		<Tie {view} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'over'}
-		<Over {view} {game} {isHost} {act} />
+		<Over {view} {game} {isHost} {act} {onmore} />
 	{/if}
 {/key}

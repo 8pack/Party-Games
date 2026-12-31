@@ -4,7 +4,7 @@
 	import Outcome from './Outcome.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 
-	let { view, game, isHost, live, act, who }: WolfProps = $props();
+	let { view, game, isHost, live, act, who, onmore }: WolfProps = $props();
 	const result = $derived(game.result!);
 	const reveal = $derived(game.reveal!);
 	const scored = $derived(!live || (view.settings as WolfSettings).keepScore);
@@ -53,6 +53,7 @@
 		</div>
 	{/if}
 	<div class="dock">
+		<button type="button" class="btn plain small" onclick={onmore}>More games</button>
 		{#if isHost}
 			<button type="button" class="btn" onclick={() => act('next')}>Next word</button>
 		{:else}

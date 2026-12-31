@@ -69,6 +69,7 @@
 			{link}
 			{onside}
 			onzero={zero}
+			ring
 			title={many ? `Pick ${wanted} wolves` : "Who's the wolf?"}
 			text="Votes stay hidden until everyone is in. {many
 				? `The ${game.wolfCount} with the most votes are out.`

@@ -15,7 +15,8 @@ export type StreamEvent =
 	| { event: 'idle'; data: null };
 
 export interface Listener {
-	player: string;
+	/** Null for a TV, which has no seat. */
+	player: string | null;
 	device: string;
 	/** Which version this stream last saw. */
 	seen: string;
@@ -25,9 +26,12 @@ export interface Listener {
 	end(): void;
 }
 
+export const isIdle = ({ room }: Snapshot, now: number) => now - room.lastActionAt > IDLE_AFTER;
+
 /** Why this device no longer has the seat, or null if it still does. */
-export function whyGone(snap: Snapshot | null, player: string, device: string): Gone | null {
+export function whyGone(snap: Snapshot | null, player: string | null, device: string): Gone | null {
 	if (!snap) return { reason: 'closed' };
+	if (player === null) return null;
 	const { game } = snap.room;
 	const seat = snap.players.find((p) => p.id === player);
 	if (!seat) return { reason: 'removed', game };
@@ -70,7 +74,7 @@ class Watcher {
 	private async look(): Promise<number> {
 		const snap = await currentSnap(this.code, Date.now());
 		const now = Date.now();
-		const idle = !!snap && now - snap.room.lastActionAt > IDLE_AFTER;
+		const idle = !!snap && isIdle(snap, now);
 		const mark = snap ? markOf(snap, now) : '';
 
 		for (const listener of [...this.listeners]) {
@@ -85,13 +89,20 @@ class Watcher {
 				listener.seen = mark;
 				listener.send({
 					event: 'view',
-					data: viewFor(room, players, subs, { player: listener.player }, now)
+					data: viewFor(
+						room,
+						players,
+						subs,
+						listener.player === null ? 'tv' : { player: listener.player },
+						now
+					)
 				});
 			}
 			if (idle) {
 				listener.send({ event: 'idle', data: null });
 				listener.end();
 			} else if (
+				listener.player !== null &&
 				!isConnected(players.find((p) => p.id === listener.player)!, now) &&
 				now - listener.openedAt > 5000
 			) {

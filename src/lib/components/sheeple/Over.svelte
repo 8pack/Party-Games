@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { hostName, plural, type RoundProps } from './props.ts';
 
-	let { view, game, isHost, act }: Omit<RoundProps, 'who'> = $props();
+	let { view, game, isHost, act, onmore }: Omit<RoundProps, 'who'> & { onmore: () => void } = $props();
 	const end = $derived(game.end!);
 	const winner = $derived(end.winner);
 	const standings = $derived.by(() => {
@@ -38,11 +38,14 @@
 				{/each}
 			</ol>
 		</div>
-		{#if isHost}
-			<button type="button" class="btn" onclick={() => act('again')}>Play again</button>
-		{:else}
-			<p class="next" role="status">{hostName(view)} can start another game.</p>
-		{/if}
+		<div class="next">
+			{#if isHost}
+				<button type="button" class="btn" onclick={() => act('again')}>Play again</button>
+			{:else}
+				<p role="status">{hostName(view)} can start another game.</p>
+			{/if}
+			<button type="button" class="btn more" onclick={onmore}>More games</button>
+		</div>
 	</div>
 </main>
 
@@ -128,7 +131,16 @@
 		background: #ffc93c;
 		color: #232a22;
 	}
+	.more,
+	.btn.more {
+		background: transparent;
+		color: inherit;
+		border: 2px solid currentColor;
+	}
 	.next {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 		text-align: center;
 		font-weight: 800;
 	}

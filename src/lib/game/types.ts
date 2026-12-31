@@ -107,7 +107,7 @@ export interface SheepleGame {
 }
 
 export interface WolfGame {
-	/** Goes up with every new word, including skipped ones. */
+	/** Different for every word this room has had, so old notes never come back. */
 	deal: number;
 	round: number;
 	word: string;
@@ -166,6 +166,10 @@ export interface RoomState {
 	awakeAt: number;
 	/** Questions this room has had, so none repeats until all have been used. */
 	used?: number[];
+	/** The same for the other game, kept for when the room moves back. */
+	usedThere?: number[];
+	/** Set while the lobby is fresh from the other game. */
+	movedFrom?: GameId | null;
 	sheeple?: SheepleGame | null;
 	wolf?: WolfGame | null;
 }
@@ -173,6 +177,8 @@ export interface RoomState {
 /** What a rule returns: the new state, and the new phase when it changes. */
 export interface Step {
 	state: RoomState;
+	/** Set when the room moves to the other game. */
+	game?: GameId;
 	phaseId?: number;
 	phaseEndsAt?: number | null;
 }
@@ -300,6 +306,7 @@ export interface RoomView {
 	players: { id: string; name: string; colour: number; connected: boolean; score: number | null }[];
 	notices: Notice[];
 	hostChange: HostChange | null;
+	movedFrom: GameId | null;
 	sheeple: SheepleView | null;
 	wolf: WolfView | null;
 }
@@ -339,6 +346,7 @@ export const PLAIN_ACTIONS = [
 	'undoVote',
 	'showWord',
 	'skip',
+	'switch', // take everyone to the other game
 	'end',
 	'again' // back to the lobby
 ] as const;

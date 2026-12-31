@@ -9,12 +9,14 @@
 		link,
 		onside,
 		onzero,
-		button = 'Card and notes'
+		button = 'Card and notes',
+		ring = false
 	}: Pick<WolfProps, 'view' | 'link' | 'onside'> & {
 		title: string;
 		text: string;
 		onzero?: () => void;
 		button?: string;
+		ring?: boolean;
 	} = $props();
 </script>
 
@@ -25,7 +27,7 @@
 	</div>
 	<div class="tools">
 		{#if view.phaseEndsAt !== null}
-			<Timer endsAt={view.phaseEndsAt} skew={link.skew} {onzero} />
+			<Timer endsAt={view.phaseEndsAt} skew={link.skew} {onzero} {ring} />
 		{/if}
 		<button type="button" class="chip" onclick={onside}>{button}</button>
 	</div>

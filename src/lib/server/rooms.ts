@@ -4,7 +4,7 @@ import type { InStatement, Row } from '@libsql/client';
 import { addNotice, advance, applyHostAction, needsDraw, readSubmission } from '../game/engine.ts';
 import { CODE_LETTERS, sameName } from '../game/names.ts';
 import { inRoom, isConnected } from '../game/players.ts';
-import { defaultSheeple, defaultWolf, MAX_PLAYERS, type GameId } from '../game/settings.ts';
+import { defaultsFor, MAX_PLAYERS, type GameId } from '../game/settings.ts';
 import type { Draw, HostAction, Player, Room, Step, Submission } from '../game/types.ts';
 import { db } from './db.ts';
 
@@ -22,7 +22,6 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const isClash = (error: unknown) =>
 	String((error as { code?: string })?.code ?? error).includes('CONSTRAINT');
 
-const defaultsFor = (game: GameId) => (game === 'wolf' ? defaultWolf() : defaultSheeple());
 /** Rooms made before a setting existed get its default. */
 const withDefaults = (game: GameId, state: Room['state']): Room['state'] => ({
 	...state,
@@ -136,11 +135,12 @@ export async function changeRoom(
 					args: [...args, code, rev, version]
 				})),
 				{
-					sql: `UPDATE rooms SET state = ?, phase_id = ?, phase_ends_at = ?, last_action_at = ?,
+					sql: `UPDATE rooms SET state = ?, game = ?, phase_id = ?, phase_ends_at = ?, last_action_at = ?,
 							rev = rev + 1, version = version + 1
 						WHERE code = ? AND rev = ? AND version = ?`,
 					args: [
 						JSON.stringify(change.state),
+						change.game ?? snap.room.game,
 						change.phaseId ?? phaseId,
 						change.phaseEndsAt === undefined ? phaseEndsAt : change.phaseEndsAt,
 						change.byPlayer === false ? lastActionAt : now,

@@ -206,8 +206,10 @@ test('notes stay on the device, and a wolf leaving means a new word', async ({ b
 	await wolves[0].page.getByRole('button', { name: /^(Yes|Leave)/ }).last().click();
 	for (const p of others) await expect(p.getByText('A wolf left, so everyone gets a new word')).toBeVisible();
 	for (const p of others) expect(JSON.stringify(await viewOf(p))).not.toContain(`"${word}"`);
-	await others[0].getByRole('button', { name: 'Notes' }).click();
-	await expect(others[0].getByRole('dialog').getByLabel('Notes')).toHaveValue('');
+	// Not the first of them, who may be reading "You're the host now".
+	const other = others.at(-1)!;
+	await other.getByRole('button', { name: 'Notes' }).click();
+	await expect(other.getByRole('dialog').getByLabel('Notes')).toHaveValue('');
 	expect(problems).toEqual([]);
 });
 

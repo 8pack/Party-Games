@@ -54,5 +54,9 @@ export function readNotes(code: string, deal: number): string {
 export const saveNotes = (code: string, deal: number, text: string) =>
 	write(session, 'party-notes', `${code}:${deal}:${text}`);
 
+export const preference = (name: 'sound' | 'buzz') => read(local, `party-${name}`) === 'on';
+export const setPreference = (name: 'sound' | 'buzz', on: boolean) =>
+	write(local, `party-${name}`, on ? 'on' : 'off');
+
 export const matchMode = () => (read(local, 'party-match') === 'tap' ? 'tap' : 'drag');
 export const setMatchMode = (mode: 'tap' | 'drag') => write(local, 'party-match', mode);

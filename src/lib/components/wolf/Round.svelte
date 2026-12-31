@@ -19,8 +19,15 @@
 		view,
 		link,
 		isHost,
-		say
-	}: { view: RoomView; link: RoomLink; isHost: boolean; say: (text: string) => void } = $props();
+		say,
+		onmore
+	}: {
+		view: RoomView;
+		link: RoomLink;
+		isHost: boolean;
+		say: (text: string) => void;
+		onmore: () => void;
+	} = $props();
 
 	const game = $derived(view.wolf!);
 	const phase = $derived(view.phase);
@@ -72,7 +79,7 @@
 		untrack(() => (sheet = false));
 		window.scrollTo(0, 0);
 	});
-	const shared: WolfProps = $derived({ view, game, link, isHost, live, act, who, onside: openSide });
+	const shared: WolfProps = $derived({ view, game, link, isHost, live, act, who, onside: openSide, onmore });
 </script>
 
 <svelte:window

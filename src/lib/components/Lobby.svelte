@@ -41,8 +41,11 @@
 		starting = false;
 		if (!reply.ok) say(reply.error);
 	}
+	const moved = $derived(view.movedFrom && GAMES[view.movedFrom].name);
 	const tagline = $derived(
-		!wolf
+		moved
+			? `Everyone came along from ${moved}. The code is still ${view.code}.`
+			: !wolf
 			? 'Think like the flock.'
 			: wolf.wolves > 1
 				? `${wolf.wolves} of you don't know the word.`
@@ -154,8 +157,12 @@
 	<main class="page">
 		<div class="top">
 			<Logo game={view.game} width={110} />
-			<h1 class="big">You're in, {me?.name}!</h1>
-			<p class="soft">Room {view.code}</p>
+			<h1 class="big">{moved ? `Now playing ${GAMES[view.game].name}` : `You're in, ${me?.name}!`}</h1>
+			<p class="soft">
+				{moved
+					? `The host changed this room from ${moved}. The code is still ${view.code}.`
+					: `Room ${view.code}`}
+			</p>
 		</div>
 		{@render people()}
 		<div class="card wait" role="status">Waiting for the host to start...</div>

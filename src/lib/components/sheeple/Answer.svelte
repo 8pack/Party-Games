@@ -53,7 +53,7 @@
 				{locked ? 'Hidden until everyone locks in' : 'Your answer (hidden until everyone locks in)'}
 			</label>
 			{#if view.phaseEndsAt !== null}
-				<Timer endsAt={view.phaseEndsAt} skew={link.skew} onzero={zero} />
+				<Timer endsAt={view.phaseEndsAt} skew={link.skew} onzero={zero} ring={!locked} />
 			{/if}
 		</div>
 		{#if locked}

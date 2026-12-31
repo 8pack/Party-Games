@@ -28,7 +28,7 @@
 
 {#snippet clock()}
 	{#if view.phaseEndsAt !== null}
-		<Timer endsAt={view.phaseEndsAt} skew={link.skew} onzero={zero} />
+		<Timer endsAt={view.phaseEndsAt} skew={link.skew} onzero={zero} ring={guesser} />
 	{/if}
 {/snippet}
 

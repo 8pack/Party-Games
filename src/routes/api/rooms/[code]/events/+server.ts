@@ -9,12 +9,13 @@ const PING_EVERY = 15_000;
 
 export const GET: RequestHandler = async ({ params, url, request, locals }) => {
 	const code = readCode(params.code);
-	const player = url.searchParams.get('seat') ?? '';
+	// Without a seat it's a TV, and gets only what everyone may see.
+	const player = url.searchParams.get('seat');
 	const { device } = locals;
 
 	const now = Date.now();
 	const snap = code ? await loadRoom(code) : null;
-	if (snap && !whyGone(snap, player, device)) {
+	if (snap && player !== null && !whyGone(snap, player, device)) {
 		await wakeRoom(snap, now);
 		await touch(code, player, device, now);
 	}

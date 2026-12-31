@@ -10,6 +10,8 @@
 		rememberSeat,
 		sawHostChange
 	} from '#lib/client/device.ts';
+	import { cueFor, play, wakeSound } from '#lib/client/cue.ts';
+	import { stayLit } from '#lib/client/lit.ts';
 	import { RoomLink } from '#lib/client/room.svelte.ts';
 	import { GAMES, type GameId } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
@@ -83,11 +85,11 @@
 		link!.open();
 	}
 
-	async function leave(type: 'leave' | 'close') {
+	async function leave(type: 'leave' | 'close', to = game) {
 		const reply = await link!.act(type);
 		if (!reply.ok) return void say(reply.error);
 		forgetSeat(code);
-		await goto(`/${game}`);
+		await goto(`/${to}`);
 	}
 
 	function gotHost() {
@@ -124,30 +126,32 @@
 		phase = view.phaseId;
 		if (['answer', 'live', 'word', 'spoken'].includes(view.phase)) screen = 'room';
 	});
+	// Moving to the other game does too.
+	$effect(() => {
+		void game;
+		screen = 'room';
+	});
+	let heard = untrack(() => first);
+	$effect(() => {
+		if (!view) return;
+		const cue = cueFor(heard, view);
+		heard = view;
+		if (cue) play(cue);
+	});
+	let menu = $state<ReturnType<typeof Menu>>();
+	const onmore = () => menu?.showMore();
 	// Keep the screen on during a game, where the browser allows it.
 	const playing = $derived(!!view && view.phase !== 'lobby' && !gone);
 	$effect(() => {
-		if (!playing || !('wakeLock' in navigator)) return;
-		let lock: WakeLockSentinel | undefined;
-		let over = false;
-		const hold = async () => {
-			if (document.hidden || over) return;
-			lock = await navigator.wakeLock.request('screen').catch(() => undefined);
-			if (over) void lock?.release();
-		};
-		void hold();
-		document.addEventListener('visibilitychange', hold);
-		return () => {
-			over = true;
-			document.removeEventListener('visibilitychange', hold);
-			void lock?.release();
-		};
+		if (playing) return stayLit();
 	});
 	// Someone who stops being host loses the settings screen.
 	$effect(() => {
 		if (!isHost && screen === 'settings') screen = 'room';
 	});
 </script>
+
+<svelte:window onpointerdown={wakeSound} />
 
 <svelte:head><title>{game ? `${GAMES[game].name} · ${code}` : 'Party Games'}</title></svelte:head>
 
@@ -207,6 +211,7 @@
 			</Message>
 		{:else if view && link}
 			<Menu
+				bind:this={menu}
 				{view}
 				{link}
 				{isHost}
@@ -247,9 +252,9 @@
 			{:else if screen === 'edit'}
 				<EditPlayer {view} {link} ondone={() => (screen = 'room')} />
 			{:else if view.sheeple}
-				<Round {view} {link} {isHost} {say} />
+				<Round {view} {link} {isHost} {say} {onmore} />
 			{:else if view.wolf}
-				<WolfRound {view} {link} {isHost} {say} />
+				<WolfRound {view} {link} {isHost} {say} {onmore} />
 			{:else}
 				<Lobby
 					{view}

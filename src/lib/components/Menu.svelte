@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { play, wakeSound } from '#lib/client/cue.ts';
+	import { preference, setPreference } from '#lib/client/device.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { RULES } from '#lib/game/rules.ts';
 	import { betweenRounds } from '#lib/game/engine.ts';
-	import { GAMES, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
+	import { GAMES, otherGame, type GameId, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
 	import { sheepNow } from './sheeple/props.ts';
@@ -23,16 +25,33 @@
 		say: (text: string) => void;
 		onsettings: () => void;
 		onedit: () => void;
-		onleave: (type: 'leave' | 'close') => void;
+		/** With a game, goes on to that game's start page. */
+		onleave: (type: 'leave' | 'close', to?: GameId) => void;
 	} = $props();
 
-	type Panel = 'scores' | 'invite' | 'players' | 'how' | 'skip' | 'end' | 'leave' | 'close';
+	type Panel =
+		| 'scores'
+		| 'invite'
+		| 'players'
+		| 'how'
+		| 'sound'
+		| 'tv'
+		| 'more'
+		| 'move'
+		| 'skip'
+		| 'end'
+		| 'leave'
+		| 'close';
 	const wolf = $derived(view.game === 'wolf');
 	const TITLES: Record<Panel, string> = $derived({
 		scores: 'Scoreboard',
 		invite: 'Invite friends',
 		players: 'Players',
 		how: 'How to play',
+		sound: 'Sound and vibration',
+		tv: 'Show on a TV',
+		more: 'More games',
+		move: isHost ? 'Bring everyone along?' : 'Leave this room?',
 		skip: wolf ? 'Skip this word' : 'Skip this question',
 		end: 'End game',
 		leave: 'Leave game',
@@ -48,6 +67,32 @@
 		leave: 'The others will carry on without you. You can come back with the same code.',
 		close: 'Everyone will be sent out of the room.'
 	});
+	const other = $derived(otherGame(view.game));
+	const enough = $derived(view.players.length >= GAMES[other].least);
+	const moveText = $derived.by(() => {
+		const [from, to] = [GAMES[view.game].name, GAMES[other]];
+		if (!isHost)
+			return `The others will carry on without you. You can come back with the code ${view.code}.`;
+		if (!enough)
+			return `${to.name} needs at least ${to.least} players, and there ${view.players.length === 1 ? 'is only one' : `are only ${view.players.length}`} of you.`;
+		return `Room ${view.code} will change from ${from} to ${to.name}. The code stays the same.${playing ? ' This ends the current game.' : ''}`;
+	});
+	let sound = $state(false);
+	let buzz = $state(false);
+	function flip(name: 'sound' | 'buzz', on: boolean) {
+		setPreference(name, on);
+		wakeSound();
+	}
+	/** Lets other screens open "More games". */
+	export function showMore() {
+		open = true;
+		show('more');
+	}
+	async function bring() {
+		close();
+		const reply = await link.act('switch');
+		if (!reply.ok) say(reply.error);
+	}
 	const playing = $derived(!['lobby', 'over'].includes(view.phase));
 	const inRound = $derived(!betweenRounds(view.phase) || view.phase === 'live');
 	const scored = $derived(
@@ -103,6 +148,8 @@
 	}
 	function show(next: Panel | null) {
 		panel = next;
+		sound = preference('sound');
+		buzz = preference('buzz');
 		asking = '';
 		void focusSheet();
 	}
@@ -168,6 +215,9 @@
 			{@render item('How to play', () => show('how'))}
 			{@render item('Change my name', go(onedit))}
 			{#if isHost}{@render item('Settings', go(onsettings))}{/if}
+			{@render item(TITLES.sound, () => show('sound'))}
+			{#if isHost}{@render item(TITLES.tv, () => show('tv'))}{/if}
+			{@render item(TITLES.more, () => show('more'))}
 			<hr />
 			{@render item('Leave game', () => show('leave'), true)}
 			{#if isHost}
@@ -177,7 +227,9 @@
 				{@render item('Close room', () => show('close'), true)}
 			{/if}
 		{:else}
-			<button type="button" class="menu-back" onclick={() => show(null)}>Back to menu</button>
+			<button type="button" class="menu-back" onclick={() => show(panel === 'move' ? 'more' : null)}>
+				{panel === 'move' ? 'Back to more games' : 'Back to menu'}
+			</button>
 			<h2>{TITLES[panel]}</h2>
 			{#if panel === 'scores'}
 				<p>
@@ -199,6 +251,50 @@
 				<div class="code">{view.code}</div>
 			{:else if panel === 'how'}
 				{#each RULES[view.game] as rule (rule)}<p>{rule}</p>{/each}
+			{:else if panel === 'sound'}
+				<p>For your turn, and when time is nearly up. This only changes your own device.</p>
+				<label class="check">
+					<input type="checkbox" bind:checked={sound} onchange={() => flip('sound', sound)} />Sound
+				</label>
+				<label class="check">
+					<input type="checkbox" bind:checked={buzz} onchange={() => flip('buzz', buzz)} />Vibration
+				</label>
+				<p class="small">Vibration doesn't work on iPhones.</p>
+				<div class="stack">
+					<button type="button" class="chip" disabled={!sound && !buzz} onclick={() => play('turn')}>
+						Try it
+					</button>
+				</div>
+			{:else if panel === 'tv'}
+				<p>
+					Open this on a TV or laptop everyone can see. It never shows the secret word before the end
+					of a round, or anyone's hidden answer.
+				</p>
+				<p class="address">{location.host}/tv/{view.code}</p>
+				<div class="stack">
+					<a class="chip" href="/tv/{view.code}" target="_blank">Open the TV view</a>
+				</div>
+			{:else if panel === 'more'}
+				<div class="stack">
+					<button type="button" class="game" onclick={() => show('move')}>
+						<Logo game={other} width={56} />
+						<span><strong>{GAMES[other].name}</strong>{GAMES[other].about}</span>
+					</button>
+				</div>
+			{:else if panel === 'move'}
+				<p>{moveText}</p>
+				<div class="stack">
+					{#if isHost && enough}
+						<button type="button" class="chip go" onclick={bring}>Bring everyone</button>
+					{/if}
+					<button type="button" class="chip" onclick={() => onleave('leave', other)}>
+						{isHost ? 'Go on my own' : `Leave and play ${GAMES[other].name}`}
+					</button>
+					<button type="button" class="chip bare" onclick={close}>Stay here</button>
+					{#if isHost && view.players.length > 1}
+						<p class="small">If you go on your own, someone else takes over as host here.</p>
+					{/if}
+				</div>
 			{:else if panel === 'players'}
 				<p>
 					{isHost
@@ -429,6 +525,70 @@
 		border-color: #a32a1f;
 		background: #a32a1f;
 		color: #ffffff;
+	}
+	.stack {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 4px 12px 12px;
+	}
+	.stack .chip {
+		min-height: 48px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #232a22;
+		text-decoration: none;
+		font-size: 15px;
+	}
+	.stack .go {
+		border-color: #2f6b3a;
+		background: #2f6b3a;
+		color: #ffffff;
+	}
+	.stack .bare {
+		border-color: transparent;
+	}
+	.stack .small {
+		padding: 0;
+	}
+	.sheet .small {
+		font-size: 14px;
+		color: #4f5b4a;
+	}
+	.game {
+		width: 100%;
+		min-height: 76px;
+		padding: 10px 14px;
+		border: 2px solid #232a22;
+		border-radius: 14px;
+		background: #ffffff;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		text-align: left;
+		font: 700 14px/1.3 var(--text);
+	}
+	.game strong {
+		display: block;
+		font: 700 18px var(--title);
+	}
+	.check {
+		min-height: 48px;
+		padding: 0 12px;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		font-weight: 800;
+	}
+	.check input {
+		width: 24px;
+		height: 24px;
+		accent-color: #2f6b3a;
+	}
+	.address {
+		overflow-wrap: anywhere;
+		font: 700 20px var(--title);
 	}
 	.pair {
 		display: grid;

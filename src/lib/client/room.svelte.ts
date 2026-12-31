@@ -26,7 +26,8 @@ export class RoomLink {
 
 	constructor(
 		private code: string,
-		private seat: string,
+		/** Null for a TV. */
+		private seat: string | null,
 		view: RoomView | null
 	) {
 		this.view = view;
@@ -58,7 +59,7 @@ export class RoomLink {
 		if (this.gone || this.idle || document.hidden) return;
 		this.waiting();
 		this.heardAt = Date.now();
-		const source = new EventSource(`${this.url}/events?seat=${encodeURIComponent(this.seat)}`);
+		const source = new EventSource(`${this.url}/events${this.seat === null ? '' : `?seat=${encodeURIComponent(this.seat)}`}`);
 		this.source = source;
 		source.addEventListener('view', (e) => {
 			this.heard();
@@ -83,7 +84,7 @@ export class RoomLink {
 		};
 		this.here = setInterval(() => {
 			if (Date.now() - this.heardAt > SILENT_AFTER) return this.open();
-			void call(`${this.url}/here`, { seat: this.seat });
+			if (this.seat !== null) void call(`${this.url}/here`, { seat: this.seat });
 		}, HERE_EVERY);
 	};
 
@@ -135,7 +136,8 @@ export class RoomLink {
 	}
 
 	async carryOn() {
-		const reply = await this.act('awake');
+		const reply =
+			this.seat === null ? await call(`${this.url}/here`, { awake: true }) : await this.act('awake');
 		if (!reply.ok && reply.status === 0) return;
 		// If the seat has gone, the stream says why.
 		this.idle = false;

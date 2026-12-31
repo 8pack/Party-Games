@@ -103,7 +103,7 @@ export function newWord(
 		.slice(0, settings.wolves)
 		.map((w) => w.id);
 	const game: WolfGame = {
-		deal: (state.wolf?.deal ?? 0) + 1,
+		deal: room.phaseId + 1,
 		round: last ? last.round + (kind === 'next' ? 1 : 0) : 1,
 		word: draw.word,
 		category: draw.category,

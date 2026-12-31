@@ -13,6 +13,8 @@ export interface WolfProps {
 	who: (id: string) => string;
 	/** Opens your card and notes, on phones. */
 	onside: () => void;
+	/** Opens "More games" in the menu. */
+	onmore: () => void;
 }
 
 const join = (names: string[]) =>

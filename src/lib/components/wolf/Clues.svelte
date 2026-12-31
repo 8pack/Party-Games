@@ -60,6 +60,7 @@
 		{link}
 		{onside}
 		onzero={zero}
+		ring={myTurn}
 		title={done
 			? `Round ${game.clueRound} is done`
 			: myTurn

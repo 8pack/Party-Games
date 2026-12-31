@@ -1,5 +1,5 @@
 // The rules. Plain TypeScript: no database, no Svelte, no clock of its own.
-import { changeSettings, GAMES, startProblem } from './settings.ts';
+import { changeSettings, defaultsFor, GAMES, otherGame, startProblem } from './settings.ts';
 import { byJoined, inRoom, isConnected } from './players.ts';
 import {
 	advanceSheeple,
@@ -159,10 +159,34 @@ export function applyHostAction(
 				remove: who.id
 			};
 		}
+		case 'switch': {
+			const to = otherGame(room.game);
+			const { name, least } = GAMES[to];
+			if (here.length < least)
+				return { error: `${name} needs at least ${least} players, and there are only ${here.length} of you.` };
+			const { used, usedThere } = room.state;
+			return {
+				game: to,
+				state: {
+					...room.state,
+					phase: 'lobby',
+					settings: defaultsFor(to),
+					scores: {},
+					sheeple: null,
+					wolf: null,
+					used: usedThere,
+					usedThere: used,
+					movedFrom: room.game
+				},
+				phaseId: room.phaseId + 1,
+				phaseEndsAt: null
+			};
+		}
 		case 'start': {
 			if (room.state.phase !== 'lobby') return { state: room.state };
 			const error = startProblem(room.game, room.state.settings, here.length);
 			if (error) return { error };
+			room = { ...room, state: { ...room.state, movedFrom: null } };
 		}
 		// falls through
 		default:
@@ -215,6 +239,7 @@ export function viewFor(
 			})),
 		notices: state.notices,
 		hostChange: state.hostChange,
+		movedFrom: (state.phase === 'lobby' && state.movedFrom) || null,
 		sheeple: sheepleView(room, players, subs, viewer, now),
 		wolf: wolfView(room, players, subs, viewer)
 	};

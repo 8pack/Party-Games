@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { advance, applyHostAction, needsDraw, readSubmission, viewFor } from './engine.ts';
 import { defaultWolf, type WolfSettings } from './settings.ts';
 import type { HostAction, PlainAction, Player, Room, Step, Submission, Word } from './types.ts';
+import { cueFor } from '../client/cue.ts';
+import { scenesOf } from './tv.ts';
 import { pointsFor, whoIsOut } from './wolf.ts';
 
 const WORD = 'Zandcastle';
@@ -49,7 +51,7 @@ class Table {
 	private apply(step: Step) {
 		if (step.phaseId) this.subs = [];
 		this.room = {
-			...this.room, state: step.state, phaseId: step.phaseId ?? this.room.phaseId,
+			...this.room, state: step.state, game: step.game ?? this.room.game, phaseId: step.phaseId ?? this.room.phaseId,
 			phaseEndsAt: step.phaseEndsAt === undefined ? this.room.phaseEndsAt : step.phaseEndsAt
 		};
 	}
@@ -382,12 +384,51 @@ describe('in person', () => {
 	});
 });
 
+describe('moving to the other game', () => {
+	it('keeps the code, players and host, and starts afresh both ways', () => {
+		const t = start(4, 'c').ready();
+		const { code } = t.room;
+		t.host('switch');
+		expect(t.room).toMatchObject({ code, game: 'sheeple', phaseEndsAt: null });
+		expect(t.room.state).toMatchObject({ phase: 'lobby', hostId: 'a', scores: {}, wolf: null, settings: { goal: 8, mode: 'online' } });
+		expect(t.view('d')).toMatchObject({ movedFrom: 'wolf', players: [{}, {}, {}, {}] });
+		expect(t.room.state.usedThere).toEqual([1]);
+		t.host('switch');
+		expect(t.room.game).toBe('wolf');
+		expect(t.room.state).toMatchObject({ used: [1], settings: { wolves: 1 } });
+		t.host('start');
+		expect([t.phase, t.view('a').movedFrom]).toEqual(['word', null]);
+		expect(t.room.state.movedFrom).toBeNull();
+	});
+	it('needs enough players for the other game', () => {
+		const t = start(3, 'c').host('switch');
+		expect(t.error).toBe('Sheeple needs at least 4 players, and there are only 3 of you.');
+		expect([t.room.game, t.phase]).toEqual(['wolf', 'word']);
+	});
+	it('gives every word its own number, so old notes stay gone', () => {
+		const t = start(3, 'b');
+		const { deal } = t.game;
+		t.host('end').host('start');
+		expect(t.game.deal).toBeGreaterThan(deal);
+	});
+});
+
 describe('secrets', () => {
 	const GIVEN = /Given[a-i]/;
 	/** Checks every screen in the room, and one that only watches, against section 7 of the plan. */
 	function check(t: Table) {
 		const { phase, game } = t;
 		const tv = viewFor(t.room, t.players, t.subs, 'tv', t.now);
+		const shown = JSON.stringify(scenesOf(tv));
+		expect(scenesOf(tv).length, phase).toBeGreaterThan(0);
+		expect(shown, phase).not.toContain('undefined');
+		if (phase !== 'result') expect(shown, phase).not.toContain(WORD);
+		if (!['guess', 'reveal', 'result'].includes(phase)) expect(shown, phase).not.toMatch(/wolf!|wolves!|caught/i);
+		// Phones in one room can be heard, so they may only differ over whose turn it is.
+		const before = { ...tv, phaseId: tv.phaseId - 1 };
+		const cues = t.players.map((p) => cueFor(before, t.view(p.id)));
+		if (phase !== 'clue') expect(new Set(cues).size, phase).toBe(1);
+		else expect(cues.filter(Boolean), phase).toEqual(['turn']);
 		const seen = [...t.players.map((p) => ({ id: p.id, view: t.view(p.id) })), { id: '', view: tv }];
 		for (const { id, view } of seen) {
 			const text = JSON.stringify(view);

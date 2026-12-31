@@ -71,6 +71,8 @@ export const defaultWolf = (): WolfSettings => ({
 	keepScore: true
 });
 
+export const defaultsFor = (game: GameId) => (game === 'wolf' ? defaultWolf() : defaultSheeple());
+
 export const mostWolves = (players: number) => Math.max(1, Math.floor((players - 1) / 2));
 export const suggestedWolves = (players: number) =>
 	Math.min(5, Math.max(1, Math.ceil((players - 2) / 4)));
