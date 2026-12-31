@@ -11,7 +11,7 @@ export const RULES: Record<GameId, string[]> = {
 		'Everyone sees the same secret word, except the wolf. Bigger groups can have more than one.',
 		"Take turns giving a short clue, for as many clue rounds as the host sets. Prove you know the word, but don't help the wolf work it out.",
 		"Talk it over, then vote for who you think the wolf is. If there's more than one, everyone picks that many people, and that many are voted out.",
-		'Each wolf you catch gets one guess at the word. A wrong guess wins every sheep 1 point.',
-		'A wolf that gets away or guesses the word wins 2 points. Anyone tied for the last place out stays in.'
+		'Each wolf you catch wins every sheep 1 point. A wolf that gets away wins 2. Anyone tied for the last place out stays in.',
+		'With wolf redemption on, a caught wolf gets one guess at the word. A right guess wins the wolf 1 point. A wrong one wins every sheep 1 more.'
 	]
 };

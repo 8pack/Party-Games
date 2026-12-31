@@ -16,11 +16,11 @@
 		<Outcome {game} {who} live />
 	</div>
 	<div class="card centre">
-		{reveal.caught.length
-			? `${game.wolfCount > 1 ? 'Each caught wolf' : 'The wolf'} gets one guess at the word, out loud.`
+		{reveal.caught.length && game.redemption
+			? `${game.wolfCount > 1 ? 'Each caught wolf' : 'The wolf'} gets one guess at the word, out loud.${scored ? ' If they get it wrong, every sheep wins 1 more point.' : ''}`
 			: `${hostIs({ view, isHost, who })} will show the word next.`}
 	</div>
-	{#if isHost && scored}
+	{#if isHost && scored && game.redemption}
 		{#each reveal.caught as id (id)}
 			<button
 				type="button"

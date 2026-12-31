@@ -65,6 +65,7 @@
 				`${wolf.wolves} ${wolf.wolves > 1 ? 'wolves' : 'wolf'}`,
 				sees,
 				`${wolf.rounds} clue ${wolf.rounds > 1 ? 'rounds' : 'round'}`,
+				`redemption ${wolf.redemption ? 'on' : 'off'}`,
 				...(live
 					? []
 					: [

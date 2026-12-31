@@ -38,13 +38,20 @@ export function whoIsOut(votes: string[], places: number): string[] {
 	return order.slice(0, places).flatMap(([id, n]) => (n > line ? [id] : []));
 }
 
+const redeems = (game: Pick<WolfGame, 'redemption'>) => game.redemption ?? true;
+
+/**
+ * Sheep: 1 for each wolf caught, and with redemption 1 more for each that then guesses wrong.
+ * Wolves: 2 for getting away, or 1 for being caught but guessing the word.
+ */
 export function pointsFor(
-	game: Pick<WolfGame, 'playing' | 'wolves' | 'caught' | 'right'>
+	game: Pick<WolfGame, 'playing' | 'wolves' | 'caught' | 'right' | 'redemption'>
 ): Record<string, number> {
 	const { playing, wolves, caught, right } = game;
-	const beaten = caught.filter((id) => !right.includes(id));
+	const wrong = redeems(game) ? caught.filter((id) => !right.includes(id)) : [];
+	const wolf = (id: string) => (!caught.includes(id) ? 2 : right.includes(id) ? 1 : 0);
 	return Object.fromEntries(
-		playing.map((id) => [id, !wolves.includes(id) ? beaten.length : beaten.includes(id) ? 0 : 2])
+		playing.map((id) => [id, wolves.includes(id) ? wolf(id) : caught.length + wrong.length])
 	);
 }
 
@@ -110,6 +117,7 @@ export function newWord(
 		hint: draw.hint,
 		sees: settings.sees,
 		know: settings.wolvesKnow,
+		redemption: settings.redemption,
 		rounds: settings.rounds,
 		playing,
 		names: Object.fromEntries(ready.map((p) => [p.id, p.name])),
@@ -174,7 +182,7 @@ function afterVote(room: Room, players: Player[], subs: Submission[], now: numbe
 	const out = whoIsOut(Object.values(votes).flat(), game.wolves.length);
 	const caught = out.filter((id) => game.wolves.includes(id));
 	const next = { ...game, votes, out, caught };
-	if (!caught.length) return toResult(room, players, next, true);
+	if (!caught.length || !redeems(game)) return toResult(room, players, next, true);
 	return goTo(room, 'guess', next, endsAt(now, GUESS_TIME));
 }
 
@@ -296,7 +304,7 @@ export function wolfAction(
 		case 'undoVote':
 			return phase === 'point' && game.spoken.length ? keep({ spoken: game.spoken.slice(0, -1) }) : same;
 		case 'gotIt': {
-			if (phase !== 'reveal' || !game.caught.includes(action.player)) return same;
+			if (phase !== 'reveal' || !redeems(game) || !game.caught.includes(action.player)) return same;
 			const others = game.right.filter((id) => id !== action.player);
 			return keep({ right: action.on ? [...others, action.player] : others });
 		}
@@ -406,6 +414,7 @@ export function wolfView(
 		rounds: game.rounds,
 		wolfCount: game.wolves.length,
 		know: game.know,
+		redemption: redeems(game),
 		playing: game.playing,
 		names: {
 			...game.names,

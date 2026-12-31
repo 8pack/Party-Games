@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db.ts';
+import { SETUP } from './schema.ts';
 import {
 	advanceRoom,
 	changeRoom,
@@ -188,5 +189,17 @@ describe('a Sheeple round', () => {
 	it('only lets the host run it', async () => {
 		const { ids } = await begin();
 		expect(await hostAction(code, ids[1], { type: 'skip' }, NOW)).toBe('Only the host can do that.');
+	});
+});
+
+describe('words', () => {
+	it('are brought up to date in a database that already has the old ones', async () => {
+		const client = await db();
+		await client.execute("UPDATE words SET category = 'Old', hint = 'Old', wolf_words = '[]' WHERE word = 'Umbrella'");
+		await client.batch(SETUP, 'write');
+		const { rows } = await client.execute("SELECT * FROM words WHERE word = 'Umbrella'");
+		expect(rows).toHaveLength(1);
+		expect(rows[0].category).toBe('Things you carry');
+		expect(JSON.parse(String(rows[0].wolf_words)).length).toBeGreaterThanOrEqual(9);
 	});
 });
