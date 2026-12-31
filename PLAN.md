@@ -207,6 +207,8 @@ The Vercel allowance (360 GB-hours of memory, 4 hours of active CPU and 1 millio
 | Most players | 20 | 4 to 20 |
 | Wool to win | 8 | 5 to 15 |
 | Time to answer | 45s | Off, 15, 20, 30, 45, 60, 90, 120s |
+| Time to vote, for each match | 10s | Off, 5, 10, 15, 20, 30, 45, 60s |
+| End the vote at 75% | On | On, Off |
 
 Drag or tap matching is a personal preference stored on the device, not a room setting.
 
@@ -218,7 +220,7 @@ Drag or tap matching is a personal preference stored on the device, not a room s
    - Suggest a possible typo when both are at least 4 letters and exactly one edit apart. The host accepts it or keeps them separate.
    - The host can match any two by drag and drop, or tap and tap. Enter works from the keyboard. On long lists, phones need press-and-hold to drag so the page can still scroll.
    - Any match can be undone until voting closes.
-3. **Vote.** Everyone **except the host** votes Same or Different on each proposed match, both typo and manual ones. A match passes with **more than half of the votes cast**; a tie, or no votes, fails. Show the tally live. Votes can change until the host closes voting. Undoing a match deletes its votes. Skip this step if there are no matches.
+3. **Vote.** Everyone **except the host** votes Same or Different on each proposed match, both typo and manual ones. A match passes with **more than half of the votes cast**; a tie, or no votes, fails. Show the tally live. Votes can change until voting ends: when 75% of the connected voters agree, either way, on every match, when time runs out, or when the host closes it, whichever comes first. The host can pause the vote, and it carries on with the time that was left. Undoing a match deletes its votes. Skip this step if there are no matches.
 4. **Black Sheep.** If exactly one answer stands alone, its player becomes the Black Sheep, with a full-screen reveal. With none, or two or more, the current Black Sheep keeps it.
 5. **Results.** If one group is the biggest and has at least 2 people, each of them wins 1 wool. If the biggest groups tie, nobody does. Show voted-down matches too.
 

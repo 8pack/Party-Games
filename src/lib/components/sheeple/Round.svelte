@@ -3,6 +3,7 @@
 	import type { RoomView } from '#lib/game/types.ts';
 	import Message from '../Message.svelte';
 	import Answer from './Answer.svelte';
+	import Live from './Live.svelte';
 	import Match from './Match.svelte';
 	import Over from './Over.svelte';
 	import Results from './Results.svelte';
@@ -54,7 +55,9 @@
 	{:else if view.phase === 'match'}
 		<Match {view} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'vote'}
-		<Vote {view} {game} {isHost} {act} {who} />
+		<Vote {view} {link} {game} {isHost} {act} {who} />
+	{:else if view.phase === 'live'}
+		<Live {view} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'results'}
 		<Results {view} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'tie'}

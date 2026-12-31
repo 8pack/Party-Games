@@ -1,7 +1,24 @@
 <script lang="ts">
+	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { hostName, type RoundProps } from './props.ts';
+	import Timer from './Timer.svelte';
 
-	let { view, game, isHost, act, who }: RoundProps = $props();
+	let { view, link, game, isHost, act, who }: RoundProps & { link: RoomLink } = $props();
+	const voting = $derived(game.voting!);
+	const paused = $derived(voting.paused);
+	const clock = (ms: number) => {
+		const s = Math.ceil(ms / 1000);
+		return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+	};
+	const ends = $derived(
+		paused
+			? 'Voting is paused. Talk it over!'
+			: voting.need !== null
+				? `Ends once ${voting.need} of ${voting.voters} agree on every match.`
+				: view.phaseEndsAt !== null
+					? 'Votes count when time runs out.'
+					: `Open until ${isHost ? 'you close' : `${hostName(view)} closes`} voting.`
+	);
 	const board = $derived(game.board!);
 	const answers = $derived(board.groups.flatMap((g) => g.members));
 </script>
@@ -55,13 +72,24 @@
 			</dl>
 		</div>
 		<div class="dock">
+			<div class="clock">
+				{#if paused}
+					{#if paused.left !== null}<b class="held" aria-label="Time left, paused">{clock(paused.left)}</b>{/if}
+				{:else if view.phaseEndsAt !== null}
+					<Timer endsAt={view.phaseEndsAt} skew={link.skew} />
+				{/if}
+				<p role="status">{ends}</p>
+				{#if isHost && (paused || voting.need !== null || view.phaseEndsAt !== null)}
+					<button type="button" class="chip" onclick={() => act(paused ? 'resume' : 'pause')}>
+						{paused ? 'Resume' : 'Pause'}
+					</button>
+				{/if}
+			</div>
 			{#if isHost}
 				<div class="pair">
 					<button type="button" class="btn plain" onclick={() => act('editMatches')}>Edit matches</button>
 					<button type="button" class="btn" onclick={() => act('closeVote')}>Close voting</button>
 				</div>
-			{:else}
-				<p class="soft note">You can change your vote until {hostName(view)} closes voting.</p>
 			{/if}
 		</div>
 	</div>
@@ -107,10 +135,27 @@
 		display: inline;
 		margin: 0;
 	}
-	.note {
-		text-align: center;
+	.clock {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.clock p {
+		flex: 1;
+		min-width: 0;
 		font-size: 14px;
 		font-weight: 800;
+		line-height: 1.3;
+	}
+	.held {
+		flex-shrink: 0;
+		min-width: 64px;
+		padding: 4px 12px;
+		border: 2px dashed var(--ink);
+		border-radius: 999px;
+		text-align: center;
+		font: 700 20px var(--title);
 	}
 	.dock .btn {
 		padding: 8px 12px;

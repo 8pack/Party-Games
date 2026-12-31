@@ -1,10 +1,14 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { GAMES, otherGame, type GameId } from '#lib/game/settings.ts';
 	import JoinForm from './JoinForm.svelte';
 	import Logo from './Logo.svelte';
 
 	let { game }: { game: GameId } = $props();
 	let screen = $state<'home' | 'create' | 'join'>('home');
+	// Until the page has loaded, a tap would be lost.
+	let loaded = $state(false);
+	onMount(() => void (loaded = true));
 	const other = $derived(otherGame(game));
 </script>
 
@@ -19,8 +23,12 @@
 				<p class="soft">{GAMES[game].about}</p>
 			</div>
 			<div class="push stack">
-				<button class="btn" onclick={() => (screen = 'create')}>Create a room</button>
-				<button class="btn plain" onclick={() => (screen = 'join')}>Join with a code</button>
+				<button class="btn" disabled={!loaded} onclick={() => (screen = 'create')}>
+					Create a room
+				</button>
+				<button class="btn plain" disabled={!loaded} onclick={() => (screen = 'join')}>
+					Join with a code
+				</button>
 			</div>
 			<div class="push stack more">
 				<h2>More games</h2>

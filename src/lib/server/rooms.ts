@@ -22,10 +22,17 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const isClash = (error: unknown) =>
 	String((error as { code?: string })?.code ?? error).includes('CONSTRAINT');
 
+const defaultsFor = (game: GameId) => (game === 'wolf' ? defaultWolf() : defaultSheeple());
+/** Rooms made before a setting existed get its default. */
+const withDefaults = (game: GameId, state: Room['state']): Room['state'] => ({
+	...state,
+	settings: { ...defaultsFor(game), ...state.settings }
+});
+
 const toRoom = (r: Row): Room => ({
 	code: String(r.code),
 	game: r.game as GameId,
-	state: JSON.parse(String(r.state)),
+	state: withDefaults(r.game as GameId, JSON.parse(String(r.state))),
 	phaseId: Number(r.phase_id),
 	rev: Number(r.rev),
 	version: Number(r.version),
@@ -165,7 +172,7 @@ export async function createRoom(
 		const id = randomUUID();
 		const state: Room['state'] = {
 			phase: 'lobby',
-			settings: game === 'wolf' ? defaultWolf() : defaultSheeple(),
+			settings: defaultsFor(game),
 			hostId: id,
 			scores: {},
 			notices: [],

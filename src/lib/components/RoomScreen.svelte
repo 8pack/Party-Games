@@ -121,7 +121,7 @@
 	$effect(() => {
 		if (!view || view.phaseId === phase) return;
 		phase = view.phaseId;
-		if (view.phase === 'answer') screen = 'room';
+		if (view.phase === 'answer' || view.phase === 'live') screen = 'room';
 	});
 	// Keep the screen on during a game, where the browser allows it.
 	const playing = $derived(!!view && view.phase !== 'lobby' && !gone);
@@ -223,7 +223,9 @@
 						: `The host ${newHost.why === 'left' ? 'left' : 'lost connection'}, so the game picked the player who joined first.`}
 					news={game === 'wolf'
 						? 'You start each round and move it along.'
-						: 'You start each round, match answers and close the votes.'}
+						: view.settings.mode === 'live'
+							? 'You give out the wool and start each question.'
+							: 'You start each round, match answers and close the votes.'}
 				>
 					{#if choosing}
 						<div class="choices">

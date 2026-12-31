@@ -1,6 +1,7 @@
 // Live streams. All the streams for one room on this server copy share one database check.
 import { viewFor } from '../game/engine.ts';
 import { inRoom, isConnected } from '../game/players.ts';
+import { dueAt } from '../game/sheeple.ts';
 import type { Gone, RoomView } from '../game/types.ts';
 import { currentSnap, type Snapshot } from './rooms.ts';
 
@@ -99,9 +100,12 @@ class Watcher {
 				listener.end();
 			}
 		}
-		return snap?.room.state.phase === 'lobby' || snap?.room.state.settings.mode === 'live'
-			? WAITING_EVERY
-			: PLAYING_EVERY;
+		if (!snap) return WAITING_EVERY;
+		const { phase, settings } = snap.room.state;
+		if (phase === 'lobby' || settings.mode === 'live') return WAITING_EVERY;
+		// Look right when a timer is due, rather than up to a second later.
+		const due = dueAt(snap.room) ?? 0;
+		return due > now ? Math.min(PLAYING_EVERY, due - now) : PLAYING_EVERY;
 	}
 
 	stop() {

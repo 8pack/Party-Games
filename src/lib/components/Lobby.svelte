@@ -35,8 +35,7 @@
 	const wolf = $derived(view.game === 'wolf' ? (view.settings as WolfSettings) : null);
 	const live = $derived(view.settings.mode === 'live');
 	const problem = $derived(
-		startProblem(view.game, view.settings, view.players.length) ??
-			notReady(view.game, view.settings.mode)
+		startProblem(view.game, view.settings, view.players.length) ?? notReady(view.game)
 	);
 	let starting = $state(false);
 	async function start() {

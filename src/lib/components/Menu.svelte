@@ -5,6 +5,7 @@
 	import { GAMES, type SheepleSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
+	import { sheepNow } from './sheeple/props.ts';
 
 	let {
 		view,
@@ -24,8 +25,9 @@
 		onleave: (type: 'leave' | 'close') => void;
 	} = $props();
 
-	type Panel = 'invite' | 'players' | 'how' | 'skip' | 'end' | 'leave' | 'close';
+	type Panel = 'scores' | 'invite' | 'players' | 'how' | 'skip' | 'end' | 'leave' | 'close';
 	const TITLES: Record<Panel, string> = {
+		scores: 'Scoreboard',
 		invite: 'Invite friends',
 		players: 'Players',
 		how: 'How to play',
@@ -41,7 +43,7 @@
 		close: 'Everyone will be sent out of the room.'
 	};
 	const playing = $derived(!['lobby', 'over'].includes(view.phase));
-	const inRound = $derived(['answer', 'match', 'vote'].includes(view.phase));
+	const inRound = $derived(['answer', 'match', 'vote', 'live'].includes(view.phase));
 	const label = $derived.by(() => {
 		const game = view.sheeple;
 		if (!game || !playing) return '';
@@ -49,6 +51,13 @@
 		const wool = me?.score == null ? '' : ` · Your wool: ${me.score} of ${goal}`;
 		return (game.tiebreak ? 'Tiebreaker' : `Round ${game.round}`) + wool;
 	});
+	const scores = $derived(
+		view.players.filter((p) => p.score !== null).sort((a, b) => b.score! - a.score!)
+	);
+	function openScores() {
+		open = true;
+		show('scores');
+	}
 	async function confirm() {
 		const what = panel!;
 		close();
@@ -111,7 +120,13 @@
 		<span class="wide">{GAMES[view.game].name}</span>
 	</div>
 	<span class="label">
-		{#if label}<span class="wide">Room {view.code} ·</span> {label}{:else}Room {view.code}{/if}
+		{#if label}
+			<span class="wide">Room {view.code} ·</span>
+			<button type="button" class="wool" title="Scoreboard" onclick={openScores}>
+				{label}
+				<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M2 2l4 4 4-4" /></svg>
+			</button>
+		{:else}Room {view.code}{/if}
 	</span>
 	<button
 		type="button"
@@ -131,6 +146,7 @@
 	<div class="sheet" bind:this={sheet} tabindex="-1" role="dialog" aria-label="Menu">
 		{#if !panel}
 			<div class="who">{isHost ? "You're the host" : `You're playing as ${me?.name}`}</div>
+			{#if view.sheeple && playing}{@render item('Scoreboard', () => show('scores'))}{/if}
 			{@render item('Invite friends', () => show('invite'))}
 			{@render item('Players', () => show('players'))}
 			{@render item('How to play', () => show('how'))}
@@ -147,7 +163,18 @@
 		{:else}
 			<button type="button" class="menu-back" onclick={() => show(null)}>Back to menu</button>
 			<h2>{TITLES[panel]}</h2>
-			{#if panel === 'invite'}
+			{#if panel === 'scores'}
+				<p>First to {(view.settings as SheepleSettings).goal} wool wins.</p>
+				{#each scores as p (p.id)}
+					<div class="player score">
+						<span>
+							{p.id === view.you ? 'You' : p.name}
+							{#if view.sheeple && p.id === sheepNow(view.sheeple)}<small>Black Sheep</small>{/if}
+						</span>
+						<b>{p.score} wool</b>
+					</div>
+				{/each}
+			{:else if panel === 'invite'}
 				<p>Share this room code.</p>
 				<div class="code">{view.code}</div>
 			{:else if panel === 'how'}
@@ -229,6 +256,25 @@
 		flex: 1;
 		font-size: 14px;
 		font-weight: 800;
+	}
+	.wool {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		text-align: left;
+		font: inherit;
+	}
+	.wool svg {
+		flex-shrink: 0;
+		margin-left: 6px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	.burger {
 		width: 44px;
@@ -342,6 +388,9 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 		line-height: 1.25;
+	}
+	.player.score {
+		min-height: 48px;
 	}
 	small {
 		display: block;

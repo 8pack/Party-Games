@@ -22,6 +22,9 @@ import type {
 
 /** Phones send what is typed at zero. This is how long the server waits for it. */
 export const GRACE = 2000;
+/** Votes are sent at the tap, so they need less. */
+const VOTE_GRACE = 500;
+const MAJORITY = 0.75;
 const MOST_BAAS = 30;
 
 // ---- Comparing answers ----
@@ -122,6 +125,35 @@ function votesOn(game: SheepleGame, merge: Merge, subs: Submission[], hostId: st
 	return { votes: Object.fromEntries(cast), yes, no: cast.length - yes };
 }
 
+/** Everyone who can vote now, and how many must agree on a match to settle it early. */
+function voters(room: Room, players: Player[], now: number) {
+	const { hostId, sheeple: game, settings } = room.state;
+	const ids = inRoom(players)
+		.filter((p) => p.id !== hostId && game!.playing.includes(p.id) && isConnected(p, now))
+		.map((p) => p.id);
+	const early = (settings as SheepleSettings).matchMajority && ids.length > 0;
+	return { ids, need: early ? Math.ceil(ids.length * MAJORITY) : null };
+}
+
+/** True once enough people agree, either way, on every match. */
+function voteSettled(room: Room, players: Player[], subs: Submission[], now: number): boolean {
+	const game = room.state.sheeple!;
+	const { ids, need } = voters(room, players, now);
+	if (need === null || !game.merges.length) return false;
+	return game.merges.every((m) => {
+		const { votes } = votesOn(game, m, subs, room.state.hostId);
+		const cast = ids.filter((id) => Object.hasOwn(votes, id));
+		const yes = cast.filter((id) => votes[id]).length;
+		return Math.max(yes, cast.length - yes) >= need;
+	});
+}
+
+/** When the server acts on the timer: a moment after it reaches zero. */
+export const dueAt = (room: Room) =>
+	room.phaseEndsAt === null
+		? null
+		: room.phaseEndsAt + (room.state.phase === 'vote' ? VOTE_GRACE : GRACE);
+
 // ---- Moving between phases ----
 
 const goTo = (
@@ -200,7 +232,9 @@ function newRound(
 ): Step | { error: string } {
 	const { state } = room;
 	const here = inRoom(players).sort(byJoined);
-	const ready = here.filter((p) => isConnected(p, now));
+	// In person, phones lock while people talk, so everyone in the room is in the round.
+	const live = state.settings.mode === 'live';
+	const ready = here.filter((p) => live || isConnected(p, now));
 	const { least } = GAMES.sheeple;
 	if (ready.length < least)
 		return { error: `Only ${ready.length} players are connected. Sheeple needs at least ${least}.` };
@@ -231,51 +265,69 @@ function newRound(
 		merges: [],
 		apart: [],
 		votes: {},
+		marks: live ? { won: [], blackSheep: last?.blackSheep ?? null } : null,
 		result: null,
 		end: null
 	};
 	return {
 		state: {
 			...after,
-			phase: 'answer',
+			phase: live ? 'live' : 'answer',
 			sheeple: game,
 			used: [...(question.again ? [] : (state.used ?? [])), question.id]
 		},
 		phaseId: room.phaseId + 1,
-		phaseEndsAt: seconds ? now + seconds * 1000 : null
+		phaseEndsAt: seconds && !live ? now + seconds * 1000 : null
 	};
 }
 
-function toEnd(room: Room, players: Player[], result: Standing): Step {
+/** In person: adds up what the host tapped for this question. */
+function countMarks(state: RoomState): RoomState {
+	const { marks, ...game } = state.sheeple!;
+	if (!marks) return state;
+	return {
+		...state,
+		scores: {
+			...state.scores,
+			...Object.fromEntries(marks.won.map((id) => [id, (state.scores[id] ?? 0) + 1]))
+		},
+		sheeple: { ...game, blackSheep: marks.blackSheep, marks: null }
+	};
+}
+
+function toEnd(room: Room, players: Player[], result: Standing, counted = true): Step {
 	const { phase } = room.state;
 	const { round } = room.state.sheeple!;
 	const who = result && 'winner' in result && players.find((p) => p.id === result.winner);
 	return goTo(room, 'over', {
 		end: {
 			winner: who ? { id: who.id, name: who.name } : null,
-			rounds: phase === 'results' || phase === 'tie' ? round : round - 1
+			rounds: phase === 'results' || phase === 'tie' || (phase === 'live' && counted) ? round : round - 1
 		}
 	});
 }
 
-/** The timer, and everyone having locked in. */
+/** The timers, everyone having locked in, and a clear majority in the vote. */
 export function advanceSheeple(
 	room: Room,
 	players: Player[],
 	subs: Submission[],
 	now: number
 ): Step | null {
-	const game = room.state.sheeple;
-	if (!game || room.state.phase !== 'answer') return null;
-	const { phaseEndsAt } = room;
-	if (phaseEndsAt !== null && now >= phaseEndsAt + GRACE) return toMatch(room, players, subs);
+	const { sheeple: game, phase } = room.state;
+	const due = dueAt(room);
+	const timeUp = due !== null && now >= due;
+	if (game && phase === 'vote' && !game.paused)
+		return timeUp || voteSettled(room, players, subs, now) ? toResults(room, subs) : null;
+	if (!game || phase !== 'answer') return null;
+	if (timeUp) return toMatch(room, players, subs);
 	const locked = lockedIn(subs);
 	// With a timer, someone who dropped has until it runs out. Without one, nobody waits for them.
 	const waiting = inRoom(players).filter(
 		(p) =>
 			game.playing.includes(p.id) &&
 			!locked.includes(p.id) &&
-			(phaseEndsAt !== null || isConnected(p, now))
+			(due !== null || isConnected(p, now))
 	);
 	return locked.length && !waiting.length ? toMatch(room, players, subs) : null;
 }
@@ -327,9 +379,34 @@ export function sheepleAction(
 			const merges = game.merges.filter((m) => m.id !== action.id);
 			return { ...keep({ merges, votes }), unvote: action.id };
 		}
-		case 'toVote':
+		case 'toVote': {
 			if (phase !== 'match') return same;
-			return game.merges.length ? goTo(room, 'vote', {}) : toResults(room, []);
+			if (!game.merges.length) return toResults(room, []);
+			const time = (state.settings as SheepleSettings).matchTime * 1000 * game.merges.length;
+			return goTo(room, 'vote', { paused: null }, {}, time ? now + time : null);
+		}
+		case 'pause': {
+			if (phase !== 'vote' || game.paused) return same;
+			const left = room.phaseEndsAt === null ? null : Math.max(0, room.phaseEndsAt - now);
+			return { ...keep({ paused: { left } }), phaseEndsAt: null };
+		}
+		case 'resume': {
+			if (phase !== 'vote' || !game.paused) return same;
+			const { left } = game.paused;
+			return { ...keep({ paused: null }), phaseEndsAt: left === null ? null : now + left };
+		}
+		case 'wool':
+		case 'sheep': {
+			const { marks } = game;
+			if (phase !== 'live' || !marks) return same;
+			if (!game.playing.includes(action.player)) return { error: 'They join from the next question.' };
+			if (action.type === 'wool') {
+				const others = marks.won.filter((id) => id !== action.player);
+				return keep({ marks: { ...marks, won: action.on ? [...others, action.player] : others } });
+			}
+			if (!action.on && marks.blackSheep !== action.player) return same;
+			return keep({ marks: { ...marks, blackSheep: action.on ? action.player : null } });
+		}
 		case 'editMatches': {
 			if (phase !== 'vote') return same;
 			const votes = game.merges.map((m) => [m.id, votesOn(game, m, subs, state.hostId).votes]);
@@ -338,19 +415,21 @@ export function sheepleAction(
 		case 'closeVote':
 			return phase === 'vote' ? toResults(room, subs) : same;
 		case 'next': {
-			if (phase !== 'results' && phase !== 'tie') return same;
-			const result = standing(state, players);
-			if (result && 'winner' in result) return toEnd(room, players, result);
-			if (result && phase === 'results' && !game.tiebreak) return goTo(room, 'tie', {});
-			return newRound(room, players, question!, now, 'next');
+			if (!['results', 'live', 'tie'].includes(phase)) return same;
+			const scored = { ...room, state: countMarks(state) };
+			const result = standing(scored.state, players);
+			if (result && 'winner' in result) return toEnd(scored, players, result);
+			if (result && phase !== 'tie' && !game.tiebreak) return goTo(scored, 'tie', {});
+			return newRound(scored, players, question!, now, 'next');
 		}
 		case 'skip':
-			if (!['answer', 'match', 'vote'].includes(phase)) return same;
+			if (!['answer', 'match', 'vote', 'live'].includes(phase)) return same;
 			return newRound(room, players, question!, now, 'skip');
-		case 'end':
-			return phase === 'lobby' || phase === 'over'
-				? same
-				: toEnd(room, players, leaders(state, players, 0));
+		case 'end': {
+			if (phase === 'lobby' || phase === 'over') return same;
+			const scored = { ...room, state: countMarks(state) };
+			return toEnd(scored, players, leaders(scored.state, players, 0), !!game.marks?.won.length);
+		}
 		case 'again':
 			if (phase !== 'over') return same;
 			return {
@@ -403,6 +482,10 @@ export function forgetPlayer(game: SheepleGame | null | undefined, id: string) {
 		answers,
 		playing: game.playing.filter((p) => p !== id),
 		blackSheep: game.blackSheep === id ? null : game.blackSheep,
+		marks: game.marks && {
+			won: game.marks.won.filter((p) => p !== id),
+			blackSheep: game.marks.blackSheep === id ? null : game.marks.blackSheep
+		},
 		merges: game.merges.filter((m) => keys.has(m.a) && keys.has(m.b)),
 		votes: Object.fromEntries(
 			Object.entries(game.votes).map(([match, { [id]: _, ...votes }]) => [match, votes])
@@ -421,7 +504,8 @@ export function sheepleView(
 	room: Room,
 	players: Player[],
 	subs: Submission[],
-	viewer: Viewer
+	viewer: Viewer,
+	now: number
 ): SheepleView | null {
 	const { state } = room;
 	const { phase, sheeple: game } = state;
@@ -438,6 +522,8 @@ export function sheepleView(
 		// Nobody else's answer goes out until answering ends.
 		answering: phase === 'answer' ? answeringView(subs, me) : null,
 		board: matching ? boardView(state, game, subs, me) : null,
+		voting: phase === 'vote' ? votingView(room, players, now) : null,
+		marks: phase === 'live' ? (game.marks ?? null) : null,
 		result: phase === 'results' ? game.result : null,
 		standing: phase === 'results' || phase === 'tie' ? standing(state, players) : null,
 		names: Object.fromEntries(
@@ -447,6 +533,11 @@ export function sheepleView(
 		),
 		end: game.end
 	};
+}
+
+function votingView(room: Room, players: Player[], now: number): SheepleView['voting'] {
+	const { ids, need } = voters(room, players, now);
+	return { voters: ids.length, need, paused: room.state.sheeple!.paused ?? null };
 }
 
 function answeringView(subs: Submission[], me: string | null): SheepleView['answering'] {

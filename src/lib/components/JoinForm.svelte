@@ -31,7 +31,11 @@
 		!!cleanName(name) && (kind === 'create' || !!fixedCode || (!!found && !wrongGame))
 	);
 
-	onMount(() => ({ name, colour } = lastPlayer()));
+	onMount(() => {
+		const last = lastPlayer();
+		name ||= last.name; // keep anything typed while the page loaded
+		colour = last.colour;
+	});
 
 	async function look() {
 		const asked = typed;

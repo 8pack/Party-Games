@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	let { endsAt, skew, onzero }: { endsAt: number; skew: number; onzero: () => void } = $props();
+	let { endsAt, skew, onzero }: { endsAt: number; skew: number; onzero?: () => void } = $props();
 	let clock = $state(Date.now());
 	const left = $derived(Math.max(0, Math.ceil((endsAt - clock - skew) / 1000)));
 	let done = false;
@@ -11,7 +11,7 @@
 			clock = Date.now();
 			if (left || done) return;
 			done = true;
-			onzero();
+			onzero?.();
 		}, 200);
 		return () => clearInterval(tick);
 	});

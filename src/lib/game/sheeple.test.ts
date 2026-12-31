@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { advance, applyHostAction, viewFor } from './engine.ts';
 import { defaultSheeple, type SheepleSettings } from './settings.ts';
 import { findTypos, GRACE, groupAnswers, oneEditApart, readSubmission, scoreGroups } from './sheeple.ts';
-import type { HostAction, Player, Room, Step, Submission } from './types.ts';
+import type { HostAction, PlainAction, Player, Room, Step, Submission } from './types.ts';
 
 /** A room played with the rules alone. Players are a, b, c... and a is the host. */
 class Table {
@@ -39,7 +39,7 @@ class Table {
 			phaseEndsAt: step.phaseEndsAt === undefined ? this.room.phaseEndsAt : step.phaseEndsAt
 		};
 	}
-	host(action: HostAction | 'start' | 'goOn' | 'toVote' | 'editMatches' | 'closeVote' | 'next' | 'skip' | 'end' | 'again') {
+	host(action: HostAction | PlainAction) {
 		const act = typeof action === 'string' ? { type: action } : action;
 		const question = { id: ++this.asked, text: `Question ${this.asked}` };
 		const result = applyHostAction(this.room, this.players, this.subs, act, this.now, question);
@@ -205,6 +205,160 @@ describe('matching and voting', () => {
 	});
 });
 
+describe('ending the vote', () => {
+	const voting = (size: number, settings?: Partial<SheepleSettings>, matches = 1) => {
+		const words = ['towel', 'towl', 'cat', 'kitten', ...Array(size).fill('x')].slice(0, size);
+		const t = start(size, settings).answer(...words).host({ type: 'match', a: 'towel', b: 'towl' });
+		if (matches > 1) t.host({ type: 'match', a: 'cat', b: 'kitten' });
+		return t.host('toVote');
+	};
+	const vote = (t: Table, who: string, same = true, n = 0) =>
+		[...who].forEach((p) => t.send(p, { type: 'vote', id: t.game.merges[n].id, same }));
+
+	it('gives 10 seconds for each match by default', () => {
+		const t = voting(6, {}, 2);
+		expect(t.room.phaseEndsAt! - t.now).toBe(20_000);
+		expect(t.wait(20_400)).toBe(false);
+		expect(t.wait(100)).toBe(true);
+		expect(t.phase).toBe('results');
+	});
+	it('still needs more than half of the votes cast when time runs out', () => {
+		const t = voting(6);
+		vote(t, 'bc');
+		vote(t, 'd', false);
+		t.wait(11_000);
+		expect(t.game.result!.votedDown).toEqual([]);
+		const u = voting(6);
+		vote(u, 'b');
+		vote(u, 'c', false);
+		u.wait(11_000);
+		expect(u.game.result!.votedDown).toHaveLength(1);
+	});
+	it('ends early once 75% of voters agree on every match, either way', () => {
+		const t = voting(9, {}, 2); // 8 voters, so 6 must agree
+		expect(t.view('b').sheeple!.voting).toMatchObject({ voters: 8, need: 6 });
+		vote(t, 'bcdefg');
+		expect(t.wait()).toBe(false); // the second match is still open
+		vote(t, 'bcdef', false, 1);
+		vote(t, 'g', true, 1);
+		expect(t.wait()).toBe(false); // 5 of 8
+		vote(t, 'h', false, 1);
+		expect(t.wait()).toBe(true);
+		expect(t.game.result!.votedDown).toEqual(['Kitten and Cat']);
+	});
+	it('does not count dropped players towards the 75%', () => {
+		const t = voting(6, { matchTime: 0 });
+		vote(t, 'bcd');
+		expect(t.wait()).toBe(false);
+		expect(t.wait(41_000, ['f'])).toBe(true); // 3 of the 4 still here
+	});
+	it('leaves it to the host when both are off', () => {
+		const t = voting(5, { matchTime: 0, matchMajority: false });
+		vote(t, 'bcde');
+		expect(t.room.phaseEndsAt).toBeNull();
+		expect(t.wait(600_000)).toBe(false);
+		expect(t.host('closeVote').phase).toBe('results');
+	});
+	it('holds everything while paused, then carries on with the time that was left', () => {
+		const t = voting(5);
+		t.wait(4_000);
+		t.host('pause');
+		vote(t, 'bcde');
+		expect(t.wait(300_000)).toBe(false);
+		expect(t.view('b').sheeple!.voting!.paused).toEqual({ left: 6_000 });
+		vote(t, 'de', false);
+		t.host('resume');
+		expect(t.room.phaseEndsAt).toBe(t.now + 6_000);
+		expect(t.wait(6_000)).toBe(false);
+		expect(t.wait(500)).toBe(true);
+	});
+	it('starts afresh after the host edits a paused vote', () => {
+		const t = voting(5).host('pause').host('editMatches').host('toVote');
+		expect(t.game.paused).toBeNull();
+		expect(t.room.phaseEndsAt).toBe(t.now + 10_000);
+	});
+});
+
+describe('in person', () => {
+	const live = (size = 4, settings: Partial<SheepleSettings> = {}) => start(size, { mode: 'live', ...settings });
+	const wool = (t: Table, ids: string, on = true) => [...ids].forEach((player) => t.host({ type: 'wool', player, on }));
+
+	it('shows the question with no timer', () => {
+		const t = live();
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['live', null]);
+		expect(t.view('b').sheeple).toMatchObject({ answering: null, marks: { won: [], blackSheep: null } });
+	});
+	it('counts what the host tapped, once, when the next question starts', () => {
+		const t = live();
+		wool(t, 'abb');
+		wool(t, 'c');
+		wool(t, 'c', false);
+		t.host({ type: 'sheep', player: 'd', on: true });
+		expect(t.scores).toEqual({ a: 0, b: 0, c: 0, d: 0 });
+		t.host('next');
+		expect(t.scores).toEqual({ a: 1, b: 1, c: 0, d: 0 });
+		expect(t.game).toMatchObject({ round: 2, blackSheep: 'd', marks: { won: [], blackSheep: 'd' } });
+	});
+	it('forgets the taps when a question is skipped', () => {
+		const t = live();
+		wool(t, 'a');
+		t.host({ type: 'sheep', player: 'd', on: true }).host('skip');
+		expect(t.scores.a).toBe(0);
+		expect(t.game).toMatchObject({ round: 1, blackSheep: null, marks: { won: [], blackSheep: null } });
+	});
+	it('wins as online does: not as the Black Sheep, and not while level', () => {
+		const t = live(4, { goal: 5 });
+		t.host({ type: 'sheep', player: 'a', on: true });
+		for (let i = 0; i < 5; i++) {
+			wool(t, 'a');
+			t.host('next');
+		}
+		expect([t.phase, t.scores.a]).toEqual(['live', 5]);
+		for (let i = 0; i < 5; i++) {
+			wool(t, 'bc');
+			t.host('next');
+		}
+		expect(t.phase).toBe('tie');
+		t.host('next');
+		expect([t.phase, t.game.tiebreak]).toEqual(['live', true]);
+		wool(t, 'c');
+		t.host('next');
+		expect(t.game.end).toEqual({ winner: { id: 'c', name: 'C' }, rounds: 11 });
+	});
+	it('ignores locked phones, and keeps those players in the next round', () => {
+		const t = live();
+		expect(t.wait(250_000, ['b', 'c', 'd'])).toBe(false);
+		wool(t, 'b');
+		t.host('next');
+		expect(t.error).toBe('');
+		expect(t.game.playing).toEqual(['a', 'b', 'c', 'd']);
+	});
+	it('counts the taps for the last question when the host ends the game', () => {
+		const t = live();
+		wool(t, 'b');
+		expect(t.host('end').game.end).toEqual({ winner: { id: 'b', name: 'B' }, rounds: 1 });
+	});
+	it('brings late joiners in at the next question', () => {
+		const t = live();
+		t.players.push(t.person('z', 99));
+		wool(t, 'z');
+		expect(t.error).toMatch('next question');
+		t.host('next');
+		wool(t, 'z');
+		expect(t.game.marks!.won).toEqual(['z']);
+	});
+	it('forgets a removed player', () => {
+		const t = live(5);
+		wool(t, 'b');
+		t.host({ type: 'sheep', player: 'b', on: true }).host({ type: 'remove', player: 'b' }).host('next');
+		expect(t.scores).toEqual({ a: 0, c: 0, d: 0, e: 0 });
+		expect(t.game.blackSheep).toBeNull();
+	});
+	it('lets the host change the goal during a game', () => {
+		expect(live().host({ type: 'settings', changes: { goal: 5 } }).error).toBe('');
+	});
+});
+
 describe('winning', () => {
 	const at = (scores: Record<string, number>, blackSheep: string | null = null) => {
 		const t = start(4).round('x', 'x', 'y', 'y'); // nobody scores
@@ -351,8 +505,7 @@ describe('running a round', () => {
 		expect(t.game.merges).toEqual([]);
 		expect(JSON.stringify(t.view('b').sheeple)).not.toContain('zebra');
 	});
-	it('refuses to start in person, or with too few', () => {
-		expect(start(4, { mode: 'live' }).error).toMatch('In-person');
+	it('refuses to start with too few', () => {
 		expect(start(3).error).toMatch('at least 4');
 	});
 });

@@ -1,6 +1,6 @@
 import type { GameId, SheepleSettings, WolfSettings } from './settings.ts';
 
-export type Phase = 'lobby' | 'answer' | 'match' | 'vote' | 'results' | 'tie' | 'over';
+export type Phase = 'lobby' | 'answer' | 'match' | 'vote' | 'results' | 'live' | 'tie' | 'over';
 
 /** One row a player sent in during the current phase: an answer, a vote or a nudge. */
 export interface Submission {
@@ -45,6 +45,11 @@ export interface SheepleResult {
 	votedDown: string[];
 }
 
+export interface Marks {
+	won: string[];
+	blackSheep: string | null;
+}
+
 export interface SheepleGame {
 	round: number;
 	question: string;
@@ -60,6 +65,10 @@ export interface SheepleGame {
 	apart: string[];
 	/** Votes kept when the host goes back to edit matches: match, then player. */
 	votes: Record<string, Record<string, boolean>>;
+	/** Set while the host holds the vote open. `left` is the time that was left, if there was a timer. */
+	paused?: { left: number | null } | null;
+	/** In person: what the host has tapped for this question. It counts from the next one. */
+	marks?: Marks | null;
 	result: SheepleResult | null;
 	end: { winner: { id: string; name: string } | null; rounds: number } | null;
 }
@@ -151,6 +160,10 @@ export interface SheepleView {
 		typos: { id: string; a: string; b: string; from: string; to: string }[];
 		blank: string[];
 	} | null;
+	/** While voting: how many voters there are, and how many must agree to end it early. */
+	voting: { voters: number; need: number | null; paused: { left: number | null } | null } | null;
+	/** In person only. */
+	marks: Marks | null;
 	result: SheepleResult | null;
 	/** Whether the game is won or level, once a round has been scored. */
 	standing: Standing;
@@ -191,6 +204,8 @@ export type HostAction =
 	| { type: 'remove'; player: string }
 	| { type: 'match'; a: string; b: string }
 	| { type: 'undo' | 'apart'; id: string }
+	/** In person: who won wool, and who is the Black Sheep. */
+	| { type: 'wool' | 'sheep'; player: string; on: boolean }
 	| { type: PlainAction };
 
 /** Host actions that need nothing else. */
@@ -200,6 +215,8 @@ export const PLAIN_ACTIONS = [
 	'toVote',
 	'editMatches',
 	'closeVote',
+	'pause',
+	'resume',
 	'next', // after the results or the tie screen
 	'skip',
 	'end',

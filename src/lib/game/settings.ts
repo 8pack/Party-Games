@@ -9,6 +9,10 @@ export interface SheepleSettings {
 	maxPlayers: number;
 	goal: number;
 	answerTime: number;
+	/** Seconds to vote on each proposed match. */
+	matchTime: number;
+	/** Ends the vote early once 75% agree on every match. */
+	matchMajority: boolean;
 }
 
 export interface WolfSettings {
@@ -39,6 +43,7 @@ export const isGame = (value: unknown): value is GameId => value === 'sheeple' |
 
 // 0 means the timer is off.
 export const ANSWER_TIMES = [0, 15, 20, 30, 45, 60, 90, 120];
+export const MATCH_TIMES = [0, 5, 10, 15, 20, 30, 45, 60];
 export const WOLF_TIMES = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 export const GOAL = { min: 5, max: 15 };
 export const CLUE_ROUNDS = { min: 1, max: 5 };
@@ -48,7 +53,9 @@ export const defaultSheeple = (): SheepleSettings => ({
 	mode: 'online',
 	maxPlayers: 20,
 	goal: 8,
-	answerTime: 45
+	answerTime: 45,
+	matchTime: 10,
+	matchMajority: true
 });
 
 export const defaultWolf = (): WolfSettings => ({
@@ -88,7 +95,9 @@ const CHECKS: Record<GameId, Record<string, (v: unknown) => boolean>> = {
 		mode,
 		maxPlayers: whole(GAMES.sheeple.least, MAX_PLAYERS),
 		goal: whole(GOAL.min, GOAL.max),
-		answerTime: oneOf(ANSWER_TIMES)
+		answerTime: oneOf(ANSWER_TIMES),
+		matchTime: oneOf(MATCH_TIMES),
+		matchMajority: yesNo
 	},
 	wolf: {
 		mode,

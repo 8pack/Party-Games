@@ -9,6 +9,7 @@
 		GAMES,
 		GOAL,
 		longestRound,
+		MATCH_TIMES,
 		MAX_PLAYERS,
 		mostWolves,
 		suggestedWolves,
@@ -105,6 +106,24 @@
 					text={timeText}
 					onpick={set('answerTime')}
 				/>
+				<Stepper
+					label="Time to vote"
+					note="For each match. Off waits for the host"
+					value={sheeple.matchTime}
+					values={MATCH_TIMES}
+					text={timeText}
+					onpick={set('matchTime')}
+				/>
+				<label class="card check">
+					<input
+						type="checkbox"
+						checked={sheeple.matchMajority}
+						onchange={(e) => set('matchMajority')(e.currentTarget.checked)}
+					/>
+					<span class="label">
+						End the vote at 75%<small class="soft">Once 75% of voters agree on every match</small>
+					</span>
+				</label>
 			{/if}
 			<div class="card">
 				<div class="label">

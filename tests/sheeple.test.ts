@@ -58,6 +58,9 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await host.getByRole('button', { name: 'Send 2 matches to vote' }).click();
 
 	await expect(host.getByRole('button', { name: 'Same answer' })).toHaveCount(0);
+	await expect(marcus.getByRole('timer')).toBeVisible();
+	await host.getByRole('button', { name: 'Pause' }).click();
+	await expect(marcus.getByText('Voting is paused. Talk it over!')).toBeVisible();
 	for (const p of pages.slice(1)) {
 		await p.getByRole('button', { name: 'Same answer' }).nth(0).click();
 		await p.getByRole('button', { name: 'Same answer' }).nth(1).click();
@@ -65,7 +68,8 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await expect(host.getByText('5 yes, 0 no')).toHaveCount(2);
 	await marcus.getByRole('button', { name: 'Different' }).nth(1).click();
 	await expect(host.getByText('4 yes, 1 no')).toBeVisible();
-	await host.getByRole('button', { name: 'Close voting' }).click();
+	// 4 of 5 agree, so voting ends by itself as soon as it carries on.
+	await host.getByRole('button', { name: 'Resume' }).click();
 
 	await expect(host.getByText('Theo is the Black Sheep!')).toBeVisible();
 	await expect(pages[5].getByText("You're the Black Sheep!")).toBeVisible();
@@ -75,7 +79,10 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await host.reload();
 	await host.getByRole('button', { name: 'See the results' }).click();
 	await host.getByRole('button', { name: 'Next round' }).click();
-	await expect(marcus.getByText(/Your wool: 1 of 8/)).toBeVisible();
+	await marcus.getByRole('button', { name: /Your wool: 1 of 8/ }).click();
+	await expect(marcus.getByRole('heading', { name: 'Scoreboard' })).toBeVisible();
+	await expect(marcus.getByText('First to 8 wool wins.')).toBeVisible();
+	await expect(marcus.locator('.score').filter({ hasText: 'Theo' })).toContainText('Black Sheep');
 	expect(problems).toEqual([]);
 });
 
@@ -155,6 +162,57 @@ test('time running out sends what is typed, and skipping and ending work', async
 	await host.getByRole('button', { name: 'End game' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();
 	await expect(marcus.getByRole('heading', { name: "It's a tie!" })).toBeVisible();
+});
+
+test('votes end when time runs out', async ({ browser }) => {
+	const { pages, host } = await table(browser, ['Ava', 'Marcus', 'Priya', 'Jo']);
+	await host.getByRole('button', { name: 'Start game' }).click();
+	await answerAll(pages, ['Towel', 'towl', 'cat', 'dog']);
+	await host.getByRole('button', { name: 'Match them' }).click();
+	await host.getByRole('button', { name: 'Send 1 match to vote' }).click();
+	const sent = Date.now();
+	await pages[1].getByRole('button', { name: 'Same answer' }).click();
+	await pages[2].getByRole('button', { name: 'Same answer' }).click();
+	await expect(host.getByText('2 yes, 0 no')).toBeVisible();
+	await expect(pages[3].getByText('The flock says: Towel')).toBeVisible({ timeout: 15_000 });
+	const took = Date.now() - sent;
+	expect(took).toBeGreaterThan(9_000);
+	expect(took).toBeLessThan(13_500);
+});
+
+test('a whole game in person', async ({ browser }) => {
+	const { pages, host, code, problems } = await table(browser, ['Ava', 'Marcus', 'Priya', 'Jo']);
+	const [, marcus, priya] = pages;
+	await host.getByRole('button', { name: 'In person' }).click();
+	await expect(host.getByText('answers on paper')).toBeVisible();
+	await host.getByRole('button', { name: 'Start game' }).click();
+	await expect(marcus.getByText('Write your answer on paper')).toBeVisible();
+	await expect(marcus.getByRole('textbox')).toHaveCount(0);
+	await expect(marcus.getByRole('button', { name: /wool for/ })).toHaveCount(0);
+	await priya.context().close(); // a phone that is put away stays in the game
+	const wool = (name: string) => host.getByRole('button', { name: `+1 wool for ${name}` });
+	const sheep = (name: string) => host.getByRole('button', { name: `Black Sheep: ${name}` });
+	const next = host.getByRole('button', { name: 'Next question' });
+	await sheep('You').click();
+	await expect(marcus.getByText('0 wool, Black Sheep')).toBeVisible();
+	for (let i = 1; i <= 8; i++) {
+		await expect(host.getByText(`Round ${i} `)).toBeVisible();
+		await wool('You').click();
+		if (i > 1) await wool('Priya').click();
+		await expect(wool(i > 1 ? 'Priya' : 'You')).toHaveAttribute('aria-pressed', 'true');
+		await next.click();
+	}
+	// Ava has 8 but is the Black Sheep, so the game goes on.
+	await expect(marcus.getByText('8 wool, Black Sheep')).toBeVisible();
+	const late = await device(browser);
+	await join(late, code, 'Late');
+	await expect(late.getByText('Joins from the next question')).toBeVisible();
+	await wool('Priya').click();
+	await expect(wool('Priya')).toHaveAttribute('aria-pressed', 'true');
+	await next.click();
+	await expect(marcus.getByRole('heading', { name: 'Priya wins!' })).toBeVisible();
+	await expect(host.getByText('Game over after 9 rounds')).toBeVisible();
+	expect(problems).toEqual([]);
 });
 
 test('20 players on two server copies finish a game', async ({ browser }) => {

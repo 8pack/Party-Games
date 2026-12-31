@@ -26,6 +26,9 @@ function readHostAction(body: Record<string, unknown>): HostAction | null {
 			return { type: body.type, player: text('player') };
 		case 'match':
 			return { type: 'match', a: text('a'), b: text('b') };
+		case 'wool':
+		case 'sheep':
+			return { type: body.type, player: text('player'), on: body.on === true };
 		case 'undo':
 		case 'apart':
 			return { type: body.type, id: text('id') };

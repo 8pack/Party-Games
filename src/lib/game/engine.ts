@@ -19,7 +19,8 @@ import type {
 export const HOST_WAIT = { online: 60_000, live: 5 * 60_000 };
 
 /** Settings can change here, but not in the middle of a round. */
-export const betweenRounds = (phase: Phase) => ['lobby', 'results', 'tie', 'over'].includes(phase);
+export const betweenRounds = (phase: Phase) =>
+	['lobby', 'results', 'live', 'tie', 'over'].includes(phase);
 
 export function addNotice(state: RoomState, text: string, now: number): RoomState {
 	const n = (state.notices.at(-1)?.n ?? 0) + 1;
@@ -119,7 +120,7 @@ export function applyHostAction(
 			if (room.state.phase !== 'lobby') return { state: room.state };
 			const error =
 				startProblem(room.game, room.state.settings, here.length) ??
-				notReady(room.game, room.state.settings.mode);
+				notReady(room.game);
 			if (error) return { error };
 		}
 		// falls through
@@ -130,10 +131,8 @@ export function applyHostAction(
 }
 
 /** Parts of the plan that aren't built yet. */
-export function notReady(game: Room['game'], mode: RoomState['settings']['mode']): string | null {
-	if (game === 'wolf') return "Wolf in the Wool rounds aren't ready yet.";
-	return mode === 'live' ? "In-person games aren't ready yet. Switch to Online to play." : null;
-}
+export const notReady = (game: Room['game']): string | null =>
+	game === 'wolf' ? "Wolf in the Wool rounds aren't ready yet." : null;
 
 /** Everything a browser receives about a room is built here, field by field. */
 export function viewFor(
@@ -166,6 +165,6 @@ export function viewFor(
 			})),
 		notices: state.notices,
 		hostChange: state.hostChange,
-		sheeple: sheepleView(room, players, subs, viewer)
+		sheeple: sheepleView(room, players, subs, viewer, now)
 	};
 }
