@@ -11,6 +11,7 @@ import {
 	leaveRoom,
 	loadRoom,
 	seatOf,
+	submit,
 	touch,
 	wakeRoom
 } from './rooms.ts';
@@ -22,7 +23,7 @@ let code: string;
 
 beforeEach(async () => {
 	const client = await db();
-	await client.batch(['DELETE FROM rooms', 'DELETE FROM players'], 'write');
+	await client.batch(['DELETE FROM rooms', 'DELETE FROM players', 'DELETE FROM submissions'], 'write');
 	code = await createRoom('sheeple', 'dev-host', who('Ava'), NOW);
 });
 
@@ -117,4 +118,75 @@ it('clears out rooms nobody has used for a day', async () => {
 	expect(await loadRoom(code)).toBeNull();
 	const { rows } = await (await db()).execute('SELECT count(*) AS n FROM players');
 	expect(Number(rows[0].n)).toBe(1);
+});
+
+describe('a Sheeple round', () => {
+	const snapOf = async () => (await loadRoom(code))!;
+	async function begin(names = ['Sam', 'Jo', 'Kim']) {
+		for (const name of names) await joinRoom(code, `dev-${name}`, who(name), false, NOW);
+		const host = await seat(code, 'dev-host');
+		expect(await hostAction(code, host.id, { type: 'start' }, NOW)).toBeNull();
+		const snap = await snapOf();
+		return { host, snap, ids: snap.players.map((p) => p.id), phaseId: snap.room.phaseId };
+	}
+	it('moves on once when several server copies see the same timer run out', async () => {
+		const { phaseId } = await begin();
+		const later = NOW + 47_000;
+		for (const p of (await snapOf()).players) await touch(code, p.id, p.deviceHash, later);
+		const done = await Promise.all(Array.from({ length: 6 }, () => advanceRoom(code, later)));
+		expect(done.filter(Boolean)).toHaveLength(1);
+		const { room } = await snapOf();
+		expect(room.state.phase).toBe('match');
+		expect(room.phaseId).toBe(phaseId + 1);
+	});
+	it('scores once however often the host taps', async () => {
+		const { host, snap, ids, phaseId } = await begin();
+		await Promise.all(ids.map((id) => submit(snap, id, { type: 'answer', phaseId, text: 'x' }, NOW)));
+		expect((await snapOf()).subs).toHaveLength(4);
+		await Promise.all([advanceRoom(code, NOW), advanceRoom(code, NOW)]);
+		const seen = (await snapOf()).room.phaseId;
+		await Promise.all(
+			Array.from({ length: 5 }, () => hostAction(code, host.id, { type: 'toVote' }, NOW, seen))
+		);
+		const { room, subs } = await snapOf();
+		expect(room.state.phase).toBe('results');
+		expect(room.phaseId).toBe(seen + 1);
+		expect(Object.values(room.state.scores)).toEqual([1, 1, 1, 1]);
+		expect(subs).toEqual([]);
+	});
+	it('never loses an answer that arrives as the host goes on', async () => {
+		const { host, snap, ids, phaseId } = await begin();
+		await submit(snap, ids[0], { type: 'answer', phaseId, text: 'x' }, NOW);
+		await Promise.all([
+			hostAction(code, host.id, { type: 'goOn' }, NOW, phaseId),
+			...ids.slice(1).map((id) => submit(snap, id, { type: 'answer', phaseId, text: 'x' }, NOW))
+		]);
+		// Each answer either counted or came too late. None is left behind in the new phase.
+		const { room, subs } = await snapOf();
+		expect(room.state.phase).toBe('match');
+		expect(room.state.sheeple!.answers.length).toBeGreaterThan(0);
+		expect(subs).toEqual([]);
+		const { rows } = await (await db()).execute('SELECT count(*) AS n FROM submissions');
+		expect(Number(rows[0].n)).toBe(0);
+	});
+	it('does not repeat a question until all have been used', async () => {
+		const { host } = await begin();
+		const { rows } = await (await db()).execute('SELECT count(*) AS n FROM questions');
+		const total = Number(rows[0].n);
+		expect(total).toBeGreaterThanOrEqual(20);
+		const asked = [(await snapOf()).room.state.sheeple!.question];
+		for (let i = 1; i < total; i++) {
+			await hostAction(code, host.id, { type: 'skip' }, NOW);
+			asked.push((await snapOf()).room.state.sheeple!.question);
+		}
+		expect(new Set(asked).size).toBe(total);
+		await hostAction(code, host.id, { type: 'skip' }, NOW);
+		const { state } = (await snapOf()).room;
+		expect(state.used).toHaveLength(1);
+		expect(state.sheeple!.question).not.toBe(asked.at(-1));
+	});
+	it('only lets the host run it', async () => {
+		const { ids } = await begin();
+		expect(await hostAction(code, ids[1], { type: 'skip' }, NOW)).toBe('Only the host can do that.');
+	});
 });

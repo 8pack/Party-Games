@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { RULES } from '#lib/game/rules.ts';
-	import { GAMES } from '#lib/game/settings.ts';
+	import { GAMES, type SheepleSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
 
@@ -24,14 +24,38 @@
 		onleave: (type: 'leave' | 'close') => void;
 	} = $props();
 
-	type Panel = 'invite' | 'players' | 'how' | 'leave' | 'close';
+	type Panel = 'invite' | 'players' | 'how' | 'skip' | 'end' | 'leave' | 'close';
 	const TITLES: Record<Panel, string> = {
 		invite: 'Invite friends',
 		players: 'Players',
 		how: 'How to play',
+		skip: 'Skip this question',
+		end: 'End game',
 		leave: 'Leave game',
 		close: 'Close room'
 	};
+	const WARNINGS: Partial<Record<Panel, string>> = {
+		skip: 'Everyone gets a new question, and this one scores nothing.',
+		end: 'The game stops here. Whoever is ahead wins, unless they are the Black Sheep.',
+		leave: 'The others will carry on without you. You can come back with the same code.',
+		close: 'Everyone will be sent out of the room.'
+	};
+	const playing = $derived(!['lobby', 'over'].includes(view.phase));
+	const inRound = $derived(['answer', 'match', 'vote'].includes(view.phase));
+	const label = $derived.by(() => {
+		const game = view.sheeple;
+		if (!game || !playing) return '';
+		const { goal } = view.settings as SheepleSettings;
+		const wool = me?.score == null ? '' : ` · Your wool: ${me.score} of ${goal}`;
+		return (game.tiebreak ? 'Tiebreaker' : `Round ${game.round}`) + wool;
+	});
+	async function confirm() {
+		const what = panel!;
+		close();
+		if (what === 'leave' || what === 'close') return onleave(what);
+		const reply = await link.act(what);
+		if (!reply.ok) say(reply.error);
+	}
 	let open = $state(false);
 	let panel = $state<Panel | null>(null);
 	let asking = $state('');
@@ -86,7 +110,9 @@
 		<Logo game={view.game} width={48} />
 		<span class="wide">{GAMES[view.game].name}</span>
 	</div>
-	<span class="label">Room {view.code}</span>
+	<span class="label">
+		{#if label}<span class="wide">Room {view.code} ·</span> {label}{:else}Room {view.code}{/if}
+	</span>
 	<button
 		type="button"
 		class="burger"
@@ -114,6 +140,8 @@
 			{@render item('Leave game', () => show('leave'), true)}
 			{#if isHost}
 				<div class="who">Host only</div>
+				{#if inRound}{@render item('Skip this question', () => show('skip'))}{/if}
+				{#if playing}{@render item('End game', () => show('end'), true)}{/if}
 				{@render item('Close room', () => show('close'), true)}
 			{/if}
 		{:else}
@@ -162,21 +190,13 @@
 					</div>
 				{/each}
 			{:else}
-				<p>
-					{panel === 'close'
-						? 'Everyone will be sent out of the room.'
-						: 'The others will carry on without you. You can come back with the same code.'}
-				</p>
+				<p>{WARNINGS[panel]}</p>
 				<div class="pair">
 					<button type="button" class="chip" onclick={() => show(null)}>Cancel</button>
 					<button
 						type="button"
 						class="chip solid"
-						onclick={() => {
-							const what = panel as 'leave' | 'close';
-							close();
-							onleave(what);
-						}}>{TITLES[panel]}</button
+						onclick={confirm}>{TITLES[panel]}</button
 					>
 				</div>
 			{/if}

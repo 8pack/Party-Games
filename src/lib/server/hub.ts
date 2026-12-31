@@ -1,7 +1,8 @@
 // Live streams. All the streams for one room on this server copy share one database check.
-import { advance, inRoom, isConnected, viewFor } from '../game/engine.ts';
+import { viewFor } from '../game/engine.ts';
+import { inRoom, isConnected } from '../game/players.ts';
 import type { Gone, RoomView } from '../game/types.ts';
-import { advanceRoom, loadRoom, type Snapshot } from './rooms.ts';
+import { currentSnap, type Snapshot } from './rooms.ts';
 
 export const IDLE_AFTER = 15 * 60_000;
 const PLAYING_EVERY = 1000;
@@ -66,12 +67,8 @@ class Watcher {
 	}
 
 	private async look(): Promise<number> {
-		let snap = await loadRoom(this.code);
-		let now = Date.now();
-		if (snap && (await advanceIfDue(snap, now))) {
-			snap = await loadRoom(this.code);
-			now = Date.now();
-		}
+		const snap = await currentSnap(this.code, Date.now());
+		const now = Date.now();
 		const idle = !!snap && now - snap.room.lastActionAt > IDLE_AFTER;
 		const mark = snap ? markOf(snap, now) : '';
 
@@ -82,12 +79,12 @@ class Watcher {
 				listener.end();
 				continue;
 			}
-			const { room, players } = snap!;
+			const { room, players, subs } = snap!;
 			if (listener.seen !== mark) {
 				listener.seen = mark;
 				listener.send({
 					event: 'view',
-					data: viewFor(room, players, { player: listener.player }, now)
+					data: viewFor(room, players, subs, { player: listener.player }, now)
 				});
 			}
 			if (idle) {
@@ -118,10 +115,6 @@ const markOf = ({ room, players }: Snapshot, now: number) =>
 	`${room.version}:${inRoom(players)
 		.map((p) => (isConnected(p, now) ? '1' : '0'))
 		.join('')}`;
-
-async function advanceIfDue({ room, players }: Snapshot, now: number) {
-	return advance(room, players, now) ? advanceRoom(room.code, now) : false;
-}
 
 const watchers = new Map<string, Watcher>();
 

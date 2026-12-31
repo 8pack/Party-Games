@@ -13,7 +13,7 @@
 		title: string;
 		text: string;
 		news?: string;
-		children: Snippet;
+		children?: Snippet;
 	} = $props();
 </script>
 
@@ -24,7 +24,7 @@
 		<p class="soft">{text}</p>
 	</div>
 	{#if news}<div class="card" role="status">{news}</div>{/if}
-	<div class="push actions">{@render children()}</div>
+	{#if children}<div class="push actions">{@render children()}</div>{/if}
 </main>
 
 <style>

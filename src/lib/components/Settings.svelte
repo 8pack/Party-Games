@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { matchMode, setMatchMode } from '#lib/client/device.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
+	import { betweenRounds } from '#lib/game/engine.ts';
 	import {
 		ANSWER_TIMES,
 		CLUE_ROUNDS,
@@ -32,6 +33,7 @@
 	const settings = $derived({ ...view.settings, ...draft });
 	const sheeple = $derived(settings as SheepleSettings);
 	const wolf = $derived(settings as WolfSettings);
+	const open = $derived(betweenRounds(view.phase));
 	const live = $derived(settings.mode === 'live');
 	const count = $derived(view.players.length);
 	const suggested = $derived(suggestedWolves(count));
@@ -55,46 +57,55 @@
 	<div>
 		<h1>Game settings</h1>
 		<p class="soft">
-			{#if view.game === 'wolf' && !live}
+			{#if !open}You can change the rest once this round is over.
+			{:else if view.game === 'wolf' && !live}
 				{minutes === null
 					? 'No limit on round length while a timer is off.'
 					: `With ${players(count)}, a round takes up to ${minutes} min.`}
 			{:else}These apply to everyone in the room.{/if}
 		</p>
 	</div>
-	<Segments
-		label="How you're playing"
-		options={[
-			{ id: 'online', name: 'Online' },
-			{ id: 'live', name: 'In person' }
-		]}
-		value={settings.mode}
-		onpick={set('mode')}
-	/>
-	<Stepper
-		label="Most players"
-		note="{least} to {MAX_PLAYERS} people"
-		value={settings.maxPlayers}
-		values={range(least, MAX_PLAYERS)}
-		onpick={set('maxPlayers')}
-	/>
-	{#if view.game === 'sheeple'}
-		<Stepper
-			label="Wool to win"
-			note="A tie plays on until someone leads"
-			value={sheeple.goal}
-			values={range(GOAL.min, GOAL.max)}
-			onpick={set('goal')}
-		/>
-		{#if !live}
-			<Stepper
-				label="Time to answer"
-				note="Off gives everyone as long as they like"
-				value={sheeple.answerTime}
-				values={ANSWER_TIMES}
-				text={timeText}
-				onpick={set('answerTime')}
+	{#if open}
+		{#if view.phase === 'lobby'}
+			<Segments
+				label="How you're playing"
+				options={[
+					{ id: 'online', name: 'Online' },
+					{ id: 'live', name: 'In person' }
+				]}
+				value={settings.mode}
+				onpick={set('mode')}
 			/>
+		{/if}
+		<Stepper
+			label="Most players"
+			note="{least} to {MAX_PLAYERS} people"
+			value={settings.maxPlayers}
+			values={range(least, MAX_PLAYERS)}
+			onpick={set('maxPlayers')}
+		/>
+	{/if}
+	{#if view.game === 'sheeple'}
+		{#if open}
+			<Stepper
+				label="Wool to win"
+				note="A tie plays on until someone leads"
+				value={sheeple.goal}
+				values={range(GOAL.min, GOAL.max)}
+				onpick={set('goal')}
+			/>
+		{/if}
+		{#if !live}
+			{#if open}
+				<Stepper
+					label="Time to answer"
+					note="Off gives everyone as long as they like"
+					value={sheeple.answerTime}
+					values={ANSWER_TIMES}
+					text={timeText}
+					onpick={set('answerTime')}
+				/>
+			{/if}
 			<div class="card">
 				<div class="label">
 					How you match answers<small class="soft">This one only changes your own screen</small>

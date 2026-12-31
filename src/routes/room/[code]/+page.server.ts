@@ -11,7 +11,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	return {
 		code,
 		game: snap?.room.game ?? null,
-		view: snap && here ? viewFor(snap.room, snap.players, { player: seat.id }, Date.now()) : null,
+		view: snap && here ? viewFor(snap.room, snap.players, snap.subs, { player: seat.id }, Date.now()) : null,
 		cameBack: !!seat && !here
 	};
 };

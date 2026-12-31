@@ -1,17 +1,38 @@
 import { viewFor } from '#lib/game/engine.ts';
-import type { HostAction } from '#lib/game/types.ts';
+import { PLAIN_ACTIONS, type HostAction } from '#lib/game/types.ts';
 import { poke } from '#lib/server/hub.ts';
 import { problem, readBody, readCode, readPlayer } from '#lib/server/request.ts';
 import {
 	closeRoom,
+	currentSnap,
 	editPlayer,
 	hostAction,
 	leaveRoom,
 	loadRoom,
 	seatOf,
-	stayAwake
+	stayAwake,
+	submit
 } from '#lib/server/rooms.ts';
 import type { RequestHandler } from './$types';
+
+/** The host's action, field by field, or null if it isn't one. */
+function readHostAction(body: Record<string, unknown>): HostAction | null {
+	const text = (key: string) => String(body[key] ?? '');
+	switch (body.type) {
+		case 'settings':
+			return { type: 'settings', changes: body.changes };
+		case 'makeHost':
+		case 'remove':
+			return { type: body.type, player: text('player') };
+		case 'match':
+			return { type: 'match', a: text('a'), b: text('b') };
+		case 'undo':
+		case 'apart':
+			return { type: body.type, id: text('id') };
+	}
+	const type = PLAIN_ACTIONS.find((name) => name === body.type);
+	return type ? { type } : null;
+}
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
 	const code = readCode(params.code);
@@ -40,27 +61,28 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			poke(code);
 			if (failed) break;
 			return Response.json({ left: true });
-		case 'settings':
-		case 'makeHost':
-		case 'remove': {
-			const action =
-				body.type === 'settings'
-					? { type: body.type, changes: body.changes }
-					: { type: body.type, player: String(body.player) };
-			// Late taps from an earlier phase are ignored; the fresh view below puts the screen right.
-			if (body.type === 'settings' && body.phaseId !== snap.room.phaseId) break;
-			failed = await hostAction(code, seat.id, action as HostAction, now);
+		case 'answer':
+		case 'vote':
+		case 'baa':
+			failed = await submit(snap, seat.id, body, now);
 			break;
+		default: {
+			const action = readHostAction(body);
+			if (!action) {
+				failed = 'Unknown action.';
+				break;
+			}
+			// Late taps from an earlier phase are ignored; the fresh view below puts the screen right.
+			const anyTime = action.type === 'makeHost' || action.type === 'remove';
+			const seen = anyTime ? undefined : Number(body.phaseId);
+			failed = await hostAction(code, seat.id, action, now, seen);
 		}
-		default:
-			failed = 'Unknown action.';
 	}
+	const fresh = await currentSnap(code, Date.now());
 	poke(code);
 	if (failed) return problem(failed, 409);
-
-	const fresh = await loadRoom(code);
 	if (!fresh) return problem('This room has closed.', 404);
 	return Response.json({
-		view: viewFor(fresh.room, fresh.players, { player: seat.id }, Date.now())
+		view: viewFor(fresh.room, fresh.players, fresh.subs, { player: seat.id }, Date.now())
 	});
 };

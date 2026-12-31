@@ -2,7 +2,7 @@
 
 Sheeple and Wolf in the Wool, as one website. [PLAN.md](PLAN.md) has the rules, the design and the build order.
 
-**Done so far:** milestone 1 (rooms, joining, reconnecting), apart from its checks on the deployed site.
+**Done so far:** milestones 1 (rooms, joining, reconnecting) and 2 (Sheeple online). In-person games and Wolf in the Wool can't be started yet.
 
 ## Run it
 
@@ -22,7 +22,7 @@ It keeps its data in `local.db`, which it creates by itself. Phones on the same 
 
 ## Put it online
 
-See "Going live" in PLAN.md. The app creates any missing tables when it starts. `npm run db:setup` does the same by hand, in whichever database `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` point at.
+See "Going live" in PLAN.md. The app creates any missing tables and loads new questions when it starts. `npm run db:setup` does the same by hand, in whichever database `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` point at.
 
 ## Where this differs from the plan
 

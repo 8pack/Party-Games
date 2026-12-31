@@ -19,6 +19,7 @@
 	import Message from './Message.svelte';
 	import NoRoom from './NoRoom.svelte';
 	import Settings from './Settings.svelte';
+	import Round from './sheeple/Round.svelte';
 
 	let {
 		data
@@ -114,6 +115,32 @@
 		told = fresh.at(-1)!.n;
 		const text = fresh.map((n) => n.text).join('. ');
 		untrack(() => say(text));
+	});
+	// A new question brings everyone back from settings and the name form.
+	let phase = untrack(() => first?.phaseId);
+	$effect(() => {
+		if (!view || view.phaseId === phase) return;
+		phase = view.phaseId;
+		if (view.phase === 'answer') screen = 'room';
+	});
+	// Keep the screen on during a game, where the browser allows it.
+	const playing = $derived(!!view && view.phase !== 'lobby' && !gone);
+	$effect(() => {
+		if (!playing || !('wakeLock' in navigator)) return;
+		let lock: WakeLockSentinel | undefined;
+		let over = false;
+		const hold = async () => {
+			if (document.hidden || over) return;
+			lock = await navigator.wakeLock.request('screen').catch(() => undefined);
+			if (over) void lock?.release();
+		};
+		void hold();
+		document.addEventListener('visibilitychange', hold);
+		return () => {
+			over = true;
+			document.removeEventListener('visibilitychange', hold);
+			void lock?.release();
+		};
 	});
 	// Someone who stops being host loses the settings screen.
 	$effect(() => {
@@ -216,6 +243,8 @@
 				<Settings {view} {link} ondone={() => (screen = 'room')} />
 			{:else if screen === 'edit'}
 				<EditPlayer {view} {link} ondone={() => (screen = 'room')} />
+			{:else if view.sheeple}
+				<Round {view} {link} {isHost} {say} />
 			{:else}
 				<Lobby
 					{view}

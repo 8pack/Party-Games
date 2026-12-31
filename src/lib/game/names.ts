@@ -13,16 +13,19 @@ export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 export const isCode = (code: string) =>
 	code.length === 4 && [...code].every((c) => CODE_LETTERS.includes(c));
 
-/** A tidy name, or null if it is empty or too long. */
-export function cleanName(value: unknown): string | null {
+export const ANSWER_MAX = 40;
+
+/** Tidy text, or null if it is empty or too long. */
+export function cleanText(value: unknown, max: number): string | null {
 	if (typeof value !== 'string') return null;
-	const name = value
+	const text = value
 		.normalize('NFC')
 		.replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === '\u200d' ? c : ' '))
 		.replace(/\s+/g, ' ')
 		.trim();
-	return name && name.replaceAll('\u200d', '') && name.length <= NAME_MAX ? name : null;
+	return text && text.replaceAll('\u200d', '') && text.length <= max ? text : null;
 }
+export const cleanName = (value: unknown) => cleanText(value, NAME_MAX);
 
 export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const firstLetter = (name: string) => ([...name][0] ?? '?').toUpperCase();

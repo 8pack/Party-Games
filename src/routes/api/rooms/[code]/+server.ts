@@ -1,5 +1,5 @@
 // What the join form needs to know about a code.
-import { inRoom } from '#lib/game/engine.ts';
+import { inRoom } from '#lib/game/players.ts';
 import { problem, readCode } from '#lib/server/request.ts';
 import { loadRoom, seatOf } from '#lib/server/rooms.ts';
 import type { RequestHandler } from './$types';

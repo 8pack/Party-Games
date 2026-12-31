@@ -1,19 +1,23 @@
 // Rooms in the database. Every write is safe when several server copies act at once.
 import { randomInt, randomUUID } from 'node:crypto';
 import type { InStatement, Row } from '@libsql/client';
-import { addNotice, advance, applyHostAction, inRoom, isConnected } from '../game/engine.ts';
+import { addNotice, advance, applyHostAction } from '../game/engine.ts';
 import { CODE_LETTERS, sameName } from '../game/names.ts';
+import { inRoom, isConnected } from '../game/players.ts';
 import { defaultSheeple, defaultWolf, type GameId } from '../game/settings.ts';
-import type { HostAction, Player, Room, RoomState } from '../game/types.ts';
+import { readSubmission } from '../game/sheeple.ts';
+import type { HostAction, Player, Question, Room, Step, Submission } from '../game/types.ts';
 import { db } from './db.ts';
 
 export interface Snapshot {
 	room: Room;
 	players: Player[];
+	/** What players sent in during the current phase. */
+	subs: Submission[];
 }
 
 const DAY = 24 * 60 * 60_000;
-const TRIES = 5;
+const TRIES = 8;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const isClash = (error: unknown) =>
 	String((error as { code?: string })?.code ?? error).includes('CONSTRAINT');
@@ -41,18 +45,30 @@ const toPlayer = (r: Row): Player => ({
 });
 
 export async function loadRoom(code: string): Promise<Snapshot | null> {
-	const [rooms, players] = await (
+	const [rooms, players, subs] = await (
 		await db()
 	).batch(
 		[
 			{ sql: 'SELECT * FROM rooms WHERE code = ?', args: [code] },
-			{ sql: 'SELECT * FROM players WHERE room_code = ?', args: [code] }
+			{ sql: 'SELECT * FROM players WHERE room_code = ?', args: [code] },
+			{
+				sql: `SELECT player_id, item, value FROM submissions WHERE room_code = ?
+					AND phase_id = (SELECT phase_id FROM rooms WHERE code = ?)`,
+				args: [code, code]
+			}
 		],
 		'read'
 	);
-	return rooms.rows[0]
-		? { room: toRoom(rooms.rows[0]), players: players.rows.map(toPlayer) }
-		: null;
+	if (!rooms.rows[0]) return null;
+	return {
+		room: toRoom(rooms.rows[0]),
+		players: players.rows.map(toPlayer),
+		subs: subs.rows.map((r) => ({
+			player: String(r.player_id),
+			item: String(r.item),
+			value: JSON.parse(String(r.value))
+		}))
+	};
 }
 
 export const seatOf = (snap: Snapshot, device: string) =>
@@ -64,9 +80,8 @@ const bump = (code: string, now: number): InStatement => ({
 	args: [now, code]
 });
 
-type Change = {
-	state: RoomState;
-	/** Other rows to change. Each must end in a WHERE clause; the rev check is added to it. */
+type Change = Step & {
+	/** Other rows to change. Each must end in a WHERE clause; the check that nothing moved is added to it. */
 	also?: { sql: string; args: (string | number | null)[] }[];
 	/** False for changes nobody made by hand, so they don't keep an idle room open. */
 	byPlayer?: boolean;
@@ -86,24 +101,31 @@ export async function changeRoom(
 		const snap = await loadRoom(code);
 		const change = snap && work(snap);
 		if (!change) return false;
-		const { rev, lastActionAt } = snap.room;
+		const { rev, version, phaseId, phaseEndsAt, lastActionAt } = snap.room;
+		const also = [...(change.also ?? [])];
+		if (change.phaseId) also.push({ sql: 'DELETE FROM submissions WHERE room_code = ?', args: [code] });
 		const results = await (
 			await db()
 		).batch(
 			[
-				// These run before the room's own update, while rev still has the value we read.
-				...(change.also ?? []).map(({ sql, args }) => ({
-					sql: `${sql} AND EXISTS (SELECT 1 FROM rooms WHERE code = ? AND rev = ?)`,
-					args: [...args, code, rev]
+				// These run before the room's own update, while it still has the values we read.
+				// `version` also moves when an answer or vote arrives, so none is lost to a phase change.
+				...also.map(({ sql, args }) => ({
+					sql: `${sql} AND EXISTS (SELECT 1 FROM rooms WHERE code = ? AND rev = ? AND version = ?)`,
+					args: [...args, code, rev, version]
 				})),
 				{
-					sql: `UPDATE rooms SET state = ?, last_action_at = ?, rev = rev + 1, version = version + 1
-						WHERE code = ? AND rev = ?`,
+					sql: `UPDATE rooms SET state = ?, phase_id = ?, phase_ends_at = ?, last_action_at = ?,
+							rev = rev + 1, version = version + 1
+						WHERE code = ? AND rev = ? AND version = ?`,
 					args: [
 						JSON.stringify(change.state),
+						change.phaseId ?? phaseId,
+						change.phaseEndsAt === undefined ? phaseEndsAt : change.phaseEndsAt,
 						change.byPlayer === false ? lastActionAt : now,
 						code,
-						rev
+						rev,
+						version
 					]
 				}
 			],
@@ -141,7 +163,7 @@ export async function createRoom(
 	for (let i = 0; i < 20; i++) {
 		const code = Array.from({ length: 4 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
 		const id = randomUUID();
-		const state: RoomState = {
+		const state: Room['state'] = {
 			phase: 'lobby',
 			settings: game === 'wolf' ? defaultWolf() : defaultSheeple(),
 			hostId: id,
@@ -289,10 +311,69 @@ export async function wakeRoom(snap: Snapshot, now: number) {
 
 /** Applies anything that is due. Safe for several server copies to call at once. */
 export const advanceRoom = (code: string, now: number) =>
-	changeRoom(code, now, ({ room, players }) => {
-		const state = advance(room, players, now);
-		return state && { state, byPlayer: false };
+	changeRoom(code, now, ({ room, players, subs }) => {
+		const step = advance(room, players, subs, now);
+		return step && { ...step, byPlayer: false };
 	});
+
+/** Reads the room, first moving it along if something is due. */
+export async function currentSnap(code: string, now: number): Promise<Snapshot | null> {
+	const snap = await loadRoom(code);
+	if (!snap || !advance(snap.room, snap.players, snap.subs, now)) return snap;
+	await advanceRoom(code, now);
+	return loadRoom(code);
+}
+
+/** Saves an answer, vote or nudge. Returns an error to show, or null. */
+export async function submit(
+	snap: Snapshot,
+	player: string,
+	body: Record<string, unknown>,
+	now: number
+): Promise<string | null> {
+	const { code, phaseId } = snap.room;
+	const sent = readSubmission(snap.room, snap.subs, player, body);
+	if (!sent) return null;
+	if ('error' in sent) return sent.error;
+	// Both only happen if the room is still in the phase the player saw.
+	await (
+		await db()
+	).batch(
+		[
+			{
+				sql: `INSERT INTO submissions (room_code, phase_id, player_id, item, value)
+					SELECT code, phase_id, ?, ?, ? FROM rooms WHERE code = ? AND phase_id = ?
+					ON CONFLICT DO UPDATE SET value = excluded.value`,
+				args: [player, sent.item, JSON.stringify(sent.value), code, phaseId]
+			},
+			{
+				sql: `UPDATE rooms SET version = version + 1, last_action_at = ?
+					WHERE code = ? AND phase_id = ?`,
+				args: [now, code, phaseId]
+			}
+		],
+		'write'
+	);
+	return null;
+}
+
+/** A random question this room hasn't had. Once all have been used, they start over. */
+async function pickQuestion(used: number[] = []): Promise<Question> {
+	const client = await db();
+	const pick = async (skip: number[]) => {
+		const { rows } = await client.execute({
+			sql: `SELECT id, text FROM questions WHERE id NOT IN (SELECT value FROM json_each(?))
+				ORDER BY random() LIMIT 1`,
+			args: [JSON.stringify(skip)]
+		});
+		return rows[0] && { id: Number(rows[0].id), text: String(rows[0].text) };
+	};
+	const fresh = await pick(used);
+	if (fresh) return fresh;
+	const question = await pick(used.slice(-1));
+	if (!question) throw new Error('There are no questions. Run npm run db:setup');
+	return { ...question, again: true };
+}
 
 export async function stayAwake(code: string, now: number) {
 	await (
@@ -351,31 +432,38 @@ export async function hostAction(
 	code: string,
 	player: string,
 	action: HostAction,
-	now: number
+	now: number,
+	/** The phase the host was looking at. A late tap from an earlier one is ignored. */
+	seenPhase?: number
 ): Promise<string | null> {
 	let problem: string | null = null;
-	await changeRoom(code, now, ({ room, players }) => {
+	const question = ['start', 'next', 'skip'].includes(action.type)
+		? await pickQuestion((await loadRoom(code))?.room.state.used)
+		: undefined;
+	await changeRoom(code, now, ({ room, players, subs }) => {
 		problem = null;
 		// Checked on every try: hosting may have passed on since the button was drawn.
 		if (room.state.hostId !== player) {
 			problem = 'Only the host can do that.';
 			return null;
 		}
-		const result = applyHostAction(room, players, action, now);
+		if (seenPhase !== undefined && seenPhase !== room.phaseId) return null;
+		const result = applyHostAction(room, players, subs, action, now, question);
 		if ('error' in result) {
 			problem = result.error;
 			return null;
 		}
-		const gone = result.remove;
-		return {
-			state: result.state,
-			also: gone
-				? [
-						{ sql: 'DELETE FROM submissions WHERE room_code = ? AND player_id = ?', args: [code, gone] },
-						{ sql: 'DELETE FROM players WHERE room_code = ? AND id = ?', args: [code, gone] }
-					]
-				: []
-		};
+		if (result.state === room.state) return null; // nothing to change
+		const { remove: gone, unvote, ...step } = result;
+		const also: Change['also'] = [];
+		if (gone)
+			also.push(
+				{ sql: 'DELETE FROM submissions WHERE room_code = ? AND player_id = ?', args: [code, gone] },
+				{ sql: 'DELETE FROM players WHERE room_code = ? AND id = ?', args: [code, gone] }
+			);
+		if (unvote)
+			also.push({ sql: 'DELETE FROM submissions WHERE room_code = ? AND item = ?', args: [code, unvote] });
+		return { ...step, also };
 	});
 	return problem;
 }

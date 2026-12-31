@@ -1,5 +1,6 @@
-// Safe to run more than once.
-export const SCHEMA = [
+import { QUESTIONS } from './questions.ts';
+
+const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS rooms (
 		code TEXT PRIMARY KEY,
 		game TEXT NOT NULL,
@@ -49,4 +50,13 @@ export const SCHEMA = [
 		hint TEXT NOT NULL,
 		wolf_words TEXT NOT NULL
 	)`
+];
+
+/** Creates the tables and loads the questions. Safe to run more than once. */
+export const SETUP = [
+	...SCHEMA,
+	{
+		sql: 'INSERT OR IGNORE INTO questions (text) SELECT value FROM json_each(?)',
+		args: [JSON.stringify(QUESTIONS)]
+	}
 ];

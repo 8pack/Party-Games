@@ -12,6 +12,8 @@ export class RoomLink {
 	gone = $state.raw<Gone | null>(null);
 	idle = $state(false);
 	lost = $state(false);
+	/** How far the server's clock is ahead of this one, in ms. */
+	skew = $state(0);
 
 	private source: EventSource | null = null;
 	private tries = 0;
@@ -110,15 +112,18 @@ export class RoomLink {
 		// An action's reply and the stream can cross over: never go back to an older view.
 		if (this.view && view.version < this.view.version) return;
 		this.view = view;
+		this.skew = view.now - Date.now();
 		if (view.you) rememberSeat(this.code, view.you);
 	}
 
 	/** Sends an action. They go one at a time, so quick taps arrive in order. */
 	act(type: string, data: Record<string, unknown> = {}): Promise<Reply<{ left?: true }>> {
+		// The phase the tap was meant for, even if this waits behind another action.
+		const phaseId = this.view?.phaseId;
 		const send = async () => {
 			const reply = await call<{ view?: RoomView; left?: true }>(`${this.url}/action`, {
 				type,
-				phaseId: this.view?.phaseId,
+				phaseId,
 				...data
 			});
 			if (reply.ok && reply.data.view) this.show(reply.data.view);

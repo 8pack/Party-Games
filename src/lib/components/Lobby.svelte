@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { copyText } from '#lib/client/copy.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
+	import { notReady } from '#lib/game/engine.ts';
 	import {
 		GAMES,
 		startProblem,
@@ -33,7 +34,17 @@
 	const isAway = (p: RoomView['players'][number]) => !p.connected && p.id !== view.you;
 	const wolf = $derived(view.game === 'wolf' ? (view.settings as WolfSettings) : null);
 	const live = $derived(view.settings.mode === 'live');
-	const problem = $derived(startProblem(view.game, view.settings, view.players.length));
+	const problem = $derived(
+		startProblem(view.game, view.settings, view.players.length) ??
+			notReady(view.game, view.settings.mode)
+	);
+	let starting = $state(false);
+	async function start() {
+		starting = true;
+		const reply = await link.act('start');
+		starting = false;
+		if (!reply.ok) say(reply.error);
+	}
 	const tagline = $derived(
 		!wolf
 			? 'Think like the flock.'
@@ -138,8 +149,8 @@
 				<b>Change</b>
 			</button>
 			<div class="dock">
-				<p class="soft note">{problem ?? 'Rounds are still being built, so this room is just for trying out joining.'}</p>
-				<button class="btn" disabled>Start game</button>
+				{#if problem}<p class="soft note">{problem}</p>{/if}
+				<button class="btn" disabled={!!problem || starting} onclick={start}>Start game</button>
 			</div>
 		</div>
 	</main>
