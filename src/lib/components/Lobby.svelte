@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dev } from '$app/env';
 	import { copyText } from '#lib/client/copy.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import {
@@ -84,6 +85,16 @@
 		return `First to ${s.goal} wool · ${live ? 'answers on paper' : time}`;
 	});
 
+	// Only in `npm run dev`: pretend players who play by themselves.
+	const missing = $derived(Math.max(1, GAMES[view.game].least - view.players.length));
+	let adding = $state(false);
+	async function addTestPlayers() {
+		adding = true;
+		const reply = await link.act('testPlayers');
+		adding = false;
+		if (!reply.ok) say(reply.error);
+	}
+
 	let copied = $state(false);
 	async function copy() {
 		const url = `${location.origin}/join/${view.code}`;
@@ -135,6 +146,11 @@
 				<span class="soft">{view.players.length} of {view.settings.maxPlayers} players</span>
 			</div>
 			{@render people()}
+			{#if dev}
+				<button class="btn plain small" disabled={adding} onclick={addTestPlayers}>
+					{missing > 1 ? `Add ${missing} test players` : 'Add a test player'}
+				</button>
+			{/if}
 			<Segments
 				label="How you're playing"
 				options={[

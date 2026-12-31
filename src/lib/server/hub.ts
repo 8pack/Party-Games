@@ -1,9 +1,11 @@
 // Live streams. All the streams for one room on this server copy share one database check.
+import { dev } from '$app/env';
 import { viewFor } from '../game/engine.ts';
 import { inRoom, isConnected } from '../game/players.ts';
 import { dueAt } from '../game/sheeple.ts';
 import type { Gone, RoomView } from '../game/types.ts';
 import { currentSnap, type Snapshot } from './rooms.ts';
+import { runTestPlayers } from './testPlayers.ts';
 
 export const IDLE_AFTER = 15 * 60_000;
 const PLAYING_EVERY = 1000;
@@ -72,6 +74,7 @@ class Watcher {
 	}
 
 	private async look(): Promise<number> {
+		if (dev) await runTestPlayers(this.code, Date.now());
 		const snap = await currentSnap(this.code, Date.now());
 		const now = Date.now();
 		const idle = !!snap && isIdle(snap, now);

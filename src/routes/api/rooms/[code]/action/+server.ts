@@ -1,3 +1,4 @@
+import { dev } from '$app/env';
 import { viewFor } from '#lib/game/engine.ts';
 import { PLAIN_ACTIONS, type HostAction } from '#lib/game/types.ts';
 import { poke } from '#lib/server/hub.ts';
@@ -13,6 +14,7 @@ import {
 	stayAwake,
 	submit
 } from '#lib/server/rooms.ts';
+import { addTestPlayers } from '#lib/server/testPlayers.ts';
 import type { RequestHandler } from './$types';
 
 /** The host's action, field by field, or null if it isn't one. */
@@ -67,6 +69,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			poke(code);
 			if (failed) break;
 			return Response.json({ left: true });
+		case 'testPlayers':
+			failed = dev ? await addTestPlayers(code, seat.id, now) : 'Unknown action.';
+			break;
 		case 'answer':
 		case 'vote':
 		case 'baa':

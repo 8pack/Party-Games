@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db.ts';
 import { QUESTIONS } from './questions.ts';
 import { setUp } from './schema.ts';
+import { addTestPlayers, runTestPlayers } from './testPlayers.ts';
 import { WORDS } from './words.ts';
 import {
 	advanceRoom,
@@ -18,6 +19,7 @@ import {
 	touch,
 	wakeRoom
 } from './rooms.ts';
+import type { GameId } from '../game/settings.ts';
 
 const NOW = Date.now();
 const who = (name: string) => ({ name, colour: 1 });
@@ -258,5 +260,86 @@ describe('words', () => {
 		await setUp(client);
 		const { rows } = await client.execute("SELECT hint FROM words WHERE word = 'Umbrella'");
 		expect(rows[0].hint).toBe('kept');
+	});
+});
+
+describe('test players', () => {
+	let host: string;
+	const snap = async () => (await loadRoom(code))!;
+	async function open(game: GameId) {
+		code = await createRoom(game, `dev-${game}`, who('Ava'), NOW);
+		host = (await snap()).room.state.hostId;
+	}
+	const act = (type: 'start' | 'goOn' | 'toVote') => hostAction(code, host, { type }, NOW);
+	/** Test players move, then the room does. */
+	async function turn() {
+		await runTestPlayers(code, NOW, 1);
+		await advanceRoom(code, NOW);
+		return (await snap()).room.state;
+	}
+	beforeEach(() => open('sheeple'));
+	it('fill the room up to the fewest needed, then join one at a time', async () => {
+		expect(await addTestPlayers(code, host, NOW)).toBeNull();
+		expect((await snap()).players).toHaveLength(4);
+		await addTestPlayers(code, host, NOW);
+		expect((await snap()).players).toHaveLength(5);
+	});
+	it('can only be added by the host', async () => {
+		expect(await addTestPlayers(code, 'someone', NOW)).toBe('Only the host can do that.');
+	});
+	it('stay connected, and hand hosting back to a person', async () => {
+		await addTestPlayers(code, host, NOW);
+		const test = (await snap()).players.find((p) => p.id !== host)!;
+		await hostAction(code, host, { type: 'makeHost', player: test.id }, NOW);
+		await runTestPlayers(code, NOW + 20_000);
+		const { room, players } = await snap();
+		expect(room.state.hostId).toBe(host);
+		expect(players.find((p) => p.id === test.id)!.lastSeen).toBe(NOW + 20_000);
+	});
+	it('answer and vote in Sheeple', async () => {
+		await addTestPlayers(code, host, NOW);
+		await act('start');
+		await submit(await snap(), host, { type: 'answer', text: 'Zebra', phaseId: (await snap()).room.phaseId }, NOW);
+		const state = await turn();
+		expect(state.phase).toBe('match');
+		expect(state.sheeple!.answers).toHaveLength(4);
+		const other = state.sheeple!.answers.find((a) => a.player !== host)!;
+		await hostAction(code, host, { type: 'match', a: other.text, b: 'Zebra' }, NOW);
+		await act('toVote');
+		await runTestPlayers(code, NOW, 1);
+		const { room, subs } = await snap();
+		if (room.state.phase === 'vote') expect(subs).toHaveLength(3);
+	});
+	it('play a whole round of Wolf', async () => {
+		await open('wolf');
+		await joinRoom(code, 'dev-2', { name: 'Bo', colour: 2 }, false, NOW);
+		await addTestPlayers(code, host, NOW);
+		await addTestPlayers(code, host, NOW);
+		await act('start');
+		const people = (await snap()).players.filter((p) => !p.deviceHash.startsWith('test:')).map((p) => p.id);
+		const seen = new Set<string>();
+		let said = 0;
+		for (let i = 0; i < 40; i++) {
+			const { room } = await snap();
+			const { phase, wolf } = room.state;
+			seen.add(phase);
+			if (phase === 'result') break;
+			for (const id of people) {
+				const send = async (body: object) => submit(await snap(), id, { ...body, phaseId: room.phaseId }, NOW);
+				if (phase === 'word') await send({ type: 'ready' });
+				if (phase === 'clue' && wolf!.speaker === id) await send({ type: 'clue', text: ['Apple', 'Brick', 'Cloud', 'Drum'][said++] });
+				if (phase === 'vote') await send({ type: 'vote', picks: [wolf!.playing.find((p) => p !== id)] });
+				if (phase === 'guess') await send({ type: 'guess', text: 'Nope' });
+			}
+			await turn();
+			const after = (await snap()).room;
+			if (after.phaseId === room.phaseId) {
+				if (phase === 'talk') expect((await snap()).subs.length).toBeGreaterThanOrEqual(2);
+				await act(phase === 'talk' ? 'toVote' : 'goOn');
+			}
+		}
+		for (const phase of ['word', 'clue', 'talk', 'vote', 'result']) expect(seen).toContain(phase);
+		const { clues } = (await snap()).room.state.wolf!;
+		expect(Object.values(clues).flat().every(Boolean)).toBe(true);
 	});
 });

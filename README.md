@@ -20,6 +20,10 @@ It keeps its data in `local.db`, which it creates by itself. Phones on the same 
     npm run test:e2e    several browsers in one room (uses Edge on Windows)
     npm run test:long   a room left open past the 5-minute cut-off
 
+### Playing alone
+
+With `npm run dev`, the host's lobby has an "Add test players" button. They join, answer, give clues, chat and vote by themselves, so one person can try a whole game. You still run the game as host. They aren't part of the live site.
+
 ## Put it online
 
 See "Going live" in PLAN.md. The app creates any missing tables and loads new questions when it starts. `npm run db:setup` does the same by hand, in whichever database `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` point at.
