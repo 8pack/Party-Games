@@ -174,7 +174,7 @@ describe('a Sheeple round', () => {
 		const { host } = await begin();
 		const { rows } = await (await db()).execute('SELECT count(*) AS n FROM questions');
 		const total = Number(rows[0].n);
-		expect(total).toBeGreaterThanOrEqual(20);
+		expect(total).toBeGreaterThanOrEqual(100);
 		const asked = [(await snapOf()).room.state.sheeple!.question];
 		for (let i = 1; i < total; i++) {
 			await hostAction(code, host.id, { type: 'skip' }, NOW);
@@ -204,6 +204,18 @@ describe('moving to the other game', () => {
 });
 
 describe('words', () => {
+	it('do not repeat until all have been used', async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		await hostAction(code, host.id, { type: 'switch' }, NOW);
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		const dealt = [(await loadRoom(code))!.room.state.wolf!.word];
+		for (let i = 1; i < 100; i++) {
+			await hostAction(code, host.id, { type: 'skip' }, NOW);
+			dealt.push((await loadRoom(code))!.room.state.wolf!.word);
+		}
+		expect(new Set(dealt).size).toBe(100);
+	});
 	it('are brought up to date in a database that already has the old ones', async () => {
 		const client = await db();
 		await client.execute("UPDATE words SET category = 'Old', hint = 'Old', wolf_words = '[]' WHERE word = 'Umbrella'");

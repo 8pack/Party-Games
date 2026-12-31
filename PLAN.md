@@ -27,7 +27,7 @@ Where the mockup left gaps, Shakib settled them on 31 December 2026. Section 11 
 | Database when deployed | Turso (hosted SQLite) |
 | Live updates | Server-sent events (SSE) |
 | Player actions | Ordinary POST requests |
-| Installable app | `@vite-pwa/sveltekit` |
+| Installable app | A small service worker (`src/service-worker.ts`) and a manifest |
 | Tests | Vitest for rules, Playwright for multi-player runs |
 
 Package versions seen on 31 December 2026: `@sveltejs/kit` 3.7, `svelte` 5.64, `vite` 8.4, `adapter-vercel` 7.0, `@libsql/client` 0.18, `@vite-pwa/sveltekit` 2.0. Use the current ones.
@@ -394,7 +394,7 @@ Rules engine first with tests, then screens. Use 20 test questions.
 
 Write original questions. Don't copy them from the published Herd Mentality game.
 - **Questions** need several plausible answers with one or two favourites: "Name something you'd find in a beach bag."
-- **Words** need a category, a vague hint, and at least 9 different words a wolf could say (the most wolves a room can have). Example: Sandcastle, "At the beach", "It doesn't last long", with Seashell, Waves, Sunscreen, Barefoot, Seagull, Lifeguard, Umbrella, Pier, Flip-flops.
+- **Words** need a category, a vague hint, and at least 9 different words a wolf could say (the most wolves a room can have). The category is a plain answer to "what kind of thing is it?". The hint is one true fact that fits a few things. A given word mustn't name the answer outright. Example: Umbrella, "Things you carry", "You only miss it when you need it".
 
 ### Going live
 

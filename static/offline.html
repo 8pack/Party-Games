@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#f7f3e8" />
+		<title>Party Games</title>
+		<style>
+			body {
+				margin: 0;
+				min-height: 100dvh;
+				padding: 24px;
+				box-sizing: border-box;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 14px;
+				text-align: center;
+				background: #f7f3e8;
+				color: #232a22;
+				font: 700 17px/1.45 Nunito, system-ui, sans-serif;
+			}
+			h1 {
+				margin: 0;
+				font-size: 30px;
+				line-height: 1.15;
+			}
+			p {
+				margin: 0;
+				color: #555c50;
+			}
+			button {
+				min-height: 54px;
+				padding: 0 32px;
+				border: 0;
+				border-radius: 27px;
+				background: #232a22;
+				color: #fff;
+				font: inherit;
+				font-size: 19px;
+				cursor: pointer;
+			}
+			button:focus-visible {
+				outline: 3px solid #232a22;
+				outline-offset: 3px;
+			}
+		</style>
+	</head>
+	<body>
+		<svg width="130" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 72"><path d="M34 52 V68 M45 56 V68 M57 56 V68 M67 52 V68" stroke="#232A22" stroke-width="5" stroke-linecap="round"/><g fill="#232A22" stroke="#232A22" stroke-width="6"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><g fill="#FFFFFF"><circle cx="34" cy="36" r="16"/><circle cx="48" cy="28" r="18"/><circle cx="64" cy="34" r="16"/><circle cx="50" cy="44" r="18"/><circle cx="34" cy="44" r="13"/><circle cx="66" cy="44" r="13"/></g><ellipse cx="77" cy="33" rx="12" ry="15" fill="#232A22" stroke="#FFFFFF" stroke-width="2"/><ellipse cx="65" cy="25" rx="8" ry="4" fill="#232A22" transform="rotate(-20 65 25)"/><circle cx="80" cy="29" r="2.8" fill="#FFFFFF"/></svg>
+		<h1>You need a connection to play</h1>
+		<p>If you were in a room, your seat is still yours.</p>
+		<button type="button" onclick="location.reload()">Try again</button>
+		<script>
+			// A phone can say it's online before anything really loads, so ask the site itself.
+			async function look() {
+				try {
+					const reply = await fetch('/manifest.webmanifest', { cache: 'no-store' });
+					if (reply.ok) return location.reload();
+				} catch {
+					// still nothing
+				}
+				setTimeout(look, 3000);
+			}
+			setTimeout(look, 1000);
+		</script>
+	</body>
+</html>

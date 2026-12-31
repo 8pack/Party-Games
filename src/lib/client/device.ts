@@ -58,5 +58,15 @@ export const preference = (name: 'sound' | 'buzz') => read(local, `party-${name}
 export const setPreference = (name: 'sound' | 'buzz', on: boolean) =>
 	write(local, `party-${name}`, on ? 'on' : 'off');
 
+// How to install, shown once to iPhones and iPads in the browser. Others offer it themselves.
+export function needsInstallTip(): boolean {
+	const apple =
+		/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+		(navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+	const installed = matchMedia('(display-mode: standalone)').matches;
+	return apple && !installed && read(local, 'party-install') !== 'seen';
+}
+export const sawInstallTip = () => write(local, 'party-install', 'seen');
+
 export const matchMode = () => (read(local, 'party-match') === 'tap' ? 'tap' : 'drag');
 export const setMatchMode = (mode: 'tap' | 'drag') => write(local, 'party-match', mode);

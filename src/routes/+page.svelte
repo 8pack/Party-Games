@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { updated } from '$app/state';
 	import { call } from '#lib/client/api.ts';
+	import { needsInstallTip, sawInstallTip } from '#lib/client/device.ts';
 	import CodeInput from '#lib/components/CodeInput.svelte';
 	import Logo from '#lib/components/Logo.svelte';
 	import { GAMES, type GameId } from '#lib/game/settings.ts';
@@ -9,6 +12,11 @@
 	let code = $state('');
 	let error = $state('');
 	let busy = $state(false);
+	let tip = $state(false);
+	onMount(() => {
+		tip = needsInstallTip();
+		void updated.check().catch(() => {});
+	});
 
 	async function join(event: SubmitEvent) {
 		event.preventDefault();
@@ -26,6 +34,12 @@
 <div class="theme home">
 	<main class="page">
 		<h1 class="big">Party Games</h1>
+		{#if updated.current}
+			<div class="card news" role="status">
+				A new version is ready.
+				<button type="button" class="btn small" onclick={() => location.reload()}>Update</button>
+			</div>
+		{/if}
 		{#if data.room}
 			<a class="btn" href="/room/{data.room.code}">Back to room {data.room.code}</a>
 		{/if}
@@ -44,6 +58,19 @@
 			<CodeInput bind:code label="Have a code?" {error} oninput={() => (error = '')} />
 			<button class="btn plain" disabled={code.length !== 4 || busy}>Join</button>
 		</form>
+		{#if tip}
+			<div class="card news">
+				<span>To keep this on your phone like an app, tap Share, then "Add to Home Screen".</span>
+				<button
+					type="button"
+					class="btn plain small"
+					onclick={() => {
+						tip = false;
+						sawInstallTip();
+					}}>Got it</button
+				>
+			</div>
+		{/if}
 	</main>
 </div>
 
@@ -56,6 +83,18 @@
 	}
 	form {
 		margin-top: 12px;
+	}
+	.news {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 14px;
+		font-size: 15px;
+		font-weight: 800;
+	}
+	.news .btn {
+		width: auto;
+		flex-shrink: 0;
 	}
 	.game {
 		min-height: 148px;
