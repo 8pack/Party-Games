@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db.ts';
+import { SETUP } from './schema.ts';
 import {
 	advanceRoom,
 	changeRoom,
@@ -199,5 +200,17 @@ describe('moving to the other game', () => {
 		const snap = (await loadRoom(code))!;
 		expect(snap.room).toMatchObject({ code, game: 'wolf', state: { settings: { wolves: 1 } } });
 		expect(snap.players).toHaveLength(4);
+	});
+});
+
+describe('words', () => {
+	it('are brought up to date in a database that already has the old ones', async () => {
+		const client = await db();
+		await client.execute("UPDATE words SET category = 'Old', hint = 'Old', wolf_words = '[]' WHERE word = 'Umbrella'");
+		await client.batch(SETUP, 'write');
+		const { rows } = await client.execute("SELECT * FROM words WHERE word = 'Umbrella'");
+		expect(rows).toHaveLength(1);
+		expect(rows[0].category).toBe('Things you carry');
+		expect(JSON.parse(String(rows[0].wolf_words)).length).toBeGreaterThanOrEqual(9);
 	});
 });

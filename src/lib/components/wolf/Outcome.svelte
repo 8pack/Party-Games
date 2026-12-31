@@ -14,9 +14,7 @@
 			: !caught.length
 				? `The ${many ? 'wolves' : 'wolf'} got away`
 				: !many
-					? right.length
-						? `${people(caught, who)} guessed the word!`
-						: 'The room caught the wolf!'
+					? 'The room caught the wolf!'
 					: caught.length === wolves.length
 						? 'The room caught every wolf!'
 						: `The room caught ${caught.length} of ${wolves.length} wolves`
@@ -43,13 +41,14 @@
 	);
 	const guesses = $derived(
 		caught.flatMap((id) => {
+			if (!game.redemption) return [];
 			const text = game.result?.guesses[id];
 			if (live) return right.includes(id) ? [`${who(id)} guessed the word.`] : [];
 			const name = who(id);
-			if (!text) return [`${name} didn't guess in time.`];
+			if (!text) return [`${name} didn't guess in time, so every sheep wins 1 more point.`];
 			return right.includes(id)
-				? [`${name} guessed it, and ${name === 'You' ? 'win' : 'wins'} 2 points.`]
-				: [`${name} guessed "${text}". Wrong!`];
+				? [`${name} guessed it, and ${name === 'You' ? 'win' : 'wins'} 1 point.`]
+				: [`${name} guessed "${text}". Wrong! Every sheep wins 1 more point.`];
 		})
 	);
 </script>

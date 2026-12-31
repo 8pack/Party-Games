@@ -223,6 +223,19 @@
 				onpick={set('sees')}
 			/>
 		</div>
+		<label class="card check">
+			<input
+				type="checkbox"
+				checked={wolf.redemption}
+				onchange={(e) => set('redemption')(e.currentTarget.checked)}
+			/>
+			<span class="label">
+				Wolf redemption<small class="soft">
+					A caught wolf gets one guess at the word. If they're right, they win 1 point. If they're wrong,
+					every sheep wins 1 more. Off ends the round at the vote.
+				</small>
+			</span>
+		</label>
 		{#if live}
 			<label class="card check">
 				<input

@@ -61,8 +61,11 @@ export const SETUP = [
 		args: [JSON.stringify(QUESTIONS)]
 	},
 	{
-		sql: `INSERT OR IGNORE INTO words (word, category, hint, wolf_words)
-			SELECT value ->> 0, value ->> 1, value ->> 2, value -> 3 FROM json_each(?)`,
+		// Better hints replace the old ones. SQLite needs the WHERE to read ON CONFLICT correctly.
+		sql: `INSERT INTO words (word, category, hint, wolf_words)
+			SELECT value ->> 0, value ->> 1, value ->> 2, value -> 3 FROM json_each(?) WHERE true
+			ON CONFLICT(word) DO UPDATE SET
+				category = excluded.category, hint = excluded.hint, wolf_words = excluded.wolf_words`,
 		args: [JSON.stringify(WORDS)]
 	}
 ];

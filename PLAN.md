@@ -270,12 +270,12 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 3. **Talk.** A timed chat with all clues in view. The host can go to the vote early.
 4. **Vote.** Everyone picks as many people as there are wolves, not themselves. Votes stay hidden until everyone is in. At zero, whatever is picked counts.
 5. **Who's out.** The same number of people as there are wolves, by most votes. **Anyone level with the next person down stays in.** So with one wolf, a tie lets the wolf get away.
-6. **Last guess.** Each caught wolf has 30 seconds and one guess, compared by letters only. Everyone else watches a waiting screen. Skip this if no wolf was caught.
+6. **Last guess (only with "Wolf redemption" on, the default).** Each caught wolf has 30 seconds and one guess, compared by letters only. Everyone else watches a waiting screen. Skip this if no wolf was caught.
 7. **Result.** Show the wolves, the word, all votes and the points.
 
 **Points:**
-- Each sheep: 1 for every wolf caught who did **not** guess the word.
-- Each wolf: 2 if they got away or guessed the word, otherwise 0.
+- Each sheep: 1 for every wolf caught. With Wolf redemption on, 1 more for every caught wolf who guesses wrong or runs out of time.
+- Each wolf: 2 if they got away. If caught, 1 for guessing the word with Wolf redemption on, otherwise 0.
 
 There's no winning score. The host ends the game, and everyone goes back to the lobby.
 
@@ -284,7 +284,7 @@ There's no winning score. The host ends the game, and everyone goes back to the 
 - Phones show only that player's word or wolf card. Clues and votes are spoken. There are no timers.
 - **The host controls everything.** Other phones are read-only except for notes and the menu. The host starts each clue round, can hide the word on every phone at once, opens and ends the vote, reveals the wolves, then shows the word, then moves to the next word.
 - **Voting:** go around the room, each person saying who they're voting for (as many people as there are wolves). The host taps a name per vote and can undo the last. **Everyone sees the count grow live.** Total votes stop at players × wolves, and nobody can get more than players - 1.
-- **Reveal in two steps:** wolves first, word second, so a caught wolf can guess out loud. With scoring on, the host taps which caught wolves got it right. Points work as above. If no votes were entered, nobody scores.
+- **Reveal in two steps:** wolves first, word second, so a caught wolf can guess out loud. With scoring and Wolf redemption on, the host taps which caught wolves got it right. Points work as above. If no votes were entered, nobody scores.
 
 ### Notes
 

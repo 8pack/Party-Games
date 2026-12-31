@@ -116,6 +116,8 @@ export interface WolfGame {
 	/** The settings this word was dealt with. */
 	sees: WolfSees;
 	know: boolean;
+	/** Missing from rounds that began before this was a setting, when it was always on. */
+	redemption?: boolean;
 	rounds: number;
 	/** Everyone in this round, in the order they give clues. */
 	playing: string[];
@@ -264,6 +266,7 @@ export interface WolfView {
 	/** How many wolves there are. Everyone knows this. */
 	wolfCount: number;
 	know: boolean;
+	redemption: boolean;
 	playing: string[];
 	names: Record<string, string>;
 	/** Your own card. Null when you aren't in this round, or the host has hidden it. */

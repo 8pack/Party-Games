@@ -26,6 +26,8 @@ export interface WolfSettings {
 	talkTime: number;
 	voteTime: number;
 	keepScore: boolean;
+	/** Caught wolves get one guess at the word, for a point. */
+	redemption: boolean;
 }
 
 export const MAX_PLAYERS = 20;
@@ -68,7 +70,8 @@ export const defaultWolf = (): WolfSettings => ({
 	clueTime: 30,
 	talkTime: 60,
 	voteTime: 60,
-	keepScore: true
+	keepScore: true,
+	redemption: true
 });
 
 export const defaultsFor = (game: GameId) => (game === 'wolf' ? defaultWolf() : defaultSheeple());
@@ -80,7 +83,7 @@ export const suggestedWolves = (players: number) =>
 /** Longest a Wolf round can take, in minutes, or null when a timer it depends on is off. */
 export function longestRound(s: WolfSettings, players: number): number | null {
 	if (!s.clueTime || !s.voteTime) return null;
-	return Math.ceil((players * s.rounds * s.clueTime + s.talkTime + s.voteTime + 30) / 60);
+	return Math.ceil((players * s.rounds * s.clueTime + s.talkTime + s.voteTime + (s.redemption ? 30 : 0)) / 60);
 }
 
 export const timeText = (s: number) =>
@@ -111,7 +114,8 @@ const CHECKS: Record<GameId, Record<string, (v: unknown) => boolean>> = {
 		clueTime: oneOf(WOLF_TIMES),
 		talkTime: oneOf(WOLF_TIMES),
 		voteTime: oneOf(WOLF_TIMES),
-		keepScore: yesNo
+		keepScore: yesNo,
+		redemption: yesNo
 	}
 };
 

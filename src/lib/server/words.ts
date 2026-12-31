@@ -1,23 +1,26 @@
-// Wolf in the Wool words: the word, its category, a vague hint, and at least 9 words a wolf could say.
+// Wolf in the Wool words: the word, its category, a hint, and at least 9 words a wolf could say.
+// Category: a plain answer to "what kind of thing is it?".
+// Hint: one true fact the wolf can build a clue from. It should fit a few things, not just one.
+// Wolf words: clues a sheep might really give for this word, but that don't name it outright.
 export const WORDS: [word: string, category: string, hint: string, wolfWords: string[]][] = [
-	['Sandcastle', 'At the beach', "It doesn't last long", ['Seashell', 'Waves', 'Sunscreen', 'Barefoot', 'Seagull', 'Lifeguard', 'Umbrella', 'Pier', 'Flip-flops']],
-	['Umbrella', 'Around the house', 'Easy to leave behind', ['Handle', 'Cloudy', 'Hallway', 'Fold', 'Grey', 'Pocket', 'Forecast', 'Drip', 'Stand']],
-	['Popcorn', 'Food', 'It gets noisy', ['Salty', 'Bowl', 'Sharing', 'Crunch', 'Warm', 'Butter', 'Sofa', 'Bag', 'Handful']],
-	['Lighthouse', 'Places', 'It never moves', ['Tall', 'Coast', 'Old', 'Stairs', 'Rocks', 'Stripes', 'Lonely', 'Night', 'Island']],
-	['Penguin', 'Animals', 'Better in a group', ['Cold', 'Fish', 'Zoo', 'Slow', 'Funny', 'Feathers', 'South', 'Walking', 'Belly']],
-	['Birthday cake', 'At a party', 'Someone makes a wish', ['Sweet', 'Slice', 'Singing', 'Balloons', 'Plate', 'Family', 'Photo', 'Friends', 'Surprise']],
-	['Toothbrush', 'In the bathroom', 'Twice a day', ['Mirror', 'Sink', 'Morning', 'Small', 'Plastic', 'Minty', 'Cup', 'Routine', 'Bedtime']],
-	['Campfire', 'Outdoors', 'People gather round', ['Tent', 'Stars', 'Stories', 'Woods', 'Night', 'Smell', 'Warm', 'Guitar', 'Blanket']],
-	['Astronaut', 'Jobs', 'Years of training', ['Brave', 'Suit', 'Dangerous', 'Famous', 'Team', 'Science', 'Dream', 'Buttons', 'Rare']],
-	['Volcano', 'In nature', 'Quiet for ages', ['Mountain', 'Danger', 'Island', 'Rock', 'Huge', 'Film', 'Ancient', 'Smoke', 'Holiday']],
-	['Escalator', 'At the shopping centre', 'Stand to one side', ['Busy', 'Metal', 'Floor', 'Slow', 'Bags', 'Queue', 'Handrail', 'Crowd', 'Airport']],
-	['Snowman', 'In winter', 'Made by hand', ['White', 'Garden', 'Gloves', 'Children', 'Hat', 'Round', 'Cold', 'Smile', 'January']],
-	['Sandwich', 'Food', 'Every family has its own', ['Lunch', 'Cheese', 'Picnic', 'Quick', 'Crumbs', 'Kitchen', 'Box', 'Fresh', 'Half']],
-	['Submarine', 'Ways to travel', 'Not for everyone', ['Quiet', 'Metal', 'Crew', 'Dark', 'Film', 'Narrow', 'Navy', 'Engine', 'Secret']],
-	['Wedding', 'Special days', 'It takes months to plan', ['Family', 'Music', 'Flowers', 'Speech', 'Dancing', 'Photos', 'Food', 'Expensive', 'Tears']],
-	['Trampoline', 'In the garden', 'Take turns', ['Summer', 'Children', 'Round', 'Socks', 'Fun', 'Net', 'High', 'Neighbours', 'Tired']],
-	['Detective', 'Jobs', 'Always asking', ['Clever', 'Hat', 'Notebook', 'Night', 'Television', 'Coat', 'Coffee', 'Patient', 'Office']],
-	['Helicopter', 'Ways to travel', 'You hear it first', ['Loud', 'Pilot', 'Expensive', 'City', 'Rescue', 'Fast', 'Wind', 'Film', 'Headphones']],
-	['Spaghetti', 'Food', 'It gets messy', ['Fork', 'Dinner', 'Plate', 'Sauce', 'Family', 'Hot', 'Kitchen', 'Italian', 'Easy']],
-	['Fireworks', 'Celebrations', "Dogs don't like it", ['Loud', 'Night', 'Crowd', 'Colour', 'Cold', 'Summer', 'Expensive', 'Photo', 'Park']]
+	['Sandcastle', 'Things people build', "It won't be there tomorrow", ['Temporary', 'Towers', 'Digging', 'Holiday', 'Kids', 'Damp', 'Flag', 'Collapse', 'Shells', 'Summer']],
+	['Umbrella', 'Things you carry', 'You only miss it when you need it', ['Handle', 'Fold', 'Weather', 'Soaked', 'Wind', 'Forgotten', 'Cover', 'Commute', 'Drips', 'Shelter']],
+	['Popcorn', 'Snacks', 'You eat it while doing something else', ['Butter', 'Bucket', 'Salty', 'Film', 'Crunchy', 'Loud', 'Microwave', 'Sharing', 'Sweet', 'Fluffy']],
+	['Lighthouse', 'Buildings', "It's there to help strangers", ['Coast', 'Tall', 'Lonely', 'Warning', 'Ships', 'Rocks', 'Stripes', 'Storm', 'Stairs', 'Night']],
+	['Penguin', 'Animals', 'It always looks overdressed', ['Waddle', 'Ice', 'Slide', 'Huddle', 'Fish', 'Egg', 'Colony', 'Swim', 'Cold', 'Cute']],
+	['Birthday cake', 'Food', 'You have to wait before you eat it', ['Wish', 'Icing', 'Slice', 'Singing', 'Party', 'Layers', 'Yearly', 'Share', 'Sugar', 'Plate']],
+	['Toothbrush', 'Things you use every day', "You'd never lend yours to anyone", ['Morning', 'Minty', 'Sink', 'Routine', 'Two minutes', 'Replace', 'Travel', 'Handle', 'Circles', 'Rinse']],
+	['Campfire', 'Things on a camping trip', 'Everyone sits facing it', ['Stories', 'Smoke', 'Logs', 'Crackle', 'Warm', 'Circle', 'Stars', 'Songs', 'Ashes', 'Blanket']],
+	['Astronaut', 'Jobs', "You're a very long way from home", ['Helmet', 'Floating', 'Training', 'Suit', 'Countdown', 'Brave', 'Capsule', 'Mission', 'View', 'Science']],
+	['Volcano', 'Things in nature', 'It can sleep for centuries', ['Mountain', 'Ash', 'Hot', 'Island', 'Smoke', 'Crater', 'Evacuate', 'Pressure', 'Ancient', 'Danger']],
+	['Escalator', 'Things in public buildings', 'You can use it standing still', ['Moving', 'Handrail', 'Airport', 'Steps', 'Shopping', 'Queue', 'Down', 'Broken', 'Metal', 'Slow']],
+	['Snowman', 'Things people make', "It can't come indoors", ['Scarf', 'Hat', 'Cold', 'Rolling', 'Buttons', 'Garden', 'Sticks', 'Gloves', 'Melting', 'Round']],
+	['Sandwich', 'Food', 'You can put almost anything in it', ['Lunch', 'Layers', 'Picnic', 'Triangle', 'Crusts', 'Filling', 'Packed', 'Toasted', 'Cheese', 'Quick']],
+	['Submarine', 'Ways to travel', "You can't open a window", ['Deep', 'Crew', 'Narrow', 'Navy', 'Pressure', 'Hatch', 'Dive', 'Silent', 'Captain', 'Engine']],
+	['Wedding', 'Events', 'Months of planning for one day', ['Speeches', 'Dress', 'Guests', 'Dancing', 'Flowers', 'Cake', 'Tears', 'Photos', 'Toast', 'Family']],
+	['Trampoline', 'Things to play on', 'Shoes off first', ['Springs', 'Net', 'Garden', 'Flip', 'Socks', 'High', 'Kids', 'Dizzy', 'Landing', 'Round']],
+	['Detective', 'Jobs', 'They never just take your word for it', ['Notebook', 'Case', 'Suspect', 'Coat', 'Mystery', 'Questions', 'Evidence', 'Patient', 'Follow', 'Secret']],
+	['Helicopter', 'Ways to travel', "It doesn't need a runway", ['Hover', 'Loud', 'Rescue', 'Pilot', 'Landing', 'Tour', 'Roof', 'Wind', 'Expensive', 'Spinning']],
+	['Spaghetti', 'Food', "It's hard to eat politely", ['Twirl', 'Sauce', 'Slurp', 'Fork', 'Long', 'Boil', 'Messy', 'Italy', 'Dinner', 'Tangled']],
+	['Fireworks', 'Entertainment', 'Everyone looks the same way', ['Bang', 'Sparkle', 'Midnight', 'Crowd', 'Colours', 'Countdown', 'Sky', 'Loud', 'Smoke', 'Pets']]
 ];

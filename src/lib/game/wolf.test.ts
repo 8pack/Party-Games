@@ -4,7 +4,8 @@ import { defaultWolf, type WolfSettings } from './settings.ts';
 import type { HostAction, PlainAction, Player, Room, Step, Submission, Word } from './types.ts';
 import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
-import { pointsFor, whoIsOut } from './wolf.ts';
+import { WORDS } from '../server/words.ts';
+import { givesAway, letters, pointsFor, whoIsOut } from './wolf.ts';
 
 const WORD = 'Zandcastle';
 const CATEGORY = 'Beachcat';
@@ -134,20 +135,25 @@ describe('who is out', () => {
 });
 
 describe('points', () => {
-	const points = (wolves: string, caught: string, right = '') =>
+	const points = (wolves: string, caught: string, right = '', redemption = true) =>
 		Object.values(
-			pointsFor({ playing: [...'abcde'], wolves: [...wolves], caught: [...caught], right: [...right] })
+			pointsFor({ playing: [...'abcde'], wolves: [...wolves], caught: [...caught], right: [...right], redemption })
 		).join('');
 	it('with one wolf', () => {
-		expect(points('b', 'b')).toBe('10111');
-		expect(points('b', 'b', 'b')).toBe('02000');
+		expect(points('b', 'b')).toBe('20222');
+		expect(points('b', 'b', 'b')).toBe('11111');
 		expect(points('b', '')).toBe('02000');
 	});
 	it('with several wolves', () => {
-		expect(points('bc', 'bc')).toBe('20022');
-		expect(points('bc', 'b')).toBe('10211');
-		expect(points('bc', 'bc', 'c')).toBe('10211');
-		expect(points('bc', 'bc', 'bc')).toBe('02200');
+		expect(points('bc', 'bc')).toBe('40044');
+		expect(points('bc', 'b')).toBe('20222');
+		expect(points('bc', 'bc', 'c')).toBe('30133');
+		expect(points('bc', 'bc', 'bc')).toBe('21122');
+	});
+	it('without redemption, only the vote counts', () => {
+		expect(points('b', 'b', '', false)).toBe('10111');
+		expect(points('b', '', '', false)).toBe('02000');
+		expect(points('bc', 'b', '', false)).toBe('10211');
 	});
 });
 
@@ -174,13 +180,19 @@ describe('an online round', () => {
 		expect(t.send('a', { type: 'guess', text: WORD })).toBeNull();
 		t.guess('c', 'Bucket');
 		expect(t.phase).toBe('result');
-		expect(t.scores).toEqual({ a: 1, b: 1, c: 0, d: 1 });
+		expect(t.scores).toEqual({ a: 2, b: 2, c: 0, d: 2 });
 		t.host('next');
 		expect([t.phase, t.game.round, t.game.playing.join('')]).toEqual(['word', 2, 'bcda']);
 	});
 	it('counts a right guess by its letters only', () => {
 		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'c').guess('c', '  zand-CASTLE! ');
-		expect(t.scores).toEqual({ a: 0, b: 0, c: 2, d: 0 });
+		expect(t.scores).toEqual({ a: 1, b: 1, c: 1, d: 1 });
+	});
+	it('ends at the vote when redemption is off', () => {
+		const t = start(4, 'c', { redemption: false }).toVote().vote('c', 'c', 'a', 'c');
+		expect([t.phase, t.game.caught]).toEqual(['result', ['c']]);
+		expect(t.scores).toEqual({ a: 1, b: 1, c: 0, d: 1 });
+		expect(t.view('c').wolf).toMatchObject({ redemption: false, guessing: null, result: { guesses: {} } });
 	});
 	it('skips the guess when the vote is level, and the wolf gets away', () => {
 		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'a');
@@ -192,7 +204,7 @@ describe('an online round', () => {
 		t.guess('b', WORD);
 		expect(t.phase).toBe('guess');
 		t.guess('c', 'nope');
-		expect(t.scores).toEqual({ a: 1, b: 2, c: 0, d: 1, e: 1, f: 1, g: 1 });
+		expect(t.scores).toEqual({ a: 3, b: 1, c: 0, d: 3, e: 3, f: 3, g: 3 });
 	});
 	it('stops a sheep saying the word, but never warns a wolf', () => {
 		const t = start(3, 'b').ready();
@@ -260,7 +272,7 @@ describe('dropping out online', () => {
 		t.wait(61_000, 'c');
 		expect(t.phase).toBe('guess');
 		t.wait(32_000, 'c');
-		expect([t.phase, t.game.guesses.c, t.scores.a]).toEqual(['result', null, 1]);
+		expect([t.phase, t.game.guesses.c, t.scores.a]).toEqual(['result', null, 2]);
 		t.host('next');
 		expect(t.game.playing).not.toContain('c');
 		expect(t.scores.c).toBe(0);
@@ -304,7 +316,7 @@ describe('dropping out online', () => {
 		const t = start(5, 'c').toVote().vote('c', 'c', 'a', 'c', 'c');
 		t.find('c').leftAt = t.now;
 		t.wait();
-		expect([t.phase, t.scores.a]).toEqual(['result', 1]);
+		expect([t.phase, t.scores.a]).toEqual(['result', 2]);
 	});
 	it('goes to the lobby when a wolf leaves too few players for the rest', () => {
 		const t = start(5, 'bc', { wolves: 2 }).ready();
@@ -344,7 +356,7 @@ describe('in person', () => {
 		t.host('goOn');
 		expect([t.phase, t.game.caught]).toEqual(['reveal', ['c']]);
 		t.host('showWord');
-		expect([t.phase, t.scores]).toEqual(['result', { a: 1, b: 1, c: 0, d: 1 }]);
+		expect([t.phase, t.scores]).toEqual(['result', { a: 2, b: 2, c: 0, d: 2 }]);
 		t.host('next');
 		expect([t.phase, t.game.round]).toEqual(['spoken', 2]);
 	});
@@ -362,7 +374,12 @@ describe('in person', () => {
 		t.host({ type: 'gotIt', player: 'a', on: true });
 		expect(t.game.right).toEqual([]);
 		t.host({ type: 'gotIt', player: 'c', on: true }).host('showWord');
-		expect(t.scores).toEqual({ a: 0, b: 0, c: 2, d: 0 });
+		expect(t.scores).toEqual({ a: 1, b: 1, c: 1, d: 1 });
+	});
+	it('has no guess to mark when redemption is off', () => {
+		const t = count(toPoint(live(4, 'c', { redemption: false })), 'ccb').host('goOn');
+		t.host({ type: 'gotIt', player: 'c', on: true }).host('showWord');
+		expect(t.scores).toEqual({ a: 1, b: 1, c: 0, d: 1 });
 	});
 	it('scores nothing without votes, or with scoring off', () => {
 		expect(toPoint(live(4, 'c')).host('goOn').host('showWord').scores.c).toBe(0);
@@ -498,5 +515,16 @@ describe('secrets', () => {
 		expect(t.view('d').wolf!.reveal!.wolves).toEqual(['b', 'c']);
 		t.host('showWord');
 		check(t);
+	});
+});
+
+describe('the words', () => {
+	it.each(WORDS)('%s has enough usable, different words, and none gives it away', (word, category, hint, wolfWords) => {
+		expect(new Set(wolfWords.map(letters)).size).toBe(wolfWords.length);
+		expect(wolfWords.length).toBeGreaterThanOrEqual(9);
+		for (const text of [category, hint, ...wolfWords]) {
+			expect(givesAway(text, word)).toBe(false);
+			expect(givesAway(word, text)).toBe(false);
+		}
 	});
 });
