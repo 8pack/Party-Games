@@ -22,7 +22,7 @@ It keeps its data in `local.db`, which it creates by itself. To try it from phon
 
 ## Put it online
 
-See "Going live" in PLAN.md. `npm run db:setup` creates the tables in whichever database `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` point at.
+See "Going live" in PLAN.md. The app creates any missing tables when it starts. `npm run db:setup` does the same by hand, in whichever database `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` point at.
 
 ## Where this differs from the plan
 
