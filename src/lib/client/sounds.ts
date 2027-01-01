@@ -170,16 +170,6 @@ function echo({ audio, to }: Out, from: AudioNode) {
 	gain.gain.value = 0.5;
 	from.connect(far).connect(gain).connect(to);
 }
-function bark(out: Out, at: number, volume = 1) {
-	const length = 0.17;
-	const body = loudness(out, [[0, 0], [0.08, volume], [0.4, volume * 0.6], [1, 0]], at, length);
-	const throat = filter(out, 'lowpass', 1900, 1);
-	tone(out, 'sawtooth', [[0, 210], [0.2, 330], [1, 130]], at, length).connect(throat);
-	const air = out.audio.createGain();
-	air.gain.value = 0.5;
-	breath(out, at, length).connect(filter(out, 'bandpass', 900, 1)).connect(air).connect(throat);
-	throat.connect(body).connect(out.to);
-}
 /** "Arf!": a short, clear yap that jumps up and drops, then a soft huff as the mouth closes. */
 function yap(out: Out, at: number, volume = 1, pitch = 690) {
 	const length = 0.15;
@@ -287,11 +277,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 		start: (out, at) => void turnPage(out, at),
 		hurry: (out, at) => ticking(out, at, 12),
 		end: call,
-		caught: (out, at) => {
-			bark(out, at, 0.8);
-			bark(out, at + 0.24, 0.8);
-			baa(out, at + 0.5, 390, 0.4, 0.6, 'happy');
-		},
+		caught: (out, at) => yap(out, at, 1.2),
 		// The flock cheers over a beaten wolf.
 		sheepWin: (out, at) => {
 			tamed(out, at);
