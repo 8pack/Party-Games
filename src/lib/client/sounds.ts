@@ -170,28 +170,21 @@ function echo({ audio, to }: Out, from: AudioNode) {
 	gain.gain.value = 0.5;
 	from.connect(far).connect(gain).connect(to);
 }
-/** "Arf!": a short, clear yap that jumps up and drops, then a soft huff as the mouth closes. */
-function yap(out: Out, at: number, volume = 1, pitch = 690) {
-	const length = 0.15;
-	const body = loudness(out, [[0, 0], [0.12, volume], [0.5, volume * 0.8], [1, 0]], at, length);
-	const mouth = filter(out, 'lowpass', 1200, 0.8);
-	follow(mouth.frequency, [[0, 900], [0.3, 3200], [1, 1000]], at, length);
-	const jump: Curve = [[0, 0.62], [0.25, 1.08], [0.6, 1], [1, 0.7]];
-	for (const [times, type, amount] of [[1, 'triangle', 0.9], [1, 'sawtooth', 0.22], [0.5, 'sawtooth', 0.16]] as const) {
-		const gain = out.audio.createGain();
-		gain.gain.value = amount;
-		tone(out, type, jump.map(([t, v]) => [t, v * pitch * times]), at, length).connect(gain).connect(mouth);
+/** A tame wolf's "yip-ooh": one clear note that slides down, then hangs on softly. */
+function yap(out: Out, at: number, volume = 1) {
+	const length = 0.56;
+	const slide: Curve = [[0, 820], [0.07, 750], [0.16, 715], [0.25, 620], [0.34, 540], [0.45, 465], [0.6, 442], [1, 425]];
+	// Nearly a whistle. The notes above it only come through as the mouth closes.
+	const notes: [number, Curve][] = [
+		[1, [[0, 0], [0.06, 0.85], [0.15, 1], [0.19, 0.62], [0.28, 0.16], [0.36, 0.11], [0.45, 0.06], [0.84, 0.065], [1, 0]]],
+		[2, [[0, 0], [0.06, 0.06], [0.2, 0.07], [0.28, 0.09], [0.36, 0.04], [0.5, 0.012], [0.84, 0.016], [1, 0]]],
+		[3, [[0, 0], [0.06, 0.03], [0.2, 0.13], [0.28, 0.07], [0.4, 0.02], [1, 0]]]
+	];
+	for (const [times, loud] of notes) {
+		const body = loudness(out, loud.map(([t, v]) => [t, v * volume]), at, length);
+		const voice = tone(out, 'sine', slide.map(([t, v]) => [t, v * times]), at, length);
+		voice.connect(body).connect(out.to);
 	}
-	const rasp = out.audio.createGain();
-	rasp.gain.value = 0.3;
-	breath(out, at, length).connect(filter(out, 'bandpass', 1500, 0.8)).connect(rasp).connect(mouth);
-	mouth.connect(body).connect(out.to);
-
-	const [after, rest] = [at + length * 0.8, 0.3];
-	const huff = loudness(out, [[0, 0], [0.15, volume * 0.16], [0.6, volume * 0.1], [1, 0]], after, rest);
-	tone(out, 'triangle', [[0, pitch * 0.72], [1, pitch * 0.58]], after, rest).connect(huff);
-	breath(out, after, rest).connect(filter(out, 'bandpass', 1100, 1)).connect(huff);
-	huff.connect(out.to);
 }
 /** A clock running out: quick ticks, each a little louder, on a tick and a lower tock. */
 function ticking(out: Out, at: number, count: number) {
@@ -250,7 +243,7 @@ function scamper(out: Out, at: number, volume = 1) {
 /** A beaten wolf: one yap, then a small whine that sinks away. */
 function tamed(out: Out, at: number, volume = 1) {
 	yap(out, at, volume);
-	const [from, length] = [at + 0.42, 0.5];
+	const [from, length] = [at + 0.58, 0.5];
 	const body = loudness(out, [[0, 0], [0.2, 0.4 * volume], [0.6, 0.3 * volume], [1, 0]], from, length);
 	const voice = tone(out, 'triangle', [[0, 640], [0.25, 760], [1, 430]], from, length);
 	shake(out, voice.frequency, 11, 14, from, length);
@@ -311,7 +304,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 		// The flock cheers over a beaten wolf.
 		sheepWin: (out, at) => {
 			tamed(out, at);
-			flock(out, at + 0.95);
+			flock(out, at + 1.1);
 		},
 		// Off it runs, a sheep wonders where it went, and it howls from far away.
 		away: (out, at) => {
