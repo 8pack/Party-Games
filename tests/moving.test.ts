@@ -169,6 +169,12 @@ test('sound is off until it is turned on, and stays on that device', async ({ br
 			w.notes++;
 			start.call(this, at);
 		};
+		// The page turn is a recording.
+		const begin = AudioBufferSourceNode.prototype.start;
+		AudioBufferSourceNode.prototype.start = function (...at) {
+			w.notes++;
+			begin.apply(this, at);
+		};
 	});
 	const notes = () => page.evaluate(() => (window as unknown as { notes: number }).notes);
 	const problems: string[] = [];

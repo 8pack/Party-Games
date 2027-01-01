@@ -2,7 +2,7 @@
 import type { GameId } from '#lib/game/settings.ts';
 import type { RoomView, WolfView } from '#lib/game/types.ts';
 import { preference } from './device.ts';
-import { perform } from './sounds.ts';
+import { loadSounds, perform } from './sounds.ts';
 
 /** Nothing here may give a secret away: in one room, everyone can hear every phone. */
 export type Cue =
@@ -57,6 +57,7 @@ export function wakeSound() {
 	if (!preference('sound')) return;
 	try {
 		audio ??= new AudioContext();
+		void loadSounds(audio);
 		if (audio.state !== 'running') void audio.resume().catch(() => {});
 	} catch {
 		// no sound on this device

@@ -33,3 +33,7 @@ See "Going live" in PLAN.md. The app creates any missing tables and loads new qu
 - Each open screen sends a small "still here" every 15 seconds, and that is what keeps a player connected. The plan had the live stream do it, but Vercel doesn't tell the server when a browser goes away, so a closed tab would have looked connected for minutes.
 - Lobbies are checked every 2 seconds instead of 3, so people appear within about 2 seconds even when they are on different server copies.
 - All routes share one Vercel function (`maxDuration` is set once, in `vite.config.ts`), so an action can wake the live streams straight away.
+
+## Sounds
+
+The game sounds are made in the browser (`src/lib/client/sounds.ts`), apart from the page turn: "Paper/Next Page" by [OxidVideos](https://pixabay.com/sound-effects/papernext-page-videogame-sfx-449926/), used under the Pixabay Content License.
