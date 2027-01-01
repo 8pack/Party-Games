@@ -1872,9 +1872,9 @@ const NOT_FAMILY_WORDS =
 const words = (keep: (word: Words[number]) => boolean) => WORDS.filter(keep).map(([word]) => word);
 const names = (list: Words) => list.map(([word]) => word);
 
-/** What each pack asks or deals. The first pack is everything in the main lists. */
+/** What each pack asks or deals. The first pack is everything there is, Adults only included. */
 export const PACK_LISTS: Record<PackId, Record<GameId, string[]>> = {
-	mixed: { sheeple: QUESTIONS, wolf: names(WORDS) },
+	mixed: { sheeple: [...QUESTIONS, ...PACK_QUESTIONS], wolf: names([...WORDS, ...PACK_WORDS]) },
 	food: {
 		sheeple: [...QUESTIONS.filter((q) => FOOD.test(q) && !NOT_FOOD.test(q)), ...FOOD_QUESTIONS],
 		wolf: [

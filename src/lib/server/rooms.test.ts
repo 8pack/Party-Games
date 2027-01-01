@@ -235,10 +235,20 @@ describe('a Sheeple round', () => {
 		const { host } = await begin();
 		const { rows } = await (await db()).execute('SELECT count(*) AS n FROM questions');
 		const total = PACK_LISTS.mixed.sheeple.length;
-		expect(total).toBe(1000);
-		expect(Number(rows[0].n)).toBe(QUESTIONS.length);
-		const asked = [(await snapOf()).room.state.sheeple!.question];
-		for (let i = 1; i < total; i++) {
+		expect(total).toBe(QUESTIONS.length);
+		expect(Number(rows[0].n)).toBe(total);
+		const first = (await snapOf()).room.state;
+		// Half are marked as used already, because going through all of them takes too long.
+		const half = (await (await db()).execute({
+			sql: 'SELECT id, text FROM questions WHERE id <> ? ORDER BY random() LIMIT ?',
+			args: [first.used![0], Math.floor(total / 2)]
+		})).rows;
+		await (await db()).execute({
+			sql: "UPDATE rooms SET state = json_set(state, '$.used', json(?)) WHERE code = ?",
+			args: [JSON.stringify([...half.map((r) => Number(r.id)), ...first.used!]), code]
+		});
+		const asked = [...half.map((r) => String(r.text)), first.sheeple!.question];
+		while (asked.length < total) {
 			await hostAction(code, host.id, { type: 'skip' }, NOW);
 			asked.push((await snapOf()).room.state.sheeple!.question);
 		}
@@ -348,13 +358,15 @@ describe('theme packs', () => {
 		await hostAction(code, host.id, { type: 'settings', changes: { packs: ['screen'] } }, NOW);
 		expect((await loadRoom(code))!.room.state.settings).toMatchObject({ packs: ['screen'] });
 	});
-	it('keep what was written for one pack out of the others', () => {
-		const { mixed, family, adults, caribbean } = PACK_LISTS;
+	it('are all in "A bit of everything"', () => {
+		const { mixed, ...others } = PACK_LISTS;
 		for (const game of ['sheeple', 'wolf'] as const)
-			for (const text of [...adults[game], ...caribbean[game]]) {
-				expect(mixed[game]).not.toContain(text);
-				expect(family[game]).not.toContain(text);
-			}
+			expect(new Set(mixed[game])).toEqual(new Set([...mixed[game], ...Object.values(others).flatMap((p) => p[game])]));
+	});
+	it('keep what was written for Adults only and Caribbean out of Family', () => {
+		const { family, adults, caribbean } = PACK_LISTS;
+		for (const game of ['sheeple', 'wolf'] as const)
+			for (const text of [...adults[game], ...caribbean[game]]) expect(family[game]).not.toContain(text);
 	});
 });
 

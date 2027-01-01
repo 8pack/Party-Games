@@ -47,7 +47,7 @@ export const GAMES = {
 } as const;
 
 export const PACKS: { id: PackId; name: string; about: string }[] = [
-	{ id: 'mixed', name: 'A bit of everything', about: 'The biggest mix' },
+	{ id: 'mixed', name: 'A bit of everything', about: 'Every pack in one, adult ones too' },
 	{ id: 'food', name: 'Food and drink', about: 'Meals, snacks and the kitchen' },
 	{ id: 'screen', name: 'Films and stories', about: 'Heroes, villains and magic' },
 	{ id: 'caribbean', name: 'Caribbean', about: 'Island food, music and life' },

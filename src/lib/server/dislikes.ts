@@ -20,7 +20,8 @@ export async function mostDisliked(): Promise<Disliked[]> {
 			const game = r.game as GameId;
 			const text = String(r.text);
 			const packs = PACKS.filter(({ id }) => PACK_LISTS[id][game].includes(text)).map(({ id }) => packName(id));
-			return { game, text, times: Number(r.times), packs };
+			// Everything is in the first pack, so it's only worth naming when there's no other.
+			return { game, text, times: Number(r.times), packs: packs.length > 1 ? packs.slice(1) : packs };
 		})
 		.filter((d) => d.packs.length);
 }
