@@ -17,6 +17,16 @@ test('the lobby offers a QR code, sound and theme packs', async ({ browser }) =>
 	await expect(tv.getByRole('img', qr)).toBeVisible();
 	await expect(host.getByRole('listitem')).toHaveCount(2);
 	await Promise.all([shot(host, 'x-lobby-host'), shot(sam, 'x-lobby-player'), shot(tv, 'x-tv-join')]);
+	// Even the widest code fits beside the QR code, on any phone.
+	const strong = host.locator('.code strong');
+	const real = (await strong.textContent())!;
+	for (const text of ['WWWW', 'MMMM', real]) {
+		await strong.evaluate((el, t) => void (el.firstChild!.nodeValue = t), text);
+		for (const width of [320, 360, 381, 390]) {
+			await host.setViewportSize({ width, height: 844 });
+			expect(await host.evaluate(() => document.documentElement.scrollWidth), `${text} at ${width}`).toBeLessThanOrEqual(width);
+		}
+	}
 	await host.getByRole('button', { name: /Or scan this/ }).click();
 	await expect(host.getByRole('dialog').getByRole('img', qr)).toBeVisible();
 	await shot(host, 'x-invite');

@@ -314,6 +314,14 @@
 		letter-spacing: 8px;
 		color: var(--code-ink);
 	}
+	/* Small phones: a code like WMWM still fits beside the QR code. */
+	@media (max-width: 380px) {
+		.code strong {
+			padding-left: 4px;
+			font-size: 34px;
+			letter-spacing: 4px;
+		}
+	}
 	.code button:not(.qr) {
 		margin-top: 6px;
 		min-height: 44px;
