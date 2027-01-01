@@ -21,7 +21,8 @@
 		isHost,
 		say,
 		onsettings,
-		onedit
+		onedit,
+		onhow
 	}: {
 		view: RoomView;
 		link: RoomLink;
@@ -29,6 +30,7 @@
 		say: (text: string) => void;
 		onsettings: () => void;
 		onedit: () => void;
+		onhow: () => void;
 	} = $props();
 
 	const me = $derived(view.players.find((p) => p.id === view.you));
@@ -133,6 +135,7 @@
 				<Logo game={view.game} width={110} />
 				<h1 class="big">{GAMES[view.game].name}</h1>
 				<p class="soft">{tagline}</p>
+				<button type="button" class="chip" onclick={onhow}>How to play</button>
 			</div>
 			<div class="code">
 				<div>Friends join with this code</div>
@@ -183,6 +186,7 @@
 					? `The host changed this room from ${moved}. The code is still ${view.code}.`
 					: `Room ${view.code}`}
 			</p>
+			<button type="button" class="chip" onclick={onhow}>How to play</button>
 		</div>
 		{@render people()}
 		<div class="card wait" role="status">{waiting ?? 'Waiting for the host to start'}...</div>
@@ -215,6 +219,10 @@
 	.top p {
 		margin-top: 4px;
 		font-size: 15px;
+	}
+	.top .chip {
+		margin-top: 10px;
+		padding: 4px 24px;
 	}
 	.code {
 		background: var(--code-bg);

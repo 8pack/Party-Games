@@ -326,6 +326,7 @@ Friends will look in the browser's network tab. The server must never send:
 | `Live` | Sheeple in person |
 | `Wolf` | The whole Wolf game, both modes |
 | `Nav` | Top bar, hamburger menu, How to play, More games |
+| `HowTo` | Step-by-step guide with examples to try, opened from the lobby by anyone. It follows the room's settings |
 | `Trouble` | Lost connection, late, new host, removed. Ignore the "dropped out" and pause screens; games don't pause |
 | `TV` | TV view for both games |
 

@@ -240,3 +240,46 @@ test('nobody can share a colour, on the join form or later', async ({ browser })
 	await expect(dot(lena, 'Grey, taken')).toBeDisabled();
 	await expect(dot(lena, 'Teal')).toBeEnabled();
 });
+
+for (const game of ['sheeple', 'wolf'] as const)
+	test(`anyone in a ${game} lobby can learn how to play`, async ({ browser }) => {
+		const names = ['Ava', 'Ben', 'Cleo', 'Dan'];
+		const pages = await Promise.all(names.map(() => device(browser)));
+		const shot = async (page: Page, name: string) => {
+			if (!process.env.SHOTS) return;
+			for (const [end, width, height] of [['-desk', 1280, 800], ['-small', 320, 568], ['', 390, 844]] as const) {
+				await page.setViewportSize({ width, height });
+				expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+				await page.screenshot({ path: `${process.env.SHOTS}/${name}${end}.png`, fullPage: true });
+			}
+		};
+		const code = await create(pages[0], 'Ava', game);
+		for (let i = 1; i < 4; i++) await join(pages[i], code, names[i]);
+		await expect(pages[0].getByText('4 of 20 players')).toBeVisible();
+		for (const [i, page] of pages.slice(0, 2).entries()) {
+			if (!i) await shot(page, `how-${game}-lobby-host`);
+			else await shot(page, `how-${game}-lobby-player`);
+			await page.getByRole('button', { name: 'How to play' }).click();
+			await expect(page.getByText('Step 1 of 5')).toBeVisible();
+			const choice = page.locator('.choice').first();
+			await choice.click();
+			await expect(choice).toHaveAttribute('aria-pressed', 'true');
+			await expect(page.locator('.reply')).not.toBeEmpty();
+			if (!i) await shot(page, `how-${game}-step`);
+			for (let step = 2; step <= 5; step++) {
+				await page.getByRole('button', { name: 'Next' }).click();
+				await expect(page.getByText(`Step ${step} of 5`)).toBeVisible();
+				if (!i && step === 3) await shot(page, `how-${game}-step3`);
+			}
+			await page.getByRole('button', { name: 'Previous' }).click();
+			await expect(page.getByText('Step 4 of 5')).toBeVisible();
+			await page.getByRole('button', { name: 'Next' }).click();
+			await page.getByRole('button', { name: 'Got it' }).click();
+			await expect(page.getByRole('button', { name: 'How to play' })).toBeVisible();
+		}
+		// Someone still reading is brought along when the game starts.
+		await pages[1].getByRole('button', { name: 'How to play' }).click();
+		await pages[0].getByRole('button', { name: 'Start game' }).click();
+		await expect(pages[1].getByText('Step 1 of 5')).toHaveCount(0);
+		await expect(pages[1].getByText(/Round 1/).first()).toBeVisible();
+	});

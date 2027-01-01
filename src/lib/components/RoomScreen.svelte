@@ -16,6 +16,7 @@
 	import { GAMES, type GameId } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import EditPlayer from './EditPlayer.svelte';
+	import HowTo from './HowTo.svelte';
 	import Lobby from './Lobby.svelte';
 	import Menu from './Menu.svelte';
 	import Message from './Message.svelte';
@@ -34,7 +35,7 @@
 	let link = $state.raw<RoomLink | null>(first ? new RoomLink(code, first.you!, first) : null);
 	let missing = $state(false);
 	let error = $state('');
-	let screen = $state<'room' | 'settings' | 'edit'>('room');
+	let screen = $state<'room' | 'settings' | 'edit' | 'how'>('room');
 	let choosing = $state(false);
 	let hostSeen = $state(Infinity);
 
@@ -119,7 +120,7 @@
 		const text = fresh.map((n) => n.text).join('. ');
 		untrack(() => say(text));
 	});
-	// A new question brings everyone back from settings and the name form.
+	// A new question brings everyone back from settings, the name form and the guide.
 	let phase = untrack(() => first?.phaseId);
 	$effect(() => {
 		if (!view || view.phaseId === phase) return;
@@ -255,6 +256,8 @@
 				<Round {view} {link} {isHost} {say} {onmore} />
 			{:else if view.wolf}
 				<WolfRound {view} {link} {isHost} {say} {onmore} />
+			{:else if screen === 'how'}
+				<HowTo {view} ondone={() => (screen = 'room')} />
 			{:else}
 				<Lobby
 					{view}
@@ -263,6 +266,7 @@
 					{say}
 					onsettings={() => (screen = 'settings')}
 					onedit={() => (screen = 'edit')}
+					onhow={() => (screen = 'how')}
 				/>
 			{/if}
 		{:else}
