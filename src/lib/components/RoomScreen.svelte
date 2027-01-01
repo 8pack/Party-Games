@@ -10,7 +10,7 @@
 		rememberSeat,
 		sawHostChange
 	} from '#lib/client/device.ts';
-	import { cueFor, play, wakeSound } from '#lib/client/cue.ts';
+	import { cueFor, play, soundsFor, wakeSound } from '#lib/client/cue.ts';
 	import { stayLit } from '#lib/client/lit.ts';
 	import { RoomLink } from '#lib/client/room.svelte.ts';
 	import { GAMES, type GameId } from '#lib/game/settings.ts';
@@ -135,6 +135,7 @@
 	let heard = untrack(() => first);
 	$effect(() => {
 		if (!view) return;
+		soundsFor(view.game);
 		const cue = cueFor(heard, view);
 		heard = view;
 		if (cue) play(cue);

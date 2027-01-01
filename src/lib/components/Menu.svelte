@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { play, wakeSound } from '#lib/client/cue.ts';
+	import { play, wakeSound, type Cue } from '#lib/client/cue.ts';
 	import { preference, setPreference } from '#lib/client/device.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { RULES } from '#lib/game/rules.ts';
@@ -76,6 +76,24 @@
 			return `The others will carry on without you. You can come back with the code ${view.code}.`;
 		return `Room ${view.code} will change from ${from} to ${to.name}. The code stays the same.${playing ? ' This ends the current game.' : ''}${short ? ` You'll need ${short} more ${short === 1 ? 'player' : 'players'} to start.` : ''}`;
 	});
+	const TRY: [Cue, string][] = $derived(
+		wolf
+			? [
+					['turn', 'Your turn'],
+					['hurry', 'Time nearly up'],
+					['start', 'Next step'],
+					['caught', 'Wolf caught'],
+					['sheepWin', 'Sheep win'],
+					['wolfWins', 'Wolf wins']
+				]
+			: [
+					['baa', 'Baaa!'],
+					['hurry', 'Time nearly up'],
+					['start', 'New question'],
+					['end', 'Results'],
+					['win', 'Game over']
+				]
+	);
 	let sound = $state(false);
 	let buzz = $state(false);
 	function flip(name: 'sound' | 'buzz', on: boolean) {
@@ -260,10 +278,13 @@
 					<input type="checkbox" bind:checked={buzz} onchange={() => flip('buzz', buzz)} />Vibration
 				</label>
 				<p class="small">Vibration doesn't work on iPhones.</p>
-				<div class="stack">
-					<button type="button" class="chip" disabled={!sound && !buzz} onclick={() => play('turn')}>
-						Try it
-					</button>
+				<p><b>Try them</b></p>
+				<div class="stack tries">
+					{#each TRY as [cue, name] (cue)}
+						<button type="button" class="chip" disabled={!sound && !buzz} onclick={() => play(cue)}>
+							{name}
+						</button>
+					{/each}
 				</div>
 			{:else if panel === 'tv'}
 				<p>
@@ -540,6 +561,14 @@
 		color: #232a22;
 		text-decoration: none;
 		font-size: 15px;
+	}
+	.stack.tries {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.tries .chip:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 	.stack .go {
 		border-color: #2f6b3a;

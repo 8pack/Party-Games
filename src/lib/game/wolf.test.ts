@@ -613,6 +613,44 @@ describe('secrets', () => {
 	});
 });
 
+describe('sounds', () => {
+	/** What everyone hears when this happens. */
+	const heard = (t: Table, then: () => unknown) => {
+		const before = t.players.map((p) => t.view(p.id));
+		then();
+		const cues = new Set(before.map((v) => cueFor(v, t.view(v.you!))));
+		expect(cues.size).toBe(1);
+		return [...cues][0];
+	};
+	const online = (settings = {}) => start(4, 'c', settings).toVote();
+	it('cheer for whoever wins online', () => {
+		expect(heard(online(), () => 0)).toBeNull();
+		const away = online();
+		expect(heard(away, () => away.vote('b', 'a', 'a', 'b'))).toBe('wolfWins');
+		for (const [guess, cue] of [['Bucket', 'sheepWin'], [WORD, 'wolfWins']]) {
+			const t = online();
+			expect(heard(t, () => t.vote('c', 'c', 'a', 'c'))).toBe('caught');
+			expect(heard(t, () => t.guess('c', guess))).toBe(cue);
+		}
+		const plain = online({ redemption: false });
+		expect(heard(plain, () => plain.vote('c', 'c', 'a', 'c'))).toBe('sheepWin');
+	});
+	it('cheer once in person, when it is settled', () => {
+		const shown = (votes: string, settings = {}, right = false) => {
+			const t = start(4, 'c', { mode: 'live', rounds: 1, ...settings }).host('goOn');
+			for (const player of votes) t.host({ type: 'addVote', player });
+			const first = heard(t, () => t.host('goOn'));
+			if (right) t.host({ type: 'gotIt', player: 'c', on: true });
+			return [first, heard(t, () => t.host('showWord'))];
+		};
+		expect(shown('ccb')).toEqual(['caught', 'sheepWin']);
+		expect(shown('ccb', {}, true)).toEqual(['caught', 'wolfWins']);
+		expect(shown('bba')).toEqual(['wolfWins', 'start']);
+		expect(shown('ccb', { redemption: false })).toEqual(['sheepWin', 'start']);
+		expect(shown('')).toEqual(['end', 'start']);
+	});
+});
+
 describe('the words', () => {
 	it('are 1,000 different ones', () => {
 		expect(new Set(WORDS.map(([word]) => letters(word))).size).toBe(1000);

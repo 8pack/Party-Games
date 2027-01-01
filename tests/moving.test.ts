@@ -171,13 +171,19 @@ test('sound is off until it is turned on, and stays on that device', async ({ br
 		};
 	});
 	const notes = () => page.evaluate(() => (window as unknown as { notes: number }).notes);
+	const problems: string[] = [];
+	page.on('pageerror', (e) => problems.push(String(e)));
 	await create(page, 'Ava', 'wolf');
 	await menu(page, 'Sound and vibration');
-	await expect(page.getByRole('button', { name: 'Try it' })).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Wolf wins' })).toBeDisabled();
 	await page.getByLabel('Sound', { exact: true }).check();
 	await shot(page, 'sound');
-	await page.getByRole('button', { name: 'Try it' }).click();
-	await expect.poll(notes).toBe(2);
+	for (const name of ['Your turn', 'Time nearly up', 'Next step', 'Wolf caught', 'Sheep win', 'Wolf wins']) {
+		const before = await notes();
+		await page.getByRole('button', { name }).click();
+		await expect.poll(notes, name).toBeGreaterThan(before);
+	}
+	expect(problems).toEqual([]);
 	await page.reload();
 	await menu(page, 'Sound and vibration');
 	await expect(page.getByLabel('Sound', { exact: true })).toBeChecked();

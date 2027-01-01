@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { cueFor, play, wakeSound } from '#lib/client/cue.ts';
+	import { cueFor, play, soundsFor, wakeSound } from '#lib/client/cue.ts';
 	import { call } from '#lib/client/api.ts';
 	import { preference, setPreference } from '#lib/client/device.ts';
 	import { RoomLink } from '#lib/client/room.svelte.ts';
@@ -70,6 +70,7 @@
 
 	let heard = untrack(() => first);
 	$effect(() => {
+		soundsFor(view.game);
 		const cue = cueFor(heard, view);
 		heard = view;
 		if (cue) play(cue);
@@ -80,7 +81,7 @@
 		sound = !sound;
 		setPreference('sound', sound);
 		wakeSound();
-		if (sound) play('turn');
+		if (sound) play(view.game === 'wolf' ? 'turn' : 'baa');
 	}
 </script>
 
