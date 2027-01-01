@@ -252,7 +252,21 @@ const flock: Sound = (out, at) => {
 	baa(out, at + 0.85, 430, 0.6, 0.55, 'happy');
 	bell(out, at + 1, 0.7);
 };
-const call: Sound = (out, at) => howl(out, at, 430, 1.9);
+/** "Ga-dum": two plain notes, the second one higher. Goes straight out, as the levels here suit it. */
+const gadum: Sound = ({ audio }, at) => {
+	for (const [pitch, late] of [[440, 0], [660, 0.14]]) {
+		const from = at + late;
+		const note = audio.createOscillator();
+		const volume = audio.createGain();
+		note.type = 'triangle';
+		note.frequency.value = pitch;
+		volume.gain.setValueAtTime(0.15, from);
+		volume.gain.exponentialRampToValueAtTime(0.001, from + 0.35);
+		note.connect(volume).connect(audio.destination);
+		note.start(from);
+		note.stop(from + 0.36);
+	}
+};
 
 const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 	sheeple: {
@@ -273,10 +287,10 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 		win: flock
 	},
 	wolf: {
-		turn: call,
+		turn: gadum,
 		start: (out, at) => void turnPage(out, at),
 		hurry: (out, at) => ticking(out, at, 12),
-		end: call,
+		end: (out, at) => howl(out, at, 430, 1.9),
 		caught: (out, at) => yap(out, at, 1.2),
 		// The flock cheers over a beaten wolf.
 		sheepWin: (out, at) => {
