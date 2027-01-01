@@ -126,19 +126,29 @@
 	}
 </script>
 
+{#snippet who(p: RoomView['players'][number], ask: boolean)}
+	<Face name={p.name} colour={p.colour} size={26} />
+	<span>
+		{ask ? `Remove ${p.name}?` : p.name}
+		{#if ask}<small>They need the code to come back.</small>
+		{:else if isAway(p)}<small>Reconnecting...</small>
+		{:else if p.id === view.hostId}<small>{p.id === view.you ? 'Host · You' : 'Host'}</small>
+		{:else if p.id === view.you}<small>You</small>{/if}
+	</span>
+{/snippet}
 {#snippet people()}
 	<ul class={{ crowded: view.players.length > 8, manage: isHost }}>
 		{#each view.players as p (p.id)}
 			{const ask = $derived(isHost && asking === p.id)}
 			<li class={{ away: isAway(p), ask }}>
-				<Face name={p.name} colour={p.colour} size={26} />
-				<span>
-					{ask ? `Remove ${p.name}?` : p.name}
-					{#if ask}<small>They need the code to come back.</small>
-					{:else if isAway(p)}<small>Reconnecting...</small>
-					{:else if p.id === view.hostId}<small>{p.id === view.you ? 'Host · You' : 'Host'}</small>
-					{:else if p.id === view.you}<small>You</small>{/if}
-				</span>
+				{#if p.id === view.you}
+					<button type="button" class="me" title="Change your name or colour" onclick={onedit}>
+						{@render who(p, false)}
+						<svg width="16" height="16" viewBox="0 0 16 16" aria-label="Change your name" role="img"><path d="M2 14l.8-3.4L11 2.4l2.6 2.6-8.2 8.2z" /></svg>
+					</button>
+				{:else}
+					{@render who(p, ask)}
+				{/if}
 				{#if ask}
 					<button type="button" class="chip" onclick={() => (asking = '')} {@attach show}>Keep</button>
 					<button type="button" class="chip yes" onclick={() => remove(p.id)}>Yes, remove</button>
@@ -315,9 +325,38 @@
 		font-weight: 800;
 		line-height: 1.25;
 	}
-	li > span {
+	li > span,
+	.me > span {
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+	/* Your own name fills its card, so anywhere on it can be tapped. */
+	.me {
+		flex: 1;
+		align-self: stretch;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: inherit;
+		margin: -8px;
+		padding: 8px;
+		border: 0;
+		border-radius: inherit;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+	}
+	.me svg {
+		flex-shrink: 0;
+		margin: 0 4px 0 auto;
+		fill: none;
+		stroke: var(--soft);
+		stroke-width: 1.8;
+		stroke-linejoin: round;
+	}
+	.me:hover svg {
+		stroke: var(--ink);
 	}
 	li.away :global(> span:first-child) {
 		opacity: 0.5;
@@ -336,6 +375,19 @@
 		padding: 6px;
 		font-size: 13px;
 	}
+	.crowded .me {
+		position: relative;
+		margin: -6px;
+		padding: 6px;
+	}
+	/* Three to a row leaves no space beside a long name, so the pencil goes by "You". */
+	.crowded:not(.manage) .me svg {
+		position: absolute;
+		right: 8px;
+		bottom: 7px;
+		width: 13px;
+		margin: 0;
+	}
 	/* The host's list needs room for each X. */
 	.manage {
 		grid-auto-flow: dense;
@@ -345,6 +397,10 @@
 	}
 	.manage.crowded li {
 		min-height: 40px;
+		padding: 2px 2px 2px 6px;
+	}
+	.manage.crowded .me {
+		margin: -2px -2px -2px -6px;
 		padding: 2px 2px 2px 6px;
 	}
 	li.ask {

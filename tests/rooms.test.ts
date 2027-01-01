@@ -316,6 +316,27 @@ for (const game of ['sheeple', 'wolf'] as const) {
 	});
 }
 
+test('anyone can tap their own name in the lobby to change it', async ({ browser }) => {
+	const [host, sam] = await Promise.all([device(browser), device(browser, SECOND)]);
+	const code = await create(host, 'Ava', 'wolf');
+	await join(sam, code, 'Sam');
+	await expect(host.getByText('2 of 20 players')).toBeVisible();
+	for (const [page, other, from, to] of [
+		[host, sam, 'Ava', 'Eva'],
+		[sam, host, 'Sam', 'Samuel']
+	] as const) {
+		const mine = page.getByRole('listitem').filter({ hasText: from });
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/me-${from}.png` });
+		await mine.getByRole('button', { name: 'Change your name' }).click();
+		await page.getByLabel('Your name').fill(to);
+		await page.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('listitem').filter({ hasText: to })).toContainText('You');
+		await expect(other.getByRole('listitem').filter({ hasText: to })).toBeVisible();
+		// Nobody else's name can be tapped.
+		await expect(page.getByRole('button', { name: 'Change your name' })).toHaveCount(1);
+	}
+});
+
 test('sits in the middle of a wide screen, but at the top in a room or on a phone', async ({ browser }) => {
 	const page = await device(browser);
 	const gaps = () =>
