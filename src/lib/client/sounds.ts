@@ -115,16 +115,16 @@ function howl(out: Out, at: number, pitch: number, length: number, volume = 1, m
 	}
 }
 /** "Arf!": a short, clear yap that jumps up and drops, then a soft huff as the mouth closes. */
-function bark(out: Out, at: number, volume = 1, pitch = 690) {
+function yap(out: Out, at: number, volume = 1, pitch = 690) {
 	const length = 0.15;
 	const body = loudness(out, [[0, 0], [0.12, volume], [0.5, volume * 0.8], [1, 0]], at, length);
 	const mouth = filter(out, 'lowpass', 1200, 0.8);
 	follow(mouth.frequency, [[0, 900], [0.3, 3200], [1, 1000]], at, length);
-	const yap: Curve = [[0, 0.62], [0.25, 1.08], [0.6, 1], [1, 0.7]];
+	const jump: Curve = [[0, 0.62], [0.25, 1.08], [0.6, 1], [1, 0.7]];
 	for (const [times, type, amount] of [[1, 'triangle', 0.9], [1, 'sawtooth', 0.22], [0.5, 'sawtooth', 0.16]] as const) {
 		const gain = out.audio.createGain();
 		gain.gain.value = amount;
-		tone(out, type, yap.map(([t, v]) => [t, v * pitch * times]), at, length).connect(gain).connect(mouth);
+		tone(out, type, jump.map(([t, v]) => [t, v * pitch * times]), at, length).connect(gain).connect(mouth);
 	}
 	const rasp = out.audio.createGain();
 	rasp.gain.value = 0.3;
@@ -136,6 +136,16 @@ function bark(out: Out, at: number, volume = 1, pitch = 690) {
 	tone(out, 'triangle', [[0, pitch * 0.72], [1, pitch * 0.58]], after, rest).connect(huff);
 	breath(out, after, rest).connect(filter(out, 'bandpass', 1100, 1)).connect(huff);
 	huff.connect(out.to);
+}
+function bark(out: Out, at: number, volume = 1) {
+	const length = 0.17;
+	const body = loudness(out, [[0, 0], [0.08, volume], [0.4, volume * 0.6], [1, 0]], at, length);
+	const throat = filter(out, 'lowpass', 1900, 1);
+	tone(out, 'sawtooth', [[0, 210], [0.2, 330], [1, 130]], at, length).connect(throat);
+	const air = out.audio.createGain();
+	air.gain.value = 0.5;
+	breath(out, at, length).connect(filter(out, 'bandpass', 900, 1)).connect(air).connect(throat);
+	throat.connect(body).connect(out.to);
 }
 function growl(out: Out, at: number, length: number, volume = 1) {
 	const body = loudness(out, [[0, 0], [0.25, 0.8], [0.75, 1], [1, 0]].map(([t, v]) => [t, v * volume]), at, length);
@@ -150,15 +160,14 @@ function growl(out: Out, at: number, length: number, volume = 1) {
 	breath(out, at, length).connect(filter(out, 'bandpass', 600, 1)).connect(air).connect(throat);
 	throat.connect(rattle).connect(body).connect(out.to);
 }
-/** A beaten wolf, whining. */
-function whimper(out: Out, at: number, volume = 1) {
-	for (const [i, pitch] of [980, 900, 780].entries()) {
-		const [from, length] = [at + i * 0.3, i === 2 ? 0.55 : 0.24];
-		const body = loudness(out, [[0, 0], [0.2, 0.5 * volume], [0.6, 0.4 * volume], [1, 0]], from, length);
-		const voice = tone(out, 'triangle', [[0, pitch * 0.85], [0.25, pitch], [1, pitch * 0.6]], from, length);
-		shake(out, voice.frequency, 11, pitch * 0.02, from, length);
-		voice.connect(body).connect(out.to);
-	}
+/** A beaten wolf: one yap, then a small whine that sinks away. */
+function tamed(out: Out, at: number, volume = 1) {
+	yap(out, at, volume);
+	const [from, length] = [at + 0.42, 0.5];
+	const body = loudness(out, [[0, 0], [0.2, 0.4 * volume], [0.6, 0.3 * volume], [1, 0]], from, length);
+	const voice = tone(out, 'triangle', [[0, 640], [0.25, 760], [1, 430]], from, length);
+	shake(out, voice.frequency, 11, 14, from, length);
+	voice.connect(body).connect(out.to);
 }
 
 // ---- What is heard when ----
@@ -199,13 +208,13 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 		end: call,
 		caught: (out, at) => {
 			bark(out, at, 0.8);
-			bark(out, at + 0.3, 0.8, 760);
-			baa(out, at + 0.75, 390, 0.4, 0.6, 'happy');
+			bark(out, at + 0.24, 0.8);
+			baa(out, at + 0.5, 390, 0.4, 0.6, 'happy');
 		},
 		// The flock cheers over a beaten wolf.
 		sheepWin: (out, at) => {
-			whimper(out, at, 0.8);
-			flock(out, at + 1.1);
+			tamed(out, at);
+			flock(out, at + 0.95);
 		},
 		// The wolves howl, and the flock is sorry.
 		wolfWins: (out, at) => {
