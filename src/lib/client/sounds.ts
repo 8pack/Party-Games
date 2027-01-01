@@ -263,15 +263,6 @@ function evilLaugh(out: Out, at: number, volume = 1, speed = 1) {
 		ha(out, from, scaled([[0, pitch * 0.9], [0.3, pitch * 1.04], [1, pitch * 0.84]]), 0.15 / speed, volume * loud, scaled([[0, 2200], [0.4, 3800], [1, 1800]]), 0.3, speed);
 	}
 }
-/** A beaten wolf: one yap, then a small whine that sinks away. */
-function tamed(out: Out, at: number, volume = 1) {
-	yap(out, at, volume);
-	const [from, length] = [at + 0.58, 0.5];
-	const body = loudness(out, [[0, 0], [0.2, 0.4 * volume], [0.6, 0.3 * volume], [1, 0]], from, length);
-	const voice = tone(out, 'triangle', [[0, 640], [0.25, 760], [1, 430]], from, length);
-	shake(out, voice.frequency, 11, 14, from, length);
-	voice.connect(body).connect(out.to);
-}
 
 // ---- What is heard when ----
 
@@ -326,11 +317,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 		hurry: (out, at) => ticking(out, at, 12),
 		end: (out, at) => howl(out, at, 430, 1.9),
 		caught: (out, at) => yap(out, at, 1.2),
-		// The flock cheers over a beaten wolf.
-		sheepWin: (out, at) => {
-			tamed(out, at);
-			flock(out, at + 1.1);
-		},
+		sheepWin: flock,
 		away: (out, at) => {
 			if (laughUrl) void recording(out, at, laughUrl, 1, SHORT_LAUGH);
 			else evilLaugh(out, at, 1.3);
