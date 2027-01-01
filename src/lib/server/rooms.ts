@@ -3,10 +3,12 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type { InStatement, Row } from '@libsql/client';
 import { addNotice, advance, applyHostAction, needsDraw, readSubmission } from '../game/engine.ts';
 import { CODE_LETTERS, colourTaken, freeColour, sameName } from '../game/names.ts';
+import { isReaction } from '../game/reactions.ts';
 import { inRoom, isConnected } from '../game/players.ts';
 import { defaultsFor, MAX_PLAYERS, type GameId } from '../game/settings.ts';
 import type { Draw, HostAction, Player, Room, Step, Submission } from '../game/types.ts';
 import { db } from './db.ts';
+import { PACK_LISTS } from './packs.ts';
 
 export interface Snapshot {
 	room: Room;
@@ -404,9 +406,10 @@ export async function submit(
 						args: [player, sent.item, JSON.stringify(sent.value), code, phaseId]
 					},
 			{
-				sql: `UPDATE rooms SET version = version + 1, last_action_at = ?
+				// Reactions leave the version alone, so a burst of them never gets in the host's way.
+				sql: `UPDATE rooms SET version = version + ?, last_action_at = ?
 					WHERE code = ? AND phase_id = ?`,
-				args: [now, code, phaseId]
+				args: [isReaction(sent.item) ? 0 : 1, now, code, phaseId]
 			}
 		],
 		'write'
@@ -414,22 +417,27 @@ export async function submit(
 	return null;
 }
 
-/** A random question or word this room hasn't had. Once all have been used, they start over. */
-async function pick({ game, state: { used = [] } }: Room): Promise<Draw> {
+/** A random question or word from the room's pack that it hasn't had. Once all have been used, they start over. */
+async function pick({ game, state: { used = [], settings } }: Room): Promise<Draw> {
 	const client = await db();
-	const table = game === 'wolf' ? 'words' : 'questions';
+	const [table, column] = game === 'wolf' ? ['words', 'word'] : ['questions', 'text'];
+	const pack = JSON.stringify(PACK_LISTS[settings.pack][game]);
+	const inPack = `${column} IN (SELECT value FROM json_each(?))`;
 	const find = async (skip: number[]) => {
 		const { rows } = await client.execute({
 			sql: `SELECT * FROM ${table} WHERE id = (SELECT id FROM ${table}
-				WHERE id NOT IN (SELECT value FROM json_each(?)) ORDER BY random() LIMIT 1)`,
-			args: [JSON.stringify(skip)]
+				WHERE ${inPack} AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY random() LIMIT 1)`,
+			args: [pack, JSON.stringify(skip)]
 		});
 		return rows[0];
 	};
 	const fresh = await find(used);
 	const row = fresh ?? (await find(used.slice(-1)));
 	if (!row) throw new Error(`There are no ${table}. Run npm run db:setup`);
-	const about = { id: Number(row.id), again: !fresh };
+	const forget = fresh
+		? []
+		: (await client.execute({ sql: `SELECT id FROM ${table} WHERE ${inPack}`, args: [pack] })).rows.map((r) => Number(r.id));
+	const about = { id: Number(row.id), forget };
 	if (game === 'sheeple') return { ...about, text: String(row.text) };
 	const roll = () => randomInt(2 ** 40);
 	const wolfWords = (JSON.parse(String(row.wolf_words)) as string[])

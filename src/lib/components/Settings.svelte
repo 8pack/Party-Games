@@ -12,6 +12,7 @@
 		MATCH_TIMES,
 		MAX_PLAYERS,
 		mostWolves,
+		PACKS,
 		suggestedWolves,
 		timeText,
 		WOLF_TIMES,
@@ -78,6 +79,16 @@
 				onpick={set('mode')}
 			/>
 		{/if}
+		<div class="card" role="radiogroup" aria-labelledby="pack">
+			<div class="label" id="pack">Theme pack<small class="soft">What the {view.game === 'wolf' ? 'words' : 'questions'} are about</small></div>
+			<div class="packs">
+				{#each PACKS as p (p.id)}
+					<button type="button" role="radio" aria-checked={settings.pack === p.id} onclick={() => set('pack')(p.id)}>
+						{p.name}<small>{p.about}</small>
+					</button>
+				{/each}
+			</div>
+		</div>
 		<Stepper
 			label="Most players"
 			note="{least} to {MAX_PLAYERS} people"
@@ -273,6 +284,30 @@
 		display: block;
 		font-size: 13px;
 		font-weight: 700;
+	}
+	.packs {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.packs button {
+		min-height: 64px;
+		padding: 8px 12px;
+		border: 2px solid var(--soft);
+		border-radius: 14px;
+		background: transparent;
+		text-align: left;
+		font-size: 15px;
+		font-weight: 800;
+		line-height: 1.25;
+	}
+	.packs small {
+		margin-top: 2px;
+	}
+	.packs [aria-checked='true'] {
+		border-color: var(--main);
+		background: var(--main);
+		color: var(--main-ink);
 	}
 	.check {
 		display: flex;

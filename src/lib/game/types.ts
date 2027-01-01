@@ -10,6 +10,7 @@ export type Phase =
 	| 'live' // in person
 	| 'tie'
 	| 'over'
+	| 'awards' // either game, and back again
 	// Wolf in the Wool
 	| 'word' // looking at your card
 	| 'clue' // one player's turn
@@ -32,8 +33,8 @@ export interface Submission {
 export interface Question {
 	id: number;
 	text: string;
-	/** True when every question has been used and they start over. */
-	again?: boolean;
+	/** When a whole pack has been used, these start over. */
+	forget?: number[];
 }
 
 export interface Word {
@@ -44,7 +45,7 @@ export interface Word {
 	wolfWords: string[];
 	/** Random numbers, one per player, that decide who the wolves are. */
 	dice: number[];
-	again?: boolean;
+	forget?: number[];
 }
 /** What the server picks at random for a new round. */
 export type Draw = Question | Word;
@@ -153,6 +154,23 @@ export interface Notice {
 	at: number;
 }
 
+/** Things worth an award. */
+export type Stat =
+	| 'flock' // in the group that won wool
+	| 'alone' // an answer nobody shared
+	| 'black' // became the Black Sheep
+	| 'wins'
+	| 'away' // as a wolf
+	| 'stolen' // caught, but guessed the word
+	| 'sharp' // votes for a wolf
+	| 'blamed'; // votes from others while innocent
+export type Tally = Record<string, Partial<Record<Stat, number>>>;
+export interface Award {
+	title: string;
+	names: string[];
+	why: string;
+}
+
 export interface HostChange {
 	n: number;
 	to: string;
@@ -177,6 +195,10 @@ export interface RoomState {
 	movedFrom?: GameId | null;
 	sheeple?: SheepleGame | null;
 	wolf?: WolfGame | null;
+	/** By player, since the room opened. It outlasts each game. */
+	tally?: Tally;
+	/** Where the awards were opened from, to go back to. */
+	before?: Phase;
 }
 
 /** What a rule returns: the new state, and the new phase when it changes. */
@@ -319,6 +341,11 @@ export interface RoomView {
 	notices: Notice[];
 	hostChange: HostChange | null;
 	movedFrom: GameId | null;
+	/** How many of each reaction this screen has had. Null where nobody can react. */
+	reactions: number[] | null;
+	/** True once someone has earned an award. */
+	hasAwards: boolean;
+	awards: Award[] | null;
 	sheeple: SheepleView | null;
 	wolf: WolfView | null;
 }
@@ -360,6 +387,8 @@ export const PLAIN_ACTIONS = [
 	'skip',
 	'switch', // take everyone to the other game
 	'end',
-	'again' // back to the lobby
+	'again', // back to the lobby
+	'awards',
+	'done' // with the awards
 ] as const;
 export type PlainAction = (typeof PLAIN_ACTIONS)[number];

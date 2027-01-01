@@ -318,6 +318,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 		end: (out, at) => howl(out, at, 430, 1.9),
 		caught: (out, at) => yap(out, at, 1.2),
 		sheepWin: flock,
+		win: flock, // the awards
 		away: (out, at) => {
 			if (laughUrl) void recording(out, at, laughUrl, 1, SHORT_LAUGH);
 			else evilLaugh(out, at, 1.3);

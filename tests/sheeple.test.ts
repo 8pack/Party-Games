@@ -158,9 +158,9 @@ test('time running out sends what is typed, and skipping and ending work', async
 	await host.getByRole('button', { name: 'Start game' }).click();
 	await expect(marcus.getByRole('timer')).toBeVisible();
 	const question = await host.getByRole('heading', { level: 1 }).textContent();
-	await host.getByRole('button', { name: 'Menu' }).click();
+	await expect(marcus.getByRole('button', { name: 'Skip this question' })).toHaveCount(0);
 	await host.getByRole('button', { name: 'Skip this question' }).click();
-	await host.getByRole('button', { name: 'Skip this question' }).click();
+	await host.getByRole('button', { name: 'Yes, skip' }).click();
 	await expect(marcus.getByRole('heading', { level: 1 })).not.toHaveText(question!);
 	await marcus.getByRole('textbox').fill('typed only');
 	await lockIn(priya, 'locked');

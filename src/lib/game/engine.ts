@@ -1,4 +1,6 @@
 // The rules. Plain TypeScript: no database, no Svelte, no clock of its own.
+import { awardsFor } from './awards.ts';
+import { reactionsView, readReaction } from './reactions.ts';
 import { changeSettings, defaultsFor, GAMES, otherGame, startProblem } from './settings.ts';
 import { byJoined, inRoom, isConnected } from './players.ts';
 import {
@@ -37,7 +39,7 @@ export const HOST_WAIT = { online: 60_000, live: 5 * 60_000 };
 
 /** Settings can change here, but not in the middle of a round. */
 export const betweenRounds = (phase: Phase) =>
-	['lobby', 'results', 'live', 'tie', 'over', 'result'].includes(phase);
+	['lobby', 'results', 'live', 'tie', 'over', 'result', 'awards'].includes(phase);
 
 export function addNotice(state: RoomState, text: string, now: number): RoomState {
 	const n = (state.notices.at(-1)?.n ?? 0) + 1;
@@ -83,7 +85,7 @@ function advanceGame(
 	draw?: Draw
 ): Step | null {
 	const { phase } = room.state;
-	if (phase === 'lobby' || phase === 'over') return null;
+	if (phase === 'lobby' || phase === 'over' || phase === 'awards') return null;
 	const { name, least } = GAMES[room.game];
 	if (inRoom(players).length < least)
 		return backToLobby(room, `The game ended because ${name} needs at least ${least} players`, now);
@@ -145,11 +147,13 @@ export function applyHostAction(
 			if (!who) return { error: 'That player has already gone.' };
 			if (who.id === room.state.hostId) return { error: "The host can't be removed." };
 			const { [who.id]: _, ...scores } = room.state.scores;
+			const { [who.id]: __, ...tally } = room.state.tally ?? {};
 			return {
 				state: addNotice(
 					{
 						...room.state,
 						scores,
+						tally,
 						sheeple: forgetPlayer(room.state.sheeple, who.id),
 						wolf: forgetInWolf(room.state.wolf, who.id)
 					},
@@ -167,7 +171,7 @@ export function applyHostAction(
 				state: {
 					...room.state,
 					phase: 'lobby',
-					settings: defaultsFor(to),
+					settings: { ...defaultsFor(to), pack: room.state.settings.pack },
 					scores: {},
 					sheeple: null,
 					wolf: null,
@@ -179,6 +183,17 @@ export function applyHostAction(
 				phaseEndsAt: null
 			};
 		}
+		case 'awards': {
+			const { phase } = room.state;
+			if (!['lobby', 'over', 'result'].includes(phase)) return { state: room.state };
+			if (!awardsFor(room.state, players).length) return { error: 'Nobody has won an award yet.' };
+			return { state: { ...room.state, phase: 'awards', before: phase }, phaseId: room.phaseId + 1, phaseEndsAt: null };
+		}
+		case 'done': {
+			const { phase, before, ...state } = room.state;
+			if (phase !== 'awards') return { state: room.state };
+			return { state: { ...state, phase: before ?? 'lobby' }, phaseId: room.phaseId + 1, phaseEndsAt: null };
+		}
 		case 'start': {
 			if (room.state.phase !== 'lobby') return { state: room.state };
 			const error = startProblem(room.game, room.state.settings, here.length);
@@ -187,6 +202,7 @@ export function applyHostAction(
 		}
 		// falls through
 		default:
+			if (room.state.phase === 'awards') return { state: room.state };
 			return room.game === 'wolf'
 				? wolfAction(room, players, subs, action, now, draw as Word)
 				: sheepleAction(room, players, subs, action, now, draw as Question);
@@ -201,7 +217,11 @@ export const readSubmission = (
 	player: string,
 	body: Record<string, unknown>
 ) =>
-	room.game === 'wolf'
+	body.type === 'react'
+		? body.phaseId === room.phaseId
+			? readReaction(room.state.phase, subs, player, body.which)
+			: null
+		: room.game === 'wolf'
 		? readWolfSubmission(room, players, subs, player, body)
 		: readSheeple(room, subs, player, body);
 
@@ -214,6 +234,8 @@ export function viewFor(
 	now: number
 ): RoomView {
 	const { state } = room;
+	const awards = awardsFor(state, players);
+	const showing = state.phase === 'awards';
 	return {
 		code: room.code,
 		game: room.game,
@@ -237,7 +259,10 @@ export function viewFor(
 		notices: state.notices,
 		hostChange: state.hostChange,
 		movedFrom: (state.phase === 'lobby' && state.movedFrom) || null,
-		sheeple: sheepleView(room, players, subs, viewer, now),
-		wolf: wolfView(room, players, subs, viewer)
+		reactions: reactionsView(state.phase, subs),
+		hasAwards: awards.length > 0,
+		awards: showing ? awards : null,
+		sheeple: showing ? null : sheepleView(room, players, subs, viewer, now),
+		wolf: showing ? null : wolfView(room, players, subs, viewer)
 	};
 }

@@ -371,7 +371,7 @@ test('in person: the host runs the whole round from one phone', async ({ browser
 	await host.getByRole('button', { name: 'Next word' }).click();
 	await expect(marcus.getByText('Clue round 1 of 2')).toBeVisible();
 	await host.getByRole('button', { name: 'Menu' }).click();
-	await host.getByRole('button', { name: 'Skip this word' }).click();
+	await host.getByRole('dialog').getByRole('button', { name: 'Skip this word' }).click();
 	await expect(host.getByText('Nobody scores, and everyone gets a new word.')).toBeVisible();
 	expect(problems).toEqual([]);
 });

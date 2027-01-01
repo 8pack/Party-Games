@@ -2,6 +2,7 @@
 import { dev } from '$app/env';
 import { viewFor } from '../game/engine.ts';
 import { inRoom, isConnected } from '../game/players.ts';
+import { isReaction } from '../game/reactions.ts';
 import { dueAt } from '../game/sheeple.ts';
 import type { Gone, RoomView } from '../game/types.ts';
 import { currentSnap, type Snapshot } from './rooms.ts';
@@ -129,8 +130,8 @@ class Watcher {
 }
 
 /** Changes whenever any screen would look different. */
-const markOf = ({ room, players }: Snapshot, now: number) =>
-	`${room.version}:${inRoom(players)
+const markOf = ({ room, players, subs }: Snapshot, now: number) =>
+	`${room.version}:${subs.reduce((n, s) => n + (isReaction(s.item) ? Number(s.value) : 0), 0)}:${inRoom(players)
 		.map((p) => (isConnected(p, now) ? '1' : '0'))
 		.join('')}`;
 

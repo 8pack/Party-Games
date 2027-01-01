@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Client } from '@libsql/client';
-import { QUESTIONS } from './questions.ts';
-import { WORDS } from './words.ts';
+import { PACK_QUESTIONS, PACK_WORDS } from './packs.ts';
+import { QUESTIONS as MAIN_QUESTIONS } from './questions.ts';
+import { WORDS as MAIN_WORDS } from './words.ts';
+
+export const QUESTIONS = [...MAIN_QUESTIONS, ...PACK_QUESTIONS];
+export const WORDS = [...MAIN_WORDS, ...PACK_WORDS];
 
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS rooms (

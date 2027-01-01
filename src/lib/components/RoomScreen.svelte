@@ -15,12 +15,15 @@
 	import { RoomLink } from '#lib/client/room.svelte.ts';
 	import { GAMES, type GameId } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
+	import Awards from './Awards.svelte';
 	import EditPlayer from './EditPlayer.svelte';
+	import Floats from './Floats.svelte';
 	import HowTo from './HowTo.svelte';
 	import Lobby from './Lobby.svelte';
 	import Menu from './Menu.svelte';
 	import Message from './Message.svelte';
 	import NoRoom from './NoRoom.svelte';
+	import Reactions from './Reactions.svelte';
 	import Settings from './Settings.svelte';
 	import Round from './sheeple/Round.svelte';
 	import WolfRound from './wolf/Round.svelte';
@@ -125,7 +128,7 @@
 	$effect(() => {
 		if (!view || view.phaseId === phase) return;
 		phase = view.phaseId;
-		if (['answer', 'live', 'word', 'spoken'].includes(view.phase)) screen = 'room';
+		if (['answer', 'live', 'word', 'spoken', 'awards'].includes(view.phase)) screen = 'room';
 	});
 	// Moving to the other game does too.
 	$effect(() => {
@@ -141,7 +144,7 @@
 		if (cue) play(cue);
 	});
 	let menu = $state<ReturnType<typeof Menu>>();
-	const onmore = () => menu?.showMore();
+	const onmore = () => menu?.showPanel('more');
 	// Keep the screen on during a game, where the browser allows it.
 	const playing = $derived(!!view && view.phase !== 'lobby' && !gone);
 	$effect(() => {
@@ -222,6 +225,8 @@
 				onedit={() => (screen = 'edit')}
 				onleave={leave}
 			/>
+			{#if view.reactions && screen === 'room' && !newHost}<Reactions {link} />{/if}
+			<Floats {view} />
 			{#if newHost}
 				<Message
 					{game}
@@ -253,6 +258,8 @@
 				<Settings {view} {link} ondone={() => (screen = 'room')} />
 			{:else if screen === 'edit'}
 				<EditPlayer {view} {link} ondone={() => (screen = 'room')} />
+			{:else if view.awards}
+				<Awards {view} {link} {isHost} {say} />
 			{:else if view.sheeple}
 				<Round {view} {link} {isHost} {say} {onmore} />
 			{:else if view.wolf}
@@ -268,6 +275,7 @@
 					onsettings={() => (screen = 'settings')}
 					onedit={() => (screen = 'edit')}
 					onhow={() => (screen = 'how')}
+					oninvite={() => menu?.showPanel('invite')}
 				/>
 			{/if}
 		{:else}

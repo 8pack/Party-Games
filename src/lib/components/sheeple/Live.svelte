@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skip from '../Skip.svelte';
 	import { hostName, sheepNow, type RoundProps } from './props.ts';
 
 	let { view, game, isHost, act, who }: RoundProps = $props();
@@ -15,6 +16,7 @@
 		<p class="help">
 			Write your answer on paper. When everyone is ready, show them all at once.
 		</p>
+		{#if isHost}<Skip what="question" onskip={() => act('skip')} />{/if}
 	</div>
 	<div class="b">
 		<p class="lead second">

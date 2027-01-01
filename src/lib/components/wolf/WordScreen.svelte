@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skip from '../Skip.svelte';
 	import Card from './Card.svelte';
 	import Head from './Head.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
@@ -28,6 +29,7 @@
 		text="Don't let anyone see your screen."
 	/>
 	<Card {game} {who} />
+	{#if isHost}<Skip what="word" onskip={() => act('skip')} />{/if}
 </div>
 <div class="b">
 	<div class="card tip">

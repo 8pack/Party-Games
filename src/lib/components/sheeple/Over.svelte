@@ -41,6 +41,9 @@
 		<div class="next">
 			{#if isHost}
 				<button type="button" class="btn" onclick={() => act('again')}>Play again</button>
+				{#if view.hasAwards}
+					<button type="button" class="btn more" onclick={() => act('awards')}>End-of-night awards</button>
+				{/if}
 			{:else}
 				<p role="status">{hostName(view)} can start another game.</p>
 			{/if}

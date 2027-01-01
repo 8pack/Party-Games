@@ -17,5 +17,10 @@ export function nextInTurn(players: Player[], ready: Player[], last: string | un
 	if (redo && before && ready.includes(before)) return before;
 	return (before && ready.find((p) => p !== before && byJoined(p, before) > 0)) ?? ready[0];
 }
+/** The ids a room has had, with this one added. A pack that ran out starts over. */
+export const nowUsed = (used: number[] = [], { id, forget = [] }: { id: number; forget?: number[] }) => [
+	...used.filter((old) => !forget.includes(old)),
+	id
+];
 export const byJoined = (a: Player, b: Player) =>
 	a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1);

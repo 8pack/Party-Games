@@ -79,6 +79,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		case 'clue':
 		case 'say':
 		case 'guess':
+		case 'react':
 			failed = await submit(snap, seat.id, body, now);
 			break;
 		default: {

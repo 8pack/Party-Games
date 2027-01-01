@@ -23,6 +23,16 @@ const join = (names: string[]) =>
 
 /** One scene, or a few that take turns on screen. */
 export function scenesOf(view: RoomView): Scene[] {
+	if (view.awards)
+		return [
+			{
+				kind: 'big',
+				kicker: 'The end-of-night awards',
+				title: 'And the winners are...',
+				rows: view.awards.map((a) => ({ name: a.title, text: join(a.names), mark: 'main' })),
+				cols: view.awards.length > 1 ? 2 : 1
+			}
+		];
 	if (view.sheeple) return sheepleScenes(view, view.sheeple);
 	if (view.wolf) return wolfScenes(view, view.wolf);
 	return [];

@@ -1,6 +1,7 @@
 // The rules of Wolf in the Wool, online and in person. Plain TypeScript, like engine.ts.
+import { count } from './awards.ts';
 import { ANSWER_MAX, CHAT_MAX, cleanText } from './names.ts';
-import { byJoined, inRoom, isConnected, levelScores, nextInTurn } from './players.ts';
+import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
 import { startProblem, type WolfSettings } from './settings.ts';
 import { dueAt, MAJORITY } from './sheeple.ts';
 import type {
@@ -113,6 +114,24 @@ export function pointsFor(
 	);
 }
 
+/** What this round adds towards the awards. Nothing if nobody voted. */
+function gainsFrom({ playing, wolves, caught, right, votes, spoken }: WolfGame) {
+	const cast = [...Object.values(votes).flat(), ...spoken];
+	if (!cast.length) return {};
+	return Object.fromEntries(
+		playing.map((id) => [
+			id,
+			wolves.includes(id)
+				? { away: caught.includes(id) ? 0 : 1, stolen: right.includes(id) ? 1 : 0 }
+				: {
+						// In person, the host only counts the votes, so nobody knows who cast them.
+						sharp: (votes[id] ?? []).filter((v) => wolves.includes(v)).length,
+						blamed: cast.filter((v) => v === id).length
+					}
+		])
+	);
+}
+
 /** Shows the word and adds the points. */
 function toResult(room: Room, players: Player[], game: WolfGame, scored: boolean): Step {
 	const { scores } = room.state;
@@ -120,8 +139,9 @@ function toResult(room: Room, players: Player[], game: WolfGame, scored: boolean
 	const added = players
 		.filter((p) => plus[p.id])
 		.map((p) => [p.id, (scores[p.id] ?? 0) + plus[p.id]] as const);
+	const tally = count(room.state.tally, gainsFrom(game));
 	return goTo(
-		{ ...room, state: { ...room.state, scores: { ...scores, ...Object.fromEntries(added) } } },
+		{ ...room, state: { ...room.state, tally, scores: { ...scores, ...Object.fromEntries(added) } } },
 		'result',
 		{ ...game, plus }
 	);
@@ -201,7 +221,7 @@ export function newWord(
 			scores: levelScores(last ? state.scores : {}, here),
 			phase: live ? 'spoken' : 'word',
 			wolf: game,
-			used: [...(draw.again ? [] : (state.used ?? [])), draw.id]
+			used: nowUsed(state.used, draw)
 		},
 		phaseId: room.phaseId + 1,
 		phaseEndsAt: null

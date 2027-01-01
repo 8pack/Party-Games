@@ -2,11 +2,12 @@
 import { randomInt } from 'node:crypto';
 import { freeColour } from '../game/names.ts';
 import { inRoom, isConnected } from '../game/players.ts';
+import { canReact, isReaction, REACTIONS } from '../game/reactions.ts';
 import { GAMES } from '../game/settings.ts';
 import type { Player } from '../game/types.ts';
 import { db } from './db.ts';
 import { hostAction, joinRoom, loadRoom, submit, type Snapshot } from './rooms.ts';
-import { WORDS } from './words.ts';
+import { WORDS } from './schema.ts';
 
 const NAMES = [
 	'Ann', 'Ben', 'Cleo', 'Dan', 'Eve', 'Finn', 'Gus', 'Hana', 'Ivan', 'Jess',
@@ -84,6 +85,8 @@ function movesFor({ room, players, subs }: Snapshot, id: string): Move[] {
 		if (phase === 'guess' && wolf.caught.includes(id) && !sent('guess'))
 			return [{ type: 'guess', text: one([wolf.word, `${wolf.word.slice(0, -1)}${wolf.word.at(-2)}`, 'Umbrella']) }];
 	}
+	if (canReact(phase) && !subs.some((s) => s.player === id && isReaction(s.item)))
+		return [{ type: 'react', which: randomInt(REACTIONS.length) }];
 	return [];
 }
 

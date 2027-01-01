@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db.ts';
-import { QUESTIONS } from './questions.ts';
-import { setUp } from './schema.ts';
+import { PACK_LISTS } from './packs.ts';
+import { QUESTIONS, setUp, WORDS } from './schema.ts';
 import { addTestPlayers, runTestPlayers } from './testPlayers.ts';
-import { WORDS } from './words.ts';
 import {
 	advanceRoom,
 	changeRoom,
@@ -21,7 +20,7 @@ import {
 	wakeRoom
 } from './rooms.ts';
 import { COLOURS } from '../game/names.ts';
-import type { GameId } from '../game/settings.ts';
+import { PACKS, type GameId } from '../game/settings.ts';
 
 const NOW = Date.now();
 let next = 0;
@@ -233,8 +232,9 @@ describe('a Sheeple round', () => {
 	it('does not repeat a question until all have been used', async () => {
 		const { host } = await begin();
 		const { rows } = await (await db()).execute('SELECT count(*) AS n FROM questions');
-		const total = Number(rows[0].n);
+		const total = PACK_LISTS.mixed.sheeple.length;
 		expect(total).toBe(1000);
+		expect(Number(rows[0].n)).toBe(QUESTIONS.length);
 		const asked = [(await snapOf()).room.state.sheeple!.question];
 		for (let i = 1; i < total; i++) {
 			await hostAction(code, host.id, { type: 'skip' }, NOW);
@@ -249,6 +249,57 @@ describe('a Sheeple round', () => {
 	it('only lets the host run it', async () => {
 		const { ids } = await begin();
 		expect(await hostAction(code, ids[1], { type: 'skip' }, NOW)).toBe('Only the host can do that.');
+	});
+});
+
+describe('theme packs', () => {
+	it.each(PACKS)('$name has plenty for both games, all in the database', async ({ id }) => {
+		for (const [game, table, column] of [['sheeple', 'questions', 'text'], ['wolf', 'words', 'word']] as const) {
+			const list = PACK_LISTS[id][game];
+			expect(list.length).toBeGreaterThanOrEqual(50);
+			expect(new Set(list).size).toBe(list.length);
+			const { rows } = await (await db()).execute({
+				sql: `SELECT count(*) AS n FROM ${table} WHERE ${column} IN (SELECT value FROM json_each(?))`,
+				args: [JSON.stringify(list)]
+			});
+			expect(Number(rows[0].n)).toBe(list.length);
+		}
+	});
+	it('only ask what is in the pack, start over when it runs out, and remember the rest', async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		const stateOf = async () => (await loadRoom(code))!.room.state;
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		const [before] = (await stateOf()).used!;
+		await hostAction(code, host.id, { type: 'end' }, NOW);
+		expect(await hostAction(code, host.id, { type: 'settings', changes: { pack: 'caribbean' } }, NOW)).toBeNull();
+		await hostAction(code, host.id, { type: 'again' }, NOW);
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		const list = PACK_LISTS.caribbean.sheeple;
+		const asked = [(await stateOf()).sheeple!.question];
+		while (asked.length < list.length) {
+			await hostAction(code, host.id, { type: 'skip' }, NOW);
+			asked.push((await stateOf()).sheeple!.question);
+		}
+		expect([...asked].sort()).toEqual([...list].sort());
+		await hostAction(code, host.id, { type: 'skip' }, NOW);
+		const { used, sheeple } = await stateOf();
+		expect(used).toHaveLength(2);
+		expect(used![0]).toBe(before);
+		expect(sheeple!.question).not.toBe(asked.at(-1));
+		// The pack comes along to the other game.
+		await hostAction(code, host.id, { type: 'switch' }, NOW);
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		expect(PACK_LISTS.caribbean.wolf).toContain((await stateOf()).wolf!.word);
+		expect(await hostAction(code, host.id, { type: 'settings', changes: { pack: 'nope' } }, NOW)).toBeTruthy();
+	}, 30_000);
+	it('keep what was written for one pack out of the others', () => {
+		const { mixed, family, adults, caribbean } = PACK_LISTS;
+		for (const game of ['sheeple', 'wolf'] as const)
+			for (const text of [...adults[game], ...caribbean[game]]) {
+				expect(mixed[game]).not.toContain(text);
+				expect(family[game]).not.toContain(text);
+			}
 	});
 });
 

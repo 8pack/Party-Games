@@ -4,6 +4,7 @@
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import {
 		GAMES,
+		packName,
 		startProblem,
 		timeText,
 		waitingFor,
@@ -13,7 +14,9 @@
 	import type { RoomView } from '#lib/game/types.ts';
 	import Face from './Face.svelte';
 	import Logo from './Logo.svelte';
+	import Qr from './Qr.svelte';
 	import Segments from './Segments.svelte';
+	import SoundButton from './SoundButton.svelte';
 
 	let {
 		view,
@@ -22,7 +25,8 @@
 		say,
 		onsettings,
 		onedit,
-		onhow
+		onhow,
+		oninvite
 	}: {
 		view: RoomView;
 		link: RoomLink;
@@ -31,6 +35,8 @@
 		onsettings: () => void;
 		onedit: () => void;
 		onhow: () => void;
+		/** Opens the invite, with a QR code big enough to scan across a table. */
+		oninvite: () => void;
 	} = $props();
 
 	const me = $derived(view.players.find((p) => p.id === view.you));
@@ -39,6 +45,10 @@
 	const live = $derived(view.settings.mode === 'live');
 	const problem = $derived(startProblem(view.game, view.settings, view.players.length));
 	const waiting = $derived(waitingFor(view.game, view.players.length));
+	async function awards() {
+		const reply = await link.act('awards');
+		if (!reply.ok) say(reply.error);
+	}
 	let starting = $state(false);
 	async function start() {
 		starting = true;
@@ -69,6 +79,7 @@
 				hint: 'gets a hint'
 			}[wolf.sees];
 			return [
+				packName(wolf.pack),
 				`${wolf.wolves} ${wolf.wolves > 1 ? 'wolves' : 'wolf'}`,
 				sees,
 				`${wolf.rounds} clue ${wolf.rounds > 1 ? 'rounds' : 'round'}`,
@@ -84,7 +95,7 @@
 		}
 		const s = view.settings as SheepleSettings;
 		const time = s.answerTime ? `${timeText(s.answerTime)} to answer` : 'no time limit';
-		return `First to ${s.goal} wool · ${live ? 'answers on paper' : time}`;
+		return `${packName(s.pack)} · First to ${s.goal} wool · ${live ? 'answers on paper' : time}`;
 	});
 
 	// Only in `npm run dev`: pretend players who play by themselves.
@@ -168,6 +179,13 @@
 	</ul>
 {/snippet}
 
+{#snippet tools()}
+	<div class="tools">
+		<button type="button" class="chip" onclick={onhow}>How to play</button>
+		<SoundButton game={view.game} />
+	</div>
+{/snippet}
+
 {#if isHost}
 	<main>
 		<div class="a">
@@ -175,12 +193,18 @@
 				<Logo game={view.game} width={110} />
 				<h1 class="big">{GAMES[view.game].name}</h1>
 				<p class="soft">{tagline}</p>
-				<button type="button" class="chip" onclick={onhow}>How to play</button>
+				{@render tools()}
 			</div>
 			<div class="code">
-				<div>Friends join with this code</div>
-				<strong>{view.code}</strong>
-				<button type="button" onclick={copy}>{copied ? 'Link copied' : 'Copy invite link'}</button>
+				<div>
+					<div>Friends join with this code</div>
+					<strong>{view.code}</strong>
+					<button type="button" onclick={copy}>{copied ? 'Link copied' : 'Copy invite link'}</button>
+				</div>
+				<button type="button" class="qr" title="Make it bigger" onclick={oninvite}>
+					<Qr code={view.code} />
+					<span>Or scan this</span>
+				</button>
 			</div>
 		</div>
 		<div class="b">
@@ -208,6 +232,9 @@
 				<span>Game settings<small class="soft">{summary}</small></span>
 				<b>Change</b>
 			</button>
+			{#if view.hasAwards}
+				<button type="button" class="btn plain small" onclick={awards}>End-of-night awards</button>
+			{/if}
 			<div class="dock">
 				{#if problem}
 					<p class="soft note" role="status">{waiting ? `${waiting}. ` : ''}{problem}</p>
@@ -226,7 +253,7 @@
 					? `The host changed this room from ${moved}. The code is still ${view.code}.`
 					: `Room ${view.code}`}
 			</p>
-			<button type="button" class="chip" onclick={onhow}>How to play</button>
+			{@render tools()}
 		</div>
 		{@render people()}
 		<div class="card wait" role="status">{waiting ?? 'Waiting for the host to start'}...</div>
@@ -260,15 +287,22 @@
 		margin-top: 4px;
 		font-size: 15px;
 	}
-	.top .chip {
+	.tools {
 		margin-top: 10px;
-		padding: 4px 24px;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
 	}
 	.code {
 		background: var(--code-bg);
 		color: #ffffff;
 		border-radius: 20px;
 		padding: 12px;
+		display: flex;
+		justify-content: space-evenly;
+		align-items: center;
+		gap: 12px;
 		text-align: center;
 		font-size: 14px;
 	}
@@ -280,7 +314,7 @@
 		letter-spacing: 8px;
 		color: var(--code-ink);
 	}
-	.code button {
+	.code button:not(.qr) {
 		margin-top: 6px;
 		min-height: 44px;
 		padding: 0 20px;
@@ -291,6 +325,17 @@
 	}
 	.code button:focus-visible {
 		outline-color: var(--code-ink);
+	}
+	.code .qr {
+		flex: 0 0 116px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		font: 800 13px var(--text);
+	}
+	.qr span {
+		display: block;
+		margin-top: 4px;
 	}
 	.heading {
 		display: flex;
@@ -492,6 +537,9 @@
 		.a {
 			flex: 1.3;
 			gap: 18px;
+		}
+		.code .qr {
+			flex-basis: 170px;
 		}
 		.b {
 			gap: 14px;

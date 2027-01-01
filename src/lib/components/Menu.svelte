@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { play, wakeSound, type Cue } from '#lib/client/cue.ts';
-	import { preference, setPreference } from '#lib/client/device.ts';
+	import { prefs, readPrefs, setPref } from '#lib/client/prefs.svelte.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { RULES } from '#lib/game/rules.ts';
 	import { betweenRounds } from '#lib/game/engine.ts';
 	import { GAMES, otherGame, type GameId, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
+	import Qr from './Qr.svelte';
 	import { sheepNow } from './sheeple/props.ts';
 
 	let {
@@ -95,23 +96,26 @@
 					['win', 'Game over']
 				]
 	);
-	let sound = $state(false);
-	let buzz = $state(false);
+	onMount(readPrefs);
 	function flip(name: 'sound' | 'buzz', on: boolean) {
-		setPreference(name, on);
+		setPref(name, on);
 		wakeSound();
 	}
-	/** Lets other screens open "Change game" or "More games". */
-	export function showMore() {
+	/** Lets other screens open one part of the menu. */
+	export function showPanel(next: 'more' | 'invite' | 'scores') {
 		open = true;
-		show('more');
+		show(next);
+	}
+	async function awards() {
+		const reply = await link.act('awards');
+		if (!reply.ok) say(reply.error);
 	}
 	async function bring() {
 		close();
 		const reply = await link.act('switch');
 		if (!reply.ok) say(reply.error);
 	}
-	const playing = $derived(!['lobby', 'over'].includes(view.phase));
+	const playing = $derived(!['lobby', 'over', 'awards'].includes(view.phase));
 	const inRound = $derived(!betweenRounds(view.phase) || view.phase === 'live');
 	const scored = $derived(
 		playing &&
@@ -131,10 +135,6 @@
 	const scores = $derived(
 		view.players.filter((p) => p.score !== null).sort((a, b) => b.score! - a.score!)
 	);
-	function openScores() {
-		open = true;
-		show('scores');
-	}
 	async function confirm() {
 		const what = panel!;
 		close();
@@ -166,8 +166,6 @@
 	}
 	function show(next: Panel | null) {
 		panel = next;
-		sound = preference('sound');
-		buzz = preference('buzz');
 		asking = '';
 		void focusSheet();
 	}
@@ -203,7 +201,7 @@
 			<span class="wide">Room {view.code} ·</span> {label}
 		{:else if label}
 			<span class="wide">Room {view.code} ·</span>
-			<button type="button" class="wool" title="Scoreboard" onclick={openScores}>
+			<button type="button" class="wool" title="Scoreboard" onclick={() => showPanel('scores')}>
 				{label}
 				<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M2 2l4 4 4-4" /></svg>
 			</button>
@@ -241,6 +239,9 @@
 			{#if isHost}
 				<div class="who">Host only</div>
 				{@render item(TITLES.more, () => show('more'))}
+				{#if view.hasAwards && ['lobby', 'over', 'result'].includes(view.phase)}
+					{@render item('End-of-night awards', go(awards))}
+				{/if}
 				{#if inRound}{@render item(TITLES.skip, () => show('skip'))}{/if}
 				{#if playing}{@render item('End game', () => show('end'), true)}{/if}
 				{@render item('Close room', () => show('close'), true)}
@@ -266,23 +267,24 @@
 					</div>
 				{/each}
 			{:else if panel === 'invite'}
-				<p>Share this room code.</p>
+				<p>Scan this with a phone camera, or share the room code.</p>
+				<div class="qr"><Qr code={view.code} /></div>
 				<div class="code">{view.code}</div>
 			{:else if panel === 'how'}
 				{#each RULES[view.game] as rule (rule)}<p>{rule}</p>{/each}
 			{:else if panel === 'sound'}
 				<p>For your turn, and when time is nearly up. This only changes your own device.</p>
 				<label class="check">
-					<input type="checkbox" bind:checked={sound} onchange={() => flip('sound', sound)} />Sound
+					<input type="checkbox" checked={prefs.sound} onchange={(e) => flip('sound', e.currentTarget.checked)} />Sound
 				</label>
 				<label class="check">
-					<input type="checkbox" bind:checked={buzz} onchange={() => flip('buzz', buzz)} />Vibration
+					<input type="checkbox" checked={prefs.buzz} onchange={(e) => flip('buzz', e.currentTarget.checked)} />Vibration
 				</label>
 				<p class="small">Vibration doesn't work on iPhones.</p>
 				<p><b>Try them</b></p>
 				<div class="stack tries">
 					{#each TRY as [cue, name] (cue)}
-						<button type="button" class="chip" disabled={!sound && !buzz} onclick={() => play(cue)}>
+						<button type="button" class="chip" disabled={!prefs.sound && !prefs.buzz} onclick={() => play(cue)}>
 							{name}
 						</button>
 					{/each}
@@ -511,6 +513,10 @@
 		text-align: center;
 		font: 700 40px var(--title);
 		letter-spacing: 6px;
+	}
+	.qr {
+		width: min(260px, 48dvh);
+		margin: 0 auto;
 	}
 	.player {
 		margin: 0 12px;

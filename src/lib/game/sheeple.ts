@@ -1,6 +1,7 @@
 // The rules of Sheeple online. Plain TypeScript, like engine.ts.
+import { count } from './awards.ts';
 import { ANSWER_MAX, cleanText } from './names.ts';
-import { byJoined, inRoom, isConnected, levelScores, nextInTurn } from './players.ts';
+import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
 import { GAMES, type SheepleSettings } from './settings.ts';
 import type {
 	Answer,
@@ -201,6 +202,14 @@ function toResults(room: Room, subs: Submission[]): Step {
 	const { won, loner } = scoreGroups(groups);
 	const winners = groups.find((g) => g.key === won)?.members ?? [];
 	const label = (key: string) => labelOf(game.answers, key);
+	const gains = Object.fromEntries(
+		groups.flatMap((g) =>
+			g.members.map(({ player }) => [
+				player,
+				{ flock: g.key === won ? 1 : 0, alone: g.members.length === 1 ? 1 : 0, black: player === loner ? 1 : 0 }
+			])
+		)
+	);
 	return goTo(
 		room,
 		'results',
@@ -219,7 +228,8 @@ function toResults(room: Room, subs: Submission[]): Step {
 			scores: {
 				...scores,
 				...Object.fromEntries(winners.map((w) => [w.player, (scores[w.player] ?? 0) + 1]))
-			}
+			},
+			tally: count(room.state.tally, gains)
 		}
 	);
 }
@@ -266,7 +276,7 @@ function newRound(
 			...after,
 			phase: live ? 'live' : 'answer',
 			sheeple: game,
-			used: [...(question.again ? [] : (state.used ?? [])), question.id]
+			used: nowUsed(state.used, question)
 		},
 		phaseId: room.phaseId + 1,
 		phaseEndsAt: seconds && !live ? now + seconds * 1000 : null
@@ -277,8 +287,15 @@ function newRound(
 function countMarks(state: RoomState): RoomState {
 	const { marks, ...game } = state.sheeple!;
 	if (!marks) return state;
+	// Keeping the Black Sheep from the last question isn't becoming it.
+	const black = marks.blackSheep !== game.blackSheep ? marks.blackSheep : null;
+	const ids = [...new Set([...marks.won, ...(black ? [black] : [])])];
 	return {
 		...state,
+		tally: count(
+			state.tally,
+			Object.fromEntries(ids.map((id) => [id, { flock: marks.won.includes(id) ? 1 : 0, black: id === black ? 1 : 0 }]))
+		),
 		scores: {
 			...state.scores,
 			...Object.fromEntries(marks.won.map((id) => [id, (state.scores[id] ?? 0) + 1]))
@@ -291,12 +308,17 @@ function toEnd(room: Room, players: Player[], result: Standing, counted = true):
 	const { phase } = room.state;
 	const { round } = room.state.sheeple!;
 	const who = result && 'winner' in result && players.find((p) => p.id === result.winner);
-	return goTo(room, 'over', {
-		end: {
-			winner: who ? { id: who.id, name: who.name } : null,
-			rounds: phase === 'results' || phase === 'tie' || (phase === 'live' && counted) ? round : round - 1
-		}
-	});
+	return goTo(
+		room,
+		'over',
+		{
+			end: {
+				winner: who ? { id: who.id, name: who.name } : null,
+				rounds: phase === 'results' || phase === 'tie' || (phase === 'live' && counted) ? round : round - 1
+			}
+		},
+		{ tally: count(room.state.tally, who ? { [who.id]: { wins: 1 } } : {}) }
+	);
 }
 
 /** The timers, everyone having locked in, and a clear majority in the vote. */

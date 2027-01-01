@@ -4,6 +4,7 @@ import { defaultWolf, type WolfSettings } from './settings.ts';
 import type { HostAction, PlainAction, Player, Room, Step, Submission, Word } from './types.ts';
 import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
+import { PACK_WORDS } from '../server/packs.ts';
 import { WORDS } from '../server/words.ts';
 import { alreadySaid, givesAway, letters, nearlyRight, pointsFor, whoIsOut } from './wolf.ts';
 
@@ -658,7 +659,11 @@ describe('the words', () => {
 	it('are 1,000 different ones', () => {
 		expect(new Set(WORDS.map(([word]) => letters(word))).size).toBe(1000);
 	});
-	it.each(WORDS)('%s has enough usable, different words, and none gives it away', (word, category, hints) => {
+	it('are different in the packs too', () => {
+		const all = [...WORDS, ...PACK_WORDS].map(([word]) => letters(word));
+		expect(new Set(all).size).toBe(all.length);
+	});
+	it.each([...WORDS, ...PACK_WORDS])('%s has enough usable, different words, and none gives it away', (word, category, hints) => {
 		expect(new Set(hints.map(letters)).size).toBe(hints.length);
 		expect(hints.length).toBeGreaterThanOrEqual(9);
 		for (const text of [category, ...hints]) {

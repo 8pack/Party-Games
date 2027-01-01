@@ -3,6 +3,7 @@
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { ANSWER_MAX } from '#lib/game/names.ts';
 	import Face from '../Face.svelte';
+	import Skip from '../Skip.svelte';
 	import type { RoundProps } from './props.ts';
 	import Timer from './Timer.svelte';
 
@@ -91,6 +92,7 @@
 				{/key}
 			{/if}
 		{/if}
+		{#if isHost}<Skip what="question" onskip={() => act('skip')} />{/if}
 	</div>
 	<div class="b">
 		<h2 role="status">

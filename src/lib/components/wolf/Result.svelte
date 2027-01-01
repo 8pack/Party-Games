@@ -53,9 +53,14 @@
 		</div>
 	{/if}
 	<div class="dock">
-		<button type="button" class="btn plain small" onclick={onmore}>
-			{isHost ? 'Change game' : 'More games'}
-		</button>
+		<div class={{ pair: isHost && view.hasAwards }}>
+			<button type="button" class="btn plain small" onclick={onmore}>
+				{isHost ? 'Change game' : 'More games'}
+			</button>
+			{#if isHost && view.hasAwards}
+				<button type="button" class="btn plain small" onclick={() => act('awards')}>End-of-night awards</button>
+			{/if}
+		</div>
 		{#if isHost}
 			<button type="button" class="btn" onclick={() => act('next')}>Next word</button>
 		{:else}
@@ -108,6 +113,9 @@
 	}
 	h2 {
 		font-size: 20px;
+	}
+	.dock .btn {
+		width: 100%;
 	}
 	.note {
 		text-align: center;

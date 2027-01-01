@@ -2,13 +2,15 @@
 	import { onMount, untrack } from 'svelte';
 	import { cueFor, play, soundsFor, wakeSound } from '#lib/client/cue.ts';
 	import { call } from '#lib/client/api.ts';
-	import { preference, setPreference } from '#lib/client/device.ts';
+	import { prefs, readPrefs, setPref } from '#lib/client/prefs.svelte.ts';
 	import { RoomLink } from '#lib/client/room.svelte.ts';
 	import { stayLit } from '#lib/client/lit.ts';
 	import { GAMES } from '#lib/game/settings.ts';
 	import { scenesOf } from '#lib/game/tv.ts';
 	import type { RoomView } from '#lib/game/types.ts';
+	import Floats from './Floats.svelte';
 	import Logo from './Logo.svelte';
+	import Qr from './Qr.svelte';
 	import Timer from './sheeple/Timer.svelte';
 
 	const SCENE_TIME = 12_000;
@@ -75,13 +77,11 @@
 		heard = view;
 		if (cue) play(cue);
 	});
-	let sound = $state(false);
-	onMount(() => void (sound = preference('sound')));
+	onMount(readPrefs);
 	function flip() {
-		sound = !sound;
-		setPreference('sound', sound);
+		setPref('sound', !prefs.sound);
 		wakeSound();
-		if (sound) play(view.game === 'wolf' ? 'turn' : 'baa');
+		if (prefs.sound) play(view.game === 'wolf' ? 'turn' : 'baa');
 	}
 </script>
 
@@ -110,8 +110,13 @@
 			</div>
 		{:else if !scene}
 			<div class="big join">
-				<p>Go to <b>{host}</b> on your phone and join with this code</p>
-				<h1>{code}</h1>
+				<div class="ways">
+					<div>
+						<p>Scan this, or go to <b>{host}</b> and join with this code</p>
+						<h1>{code}</h1>
+					</div>
+					<div class="qr"><Qr {code} /></div>
+				</div>
 				<p class="names">
 					{names.length === 1
 						? `${names[0]} is in`
@@ -132,9 +137,10 @@
 			{/if}
 		{/if}
 	</main>
+	<Floats {view} />
 	<footer>
 		<span role="status">{link.lost ? 'Trying to reconnect...' : ''}</span>
-		<button type="button" onclick={flip}>{sound ? 'Sound is on' : 'Turn on sound'}</button>
+		<button type="button" onclick={flip}>{prefs.sound ? 'Sound is on' : 'Turn on sound'}</button>
 	</footer>
 </div>
 
@@ -227,6 +233,19 @@
 		font-size: calc(170 * var(--u));
 		line-height: 1.1;
 		letter-spacing: calc(26 * var(--u));
+	}
+	.ways {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: calc(56 * var(--u));
+		margin-bottom: calc(28 * var(--u));
+	}
+	.ways > div:first-child {
+		max-width: calc(700 * var(--u));
+	}
+	.qr {
+		flex: 0 0 calc(330 * var(--u));
 	}
 	.join .names {
 		font-size: calc(28 * var(--u));
