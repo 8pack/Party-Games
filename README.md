@@ -11,7 +11,7 @@ Needs Node 24.
     npm install
     npm run dev
 
-It keeps its data in `local.db`, which it creates by itself. Phones on the same Wi-Fi can use the "Network" address it prints. Open that address on your computer too before you copy the invite link, because a localhost link only works on the computer itself.
+It keeps its data in `local.db`, which it creates by itself. Phones on the same Wi-Fi can use the "Network" address it prints. Open that address on your computer too before you copy the invite link or show the QR code, because a localhost link only works on the computer itself.
 
 ## Check it
 
@@ -33,6 +33,14 @@ See "Going live" in PLAN.md. The app creates any missing tables and loads new qu
 - Each open screen sends a small "still here" every 15 seconds, and that is what keeps a player connected. The plan had the live stream do it, but Vercel doesn't tell the server when a browser goes away, so a closed tab would have looked connected for minutes.
 - Lobbies are checked every 2 seconds instead of 3, so people appear within about 2 seconds even when they are on different server copies.
 - All routes share one Vercel function (`maxDuration` is set once, in `vite.config.ts`), so an action can wake the live streams straight away.
+
+## Theme packs
+
+The host picks one in the settings (`PACKS` in `src/lib/game/settings.ts`), and `src/lib/server/packs.ts` says what is in each. Food and drink, Films and stories, and Family mostly pick from the main 1,000 questions and words. Caribbean and Adults only have their own, which never come up in the other packs.
+
+## Awards and reactions
+
+A room counts what happens in both games until it closes (`src/lib/game/awards.ts`), and the host can show the awards from the lobby or after a game. Reactions (`src/lib/game/reactions.ts`) are wiped when the game moves on, and each player can send 15 of each per screen.
 
 ## Sounds
 

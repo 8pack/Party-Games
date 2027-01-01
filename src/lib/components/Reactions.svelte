@@ -25,7 +25,7 @@
 		display: flex;
 		justify-content: center;
 		gap: 6px;
-		padding: 8px 12px 0;
+		padding: 8px 12px;
 	}
 	button {
 		width: 48px;
