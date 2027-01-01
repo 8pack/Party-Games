@@ -208,6 +208,8 @@ test('nobody can share a colour, on the join form or later', async ({ browser })
 		await p.evaluate(() => localStorage.setItem('party-colour', '0'));
 		await p.goto(`/join/${code}`);
 		await expect(p.getByRole('radio')).toHaveCount(40);
+		const order = await p.locator('.colours .name').allTextContents();
+		expect([order[0], order[1], ...order.slice(-2)]).toEqual(['Ocean', 'Blue', 'White', 'Grey']);
 		await expect(dot(p, 'Yellow, taken')).toBeDisabled();
 		await expect(p.getByText('Your colour: Yellow')).toHaveCount(0);
 		await dot(p, 'Teal').check();

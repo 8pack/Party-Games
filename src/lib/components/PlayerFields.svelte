@@ -7,15 +7,16 @@
 		error = ''
 	}: { name: string; colour: number; used?: number[]; error?: string } = $props();
 
-	/** Like a rainbow, with the greys last. */
-	function hue(hex: string) {
+	/** Around the colour wheel from blue, through purple, red, yellow and green. White and grey come last. */
+	const BLUE = 200;
+	function place(hex: string) {
 		const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 		const [top, spread] = [Math.max(r, g, b), Math.max(r, g, b) - Math.min(r, g, b)];
 		if (spread < 20) return 999 - top;
 		const at = top === r ? (g - b) / spread : top === g ? 2 + (b - r) / spread : 4 + (r - g) / spread;
-		return (at * 60 + 375) % 360;
+		return (at * 60 + 720 - BLUE) % 360;
 	}
-	const shown = COLOURS.map((c, i) => ({ ...c, i })).sort((a, b) => hue(a.hex) - hue(b.hex));
+	const shown = COLOURS.map((c, i) => ({ ...c, i })).sort((a, b) => place(a.hex) - place(b.hex));
 </script>
 
 <div class="field">
