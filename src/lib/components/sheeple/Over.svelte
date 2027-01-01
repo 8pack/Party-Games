@@ -149,7 +149,7 @@
 			flex: none;
 			width: 100%;
 			max-width: 1240px;
-			margin: auto;
+			margin: 0 auto;
 			padding: 28px 32px;
 			background: none;
 			color: inherit;

@@ -47,7 +47,7 @@
 		gap: 10px;
 	}
 	@media (min-width: 760px) {
-		.top {
+		:global(.theme:not(:has(> nav))) .top {
 			padding-top: 0;
 		}
 	}

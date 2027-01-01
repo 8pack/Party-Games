@@ -97,11 +97,8 @@
 		if (!reply.ok) say(reply.error);
 	}
 
-	const lastTest = $derived(view.players.findLast((p) => p.name.endsWith(' (test)')));
-	async function removeTestPlayer() {
-		adding = true;
-		const reply = await link.act('remove', { player: lastTest!.id });
-		adding = false;
+	async function removeTestPlayer(player: string) {
+		const reply = await link.act('remove', { player });
 		if (!reply.ok) say(reply.error);
 	}
 
@@ -131,6 +128,17 @@
 					{:else if p.id === view.hostId}<small>{p.id === view.you ? 'Host · You' : 'Host'}</small>
 					{:else if p.id === view.you}<small>You</small>{/if}
 				</span>
+				{#if dev && isHost && p.name.endsWith(' (test)')}
+					<button
+						type="button"
+						class="x"
+						aria-label="Remove {p.name}"
+						title="Remove"
+						onclick={() => removeTestPlayer(p.id)}
+					>
+						<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" /></svg>
+					</button>
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -158,16 +166,9 @@
 			</div>
 			{@render people()}
 			{#if dev}
-				<div class="tests">
-					<button class="btn plain small" disabled={adding} onclick={addTestPlayers}>
-						{missing > 1 ? `Add ${missing} test players` : 'Add a test player'}
-					</button>
-					{#if lastTest}
-						<button class="btn plain small" disabled={adding} onclick={removeTestPlayer}>
-							Remove a test player
-						</button>
-					{/if}
-				</div>
+				<button class="btn plain small" disabled={adding} onclick={addTestPlayers}>
+					{missing > 1 ? `Add ${missing} test players` : 'Add a test player'}
+				</button>
 			{/if}
 			<Segments
 				label="How you're playing"
@@ -321,13 +322,24 @@
 		padding: 6px;
 		font-size: 13px;
 	}
-	.tests {
-		display: flex;
-		gap: 8px;
+	.x {
+		flex-shrink: 0;
+		width: 32px;
+		height: 32px;
+		margin-left: auto;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: transparent;
+		color: var(--soft);
 	}
-	.tests .btn {
-		flex: 1;
-		padding: 6px 10px;
+	.x:hover {
+		color: var(--ink);
+	}
+	.x path {
+		stroke: currentColor;
+		stroke-width: 2.5;
+		stroke-linecap: round;
 	}
 	.note {
 		font-size: 14px;
@@ -373,7 +385,7 @@
 	@media (min-width: 760px) {
 		main:not(.page) {
 			max-width: 1160px;
-			margin: auto;
+			margin: 0 auto;
 			padding: 36px 32px;
 			flex: none;
 			flex-direction: row;

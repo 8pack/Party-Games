@@ -22,7 +22,7 @@ It keeps its data in `local.db`, which it creates by itself. Phones on the same 
 
 ### Playing alone
 
-With `npm run dev`, the host's lobby has an "Add test players" button, and one to remove them again. They join, answer, give clues, chat and vote by themselves, so one person can try a whole game. You still run the game as host. They aren't part of the live site.
+With `npm run dev`, the host's lobby has an "Add test players" button, and an X beside each one to remove them. They join, answer, give clues, chat and vote by themselves, so one person can try a whole game. You still run the game as host. They aren't part of the live site.
 
 ## Put it online
 

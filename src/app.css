@@ -194,7 +194,7 @@ button {
 	font-weight: 800;
 }
 
-/* On wider screens everything sits in the middle. Auto margins keep the top in reach when it is too tall. */
+/* On wider screens, single columns sit in the middle. Auto margins keep the top in reach when one is too tall. */
 @media (min-width: 760px) {
 	.page {
 		flex: none;
@@ -204,6 +204,10 @@ button {
 	}
 	.page > .push {
 		margin-top: 0;
+	}
+	/* Inside a room, under its top bar, every screen starts at the top. */
+	.theme:has(> nav) > .page {
+		margin: 0 auto;
 	}
 	.big {
 		font-size: 52px;
@@ -306,7 +310,7 @@ button {
 	.play {
 		flex: none;
 		max-width: 1160px;
-		margin: auto;
+		margin: 0 auto;
 		padding: 36px 32px;
 		flex-direction: row;
 		align-items: flex-start;

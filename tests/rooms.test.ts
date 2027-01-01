@@ -284,7 +284,7 @@ for (const game of ['sheeple', 'wolf'] as const)
 		await expect(pages[1].getByText(/Round 1/).first()).toBeVisible();
 	});
 
-test('sits in the middle of a wide screen, and at the top of a phone', async ({ browser }) => {
+test('sits in the middle of a wide screen, but at the top in a room or on a phone', async ({ browser }) => {
 	const page = await device(browser);
 	const gaps = () =>
 		page.evaluate(() => {
@@ -292,11 +292,13 @@ test('sits in the middle of a wide screen, and at the top of a phone', async ({ 
 			const top = document.querySelector('.burger')?.closest('nav')?.getBoundingClientRect().bottom ?? 0;
 			return [main.top + scrollY - top, document.documentElement.scrollHeight - main.bottom - scrollY];
 		});
-	const centred = async () => {
+	const check = async (centred: boolean) => {
 		await page.setViewportSize({ width: 1440, height: 1000 });
 		const [above, below] = await gaps();
-		expect(above).toBeGreaterThan(20);
-		expect(Math.abs(above - below)).toBeLessThan(2);
+		if (centred) {
+			expect(above).toBeGreaterThan(20);
+			expect(Math.abs(above - below)).toBeLessThan(2);
+		} else expect(above).toBeLessThan(2);
 		// Too tall to fit: nothing is cut off at the top.
 		await page.setViewportSize({ width: 1440, height: 300 });
 		expect((await gaps())[0]).toBeGreaterThanOrEqual(0);
@@ -304,9 +306,21 @@ test('sits in the middle of a wide screen, and at the top of a phone', async ({ 
 		expect((await gaps())[0]).toBeLessThan(2);
 	};
 	await page.goto('/');
-	await centred();
+	await check(true);
+	await page.goto('/wolf');
+	await check(true);
 	await create(page, 'Ava', 'sheeple');
 	await expect(page.getByText('In the room')).toBeVisible();
-	await centred();
+	await check(false);
 	await expect(page.getByRole('button', { name: /test player/ })).toHaveCount(0);
+	await page.getByRole('button', { name: 'How to play' }).click();
+	await check(false);
+	await page.getByRole('button', { name: 'Back to the lobby' }).click();
+	await page.getByRole('button', { name: /Game settings/ }).click();
+	await check(false);
+	await page.getByRole('button', { name: 'Menu' }).click();
+	await page.getByRole('button', { name: 'Close room' }).click();
+	await page.getByRole('button', { name: /^(Yes|Close)/ }).last().click();
+	await page.goto('/room/BBBB');
+	await check(true);
 });
