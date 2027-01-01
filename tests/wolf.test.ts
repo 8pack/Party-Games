@@ -203,7 +203,7 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 	await expect(marcus.getByRole('heading', { name: 'Scoreboard' })).toBeVisible();
 	await host.getByRole('button', { name: 'Menu' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();
-	await host.getByRole('button', { name: /^(Yes|End)/ }).click();
+	await host.getByRole('dialog').getByRole('button', { name: 'End game' }).click();
 	await expect(marcus.getByText('Waiting for the host to start')).toBeVisible();
 	expect(problems).toEqual([]);
 });
