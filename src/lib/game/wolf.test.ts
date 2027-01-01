@@ -626,7 +626,10 @@ describe('sounds', () => {
 	it('cheer for whoever wins online', () => {
 		expect(heard(online(), () => 0)).toBeNull();
 		const away = online();
-		expect(heard(away, () => away.vote('b', 'a', 'a', 'b'))).toBe('wolfWins');
+		expect(heard(away, () => away.vote('b', 'a', 'a', 'b'))).toBe('away');
+		// One of three caught: most of them got away.
+		const pack = start(7, 'bce', { wolves: 3, redemption: false }).toVote();
+		expect(heard(pack, () => pack.vote('bdf', 'adf', 'adb', 'bag', 'bag', 'bag', 'bfa'))).toBe('wolfWins');
 		for (const [guess, cue] of [['Bucket', 'sheepWin'], [WORD, 'wolfWins']]) {
 			const t = online();
 			expect(heard(t, () => t.vote('c', 'c', 'a', 'c'))).toBe('caught');
@@ -645,7 +648,7 @@ describe('sounds', () => {
 		};
 		expect(shown('ccb')).toEqual(['caught', 'sheepWin']);
 		expect(shown('ccb', {}, true)).toEqual(['caught', 'wolfWins']);
-		expect(shown('bba')).toEqual(['wolfWins', 'start']);
+		expect(shown('bba')).toEqual(['away', 'start']);
 		expect(shown('ccb', { redemption: false })).toEqual(['sheepWin', 'start']);
 		expect(shown('')).toEqual(['end', 'start']);
 	});

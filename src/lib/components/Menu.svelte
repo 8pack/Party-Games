@@ -84,6 +84,7 @@
 					['start', 'Next step'],
 					['caught', 'Wolf caught'],
 					['sheepWin', 'Sheep win'],
+					['away', 'Wolf gets away'],
 					['wolfWins', 'Wolf wins']
 				]
 			: [

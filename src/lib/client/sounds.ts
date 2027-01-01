@@ -231,6 +231,22 @@ async function turnPage({ audio, to }: Out, at: number) {
 	sheet.connect(louder).connect(to);
 	sheet.start(Math.max(at, audio.currentTime));
 }
+/** Paws galloping off, quieter with every stride. */
+function scamper(out: Out, at: number, volume = 1) {
+	for (let stride = 0; stride < 5; stride++) {
+		for (const [late, weight] of [[0, 0.7], [0.07, 0.8], [0.14, 1]]) {
+			const from = at + stride * 0.26 + late;
+			const loud = volume * weight * 0.72 ** stride;
+			const thud = loudness(out, [[0, 0], [0.08, 1.1 * loud], [0.4, 0.4 * loud], [1, 0]], from, 0.07);
+			tone(out, 'triangle', [[0, 330], [0.4, 190], [1, 140]], from, 0.07).connect(thud);
+			// Claws on dry ground, loud enough for a phone's small speaker.
+			const grit = out.audio.createGain();
+			grit.gain.value = 0.9;
+			breath(out, from, 0.07).connect(filter(out, 'bandpass', 1300, 0.9)).connect(grit).connect(thud);
+			thud.connect(out.to);
+		}
+	}
+}
 /** A beaten wolf: one yap, then a small whine that sinks away. */
 function tamed(out: Out, at: number, volume = 1) {
 	yap(out, at, volume);
@@ -296,6 +312,12 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 		sheepWin: (out, at) => {
 			tamed(out, at);
 			flock(out, at + 0.95);
+		},
+		// Off it runs, a sheep wonders where it went, and it howls from far away.
+		away: (out, at) => {
+			scamper(out, at, 0.7);
+			baa(out, at + 1.15, 330, 0.5, 0.55, 'happy');
+			howl(out, at + 1.75, 430, 1.9, 0.5, PROUD);
 		},
 		// The whole pack howls, and the flock is sorry.
 		wolfWins: (out, at) => {

@@ -14,14 +14,16 @@ export type Cue =
 	| 'win' // Sheeple is over
 	| 'caught' // a wolf, who still has a guess
 	| 'sheepWin'
-	| 'wolfWins';
+	| 'away' // no wolf was caught
+	| 'wolfWins'; // by guessing the word, or by most of them getting away
 
 /** Who came out on top, once the room knows who the wolves are. */
 function outcome({ reveal, redemption, result }: WolfView): Cue {
 	const { wolves, caught, right, voted } = reveal!;
 	if (!voted) return 'end';
+	if (!caught.length) return 'away';
 	if (caught.length && redemption && !result) return 'caught';
-	// A wolf wins by getting away, or by guessing the word. With several, most of them have to.
+	// With several wolves, most of them have to get away or guess the word.
 	const beaten = caught.filter((id) => !right.includes(id)).length;
 	return beaten * 2 >= wolves.length ? 'sheepWin' : 'wolfWins';
 }

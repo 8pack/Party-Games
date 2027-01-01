@@ -184,7 +184,7 @@ test('sound is off until it is turned on, and stays on that device', async ({ br
 	await expect(page.getByRole('button', { name: 'Wolf wins' })).toBeDisabled();
 	await page.getByLabel('Sound', { exact: true }).check();
 	await shot(page, 'sound');
-	for (const name of ['Your turn', 'Time nearly up', 'Next step', 'Wolf caught', 'Sheep win', 'Wolf wins']) {
+	for (const name of ['Your turn', 'Time nearly up', 'Next step', 'Wolf caught', 'Sheep win', 'Wolf gets away', 'Wolf wins']) {
 		const before = await notes();
 		await page.getByRole('button', { name }).click();
 		await expect.poll(notes, name).toBeGreaterThan(before);
