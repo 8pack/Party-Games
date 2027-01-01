@@ -192,30 +192,51 @@ function ticking(out: Out, at: number, count: number) {
 		tone(out, 'sine', [[0, 1850 * low], [1, 1500 * low]], from, 0.03).connect(body).connect(out.to);
 	}
 }
-/** "Paper/Next Page" by OxidVideos, from Pixabay. */
-let page: Promise<AudioBuffer | null> | undefined;
-export function loadSounds(audio: BaseAudioContext) {
-	page ??= fetch(pageUrl)
-		.then((reply) => reply.arrayBuffer())
-		.then((data) => audio.decodeAudioData(data))
-		.catch(() => {
-			page = undefined; // another go next time
-			return null;
-		});
-	return page;
+// ---- Recordings ----
+
+/** Your own laugh for the wolf, if there is a file here. Without one, it laughs the way evilLaugh does. */
+const laughUrl: string | undefined = Object.values(
+	import.meta.glob<string>('../assets/wolf-laugh.mp3', { query: '?url', import: 'default', eager: true })
+)[0];
+const loaded = new Map<string, Promise<AudioBuffer | null>>();
+function load(audio: BaseAudioContext, url: string) {
+	let clip = loaded.get(url);
+	if (!clip) {
+		clip = fetch(url)
+			.then((reply) => reply.arrayBuffer())
+			.then((data) => audio.decodeAudioData(data))
+			.catch(() => {
+				loaded.delete(url); // another go next time
+				return null;
+			});
+		loaded.set(url, clip);
+	}
+	return clip;
 }
-async function turnPage({ audio, to }: Out, at: number) {
-	const buffer = await loadSounds(audio);
+export const loadSounds = (audio: BaseAudioContext) =>
+	Promise.all([pageUrl, laughUrl].map((url) => url && load(audio, url)));
+
+/** Plays a recording, or just its first few seconds. Gives back how long it lasts, or 0 if it can't be played. */
+async function recording({ audio, to }: Out, at: number, url: string, volume: number, most = Infinity) {
+	const buffer = await load(audio, url);
 	// Better silent than late.
-	if (!buffer || audio.currentTime > at + 1) return;
-	const sheet = audio.createBufferSource();
-	sheet.buffer = buffer;
-	// The recording is quiet.
-	const louder = audio.createGain();
-	louder.gain.value = 3;
-	sheet.connect(louder).connect(to);
-	sheet.start(Math.max(at, audio.currentTime));
+	if (!buffer || audio.currentTime > at + 1) return 0;
+	const from = Math.max(at, audio.currentTime);
+	const length = Math.min(most, buffer.duration);
+	const clip = audio.createBufferSource();
+	clip.buffer = buffer;
+	const gain = audio.createGain();
+	gain.gain.setValueAtTime(volume, from);
+	if (length < buffer.duration) {
+		gain.gain.setValueAtTime(volume, from + length - 0.1);
+		gain.gain.linearRampToValueAtTime(0, from + length);
+	}
+	clip.connect(gain).connect(to);
+	clip.start(from, 0, length);
+	return length;
 }
+/** "Paper/Next Page" by OxidVideos, from Pixabay. It is quiet, so it is turned up. */
+const turnPage = (out: Out, at: number) => void recording(out, at, pageUrl, 3);
 /** One "ha" from deep in the throat: a puff of air, then a rough voice through an open mouth. */
 function ha(out: Out, at: number, pitch: Curve, length: number, volume: number, mouth: Curve, air: number, size = 1) {
 	const body = loudness(out, [[0, 0], [0.25, 0.8], [0.5, 1], [0.75, 0.7], [1, 0]].map(([t, v]) => [t, v * volume]), at, length);
@@ -257,6 +278,8 @@ function tamed(out: Out, at: number, volume = 1) {
 // ---- What is heard when ----
 
 type Sound = (out: Out, at: number) => void;
+/** How much of your own laugh plays when a wolf gets away, in seconds. */
+const SHORT_LAUGH = 2.6;
 const flock: Sound = (out, at) => {
 	bell(out, at, 0.7);
 	baa(out, at, 230, 0.7, 0.7, 'happy');
@@ -301,7 +324,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 	},
 	wolf: {
 		turn: gadum,
-		start: (out, at) => void turnPage(out, at),
+		start: turnPage,
 		hurry: (out, at) => ticking(out, at, 12),
 		end: (out, at) => howl(out, at, 430, 1.9),
 		caught: (out, at) => yap(out, at, 1.2),
@@ -310,9 +333,18 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 			tamed(out, at);
 			flock(out, at + 1.1);
 		},
-		away: (out, at) => evilLaugh(out, at, 1.3),
+		away: (out, at) => {
+			if (laughUrl) void recording(out, at, laughUrl, 1, SHORT_LAUGH);
+			else evilLaugh(out, at, 1.3);
+		},
 		// It laughs three times, each slower and deeper. In between, the flock is sorry.
-		wolfWins: (out, at) => {
+		wolfWins: async (out, at) => {
+			if (laughUrl) {
+				const length = await recording(out, at, laughUrl, 1);
+				baa(out, at + length, 250, 0.7, 0.6, 'sad');
+				baa(out, at + length + 0.55, 370, 0.7, 0.5, 'sad');
+				return;
+			}
 			evilLaugh(out, at, 1.3);
 			baa(out, at + 1.95, 250, 0.7, 0.6, 'sad');
 			evilLaugh(out, at + 2.7, 1.3, 0.81);

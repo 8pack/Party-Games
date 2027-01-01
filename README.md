@@ -37,3 +37,5 @@ See "Going live" in PLAN.md. The app creates any missing tables and loads new qu
 ## Sounds
 
 The game sounds are made in the browser (`src/lib/client/sounds.ts`), apart from the page turn: "Paper/Next Page" by [OxidVideos](https://pixabay.com/sound-effects/papernext-page-videogame-sfx-449926/), used under the Pixabay Content License.
+
+To give the wolf your own laugh, save it as `src/lib/assets/wolf-laugh.mp3` and restart `npm run dev`. The first 2.6 seconds play when a wolf gets away, and all of it when the wolf wins. Only publish a recording you have permission to use.
