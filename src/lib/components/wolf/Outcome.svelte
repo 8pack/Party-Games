@@ -45,7 +45,14 @@
 			const text = game.result?.guesses[id];
 			if (live) return right.includes(id) ? [`${who(id)} guessed the word.`] : [];
 			const name = who(id);
+			const close = game.result!.close.includes(id);
 			if (!text) return [`${name} didn't guess in time, so every sheep wins 1 more point.`];
+			if (close)
+				return [
+					right.includes(id)
+						? `${name} guessed "${text}". The room said that counts, so ${name === 'You' ? 'you win' : 'they win'} 1 point.`
+						: `${name} guessed "${text}". The room said that doesn't count, so every sheep wins 1 more point.`
+				];
 			return right.includes(id)
 				? [`${name} guessed it, and ${name === 'You' ? 'win' : 'wins'} 1 point.`]
 				: [`${name} guessed "${text}". Wrong! Every sheep wins 1 more point.`];

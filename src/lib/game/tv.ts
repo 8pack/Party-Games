@@ -228,6 +228,21 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 					rows: clues()
 				}
 			];
+		case 'check': {
+			const { word, guesses, paused } = game.checking!;
+			return [
+				{
+					kind: 'big',
+					kicker: `The word was ${word}`,
+					title: paused ? 'Voting is paused. Talk it over!' : 'Close enough to count?',
+					rows: guesses.map((g) => ({
+						name: `${who(g.id)} guessed "${g.text}"`,
+						text: `${g.yes} yes, ${g.no} no`
+					})),
+					cols: 1
+				}
+			];
+		}
 		case 'spoken':
 			return [
 				{
@@ -264,7 +279,9 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 					text: !caught.includes(id)
 						? 'Got away'
 						: right.includes(id)
-							? 'Caught, but guessed the word'
+							? result?.close.includes(id)
+								? `Caught, but "${guess}" was close enough`
+								: 'Caught, but guessed the word'
 							: guess
 								? `Caught, and guessed "${guess}"`
 								: 'Caught',

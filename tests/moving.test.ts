@@ -209,9 +209,10 @@ test('the TV fits 20 players with long names and long answers', async ({ browser
 		...(real.wolf as object), playing: ids, names, wolfCount: 5, ready: ids.slice(0, 9), rounds: 5, clueRound: 5,
 		speaker: 'p19', clues: Object.fromEntries(ids.slice(0, 19).map((id) => [id, Array(5).fill(long)])),
 		voting: { voted: ids.slice(0, 7), mine: null }, guessing: { caught: ids.slice(0, 5), done: [], mine: null },
+		checking: { word: 'Sandcastle', paused: null, guesses: ids.slice(0, 5).map((id) => ({ id, text: long, yes: 9, no: 9, mine: null })) },
 		counts: { by: Object.fromEntries(ids.map((id) => [id, 3])), total: 60, most: 100 },
 		reveal: { wolves: ids.slice(0, 5), out: ids.slice(3, 8), caught: ids.slice(3, 5), right: [], voted: true },
-		result: { word: 'Sandcastle', votes: {}, guesses: { p3: long, p4: long }, plus: { p1: 2 } }
+		result: { word: 'Sandcastle', votes: {}, guesses: { p3: long, p4: long }, close: ['p3'], plus: { p1: 2 } }
 	};
 	const groups = ids.map((id) => ({ key: id, label: long, members: [{ player: id, text: long }], same: false }));
 	const sheeple = {
@@ -239,7 +240,7 @@ test('the TV fits 20 players with long names and long answers', async ({ browser
 		await tv.waitForTimeout(250);
 		await fits(tv, `big-${game}-${phase}`);
 	};
-	for (const phase of ['word', 'clue', 'talk', 'vote', 'guess', 'spoken', 'point', 'reveal', 'result']) await show('wolf', phase);
+	for (const phase of ['word', 'clue', 'talk', 'vote', 'guess', 'check', 'spoken', 'point', 'reveal', 'result']) await show('wolf', phase);
 	for (const phase of ['answer', 'match', 'vote', 'results', 'live', 'over']) await show('sheeple', phase);
 	expect(problems).toEqual([]);
 });

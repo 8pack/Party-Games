@@ -2,7 +2,7 @@
 import { ANSWER_MAX, CHAT_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn } from './players.ts';
 import { startProblem, type WolfSettings } from './settings.ts';
-import { dueAt } from './sheeple.ts';
+import { dueAt, MAJORITY } from './sheeple.ts';
 import type {
 	HostAction,
 	Phase,
@@ -18,6 +18,8 @@ import type {
 } from './types.ts';
 
 export const GUESS_TIME = 30;
+/** Seconds to vote on each guess that looks like a typo. */
+export const CHECK_TIME = 10;
 
 /** Only the letters, for comparing clues and guesses with the word. */
 export const letters = (text: string) =>
@@ -26,6 +28,33 @@ export const letters = (text: string) =>
 		.toLowerCase()
 		.replace(/[^\p{L}]/gu, '');
 export const givesAway = (clue: string, word: string) => letters(clue).includes(letters(word));
+
+/** How many letters must be added, dropped, changed or swapped with the next to turn a into b. */
+function editsApart(a: string[], b: string[]): number {
+	const rows = [b.map((_, j) => j + 1)];
+	rows[0].unshift(0);
+	for (let i = 1; i <= a.length; i++) {
+		const row = [i];
+		for (let j = 1; j <= b.length; j++) {
+			const same = a[i - 1] === b[j - 1];
+			row[j] = Math.min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + (same ? 0 : 1));
+			if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+				row[j] = Math.min(row[j], rows[i - 2][j - 2] + 1);
+		}
+		rows.push(row);
+	}
+	return rows[a.length][b.length];
+}
+/** True for a guess that isn't the word, but might be meant as it: a typo, a plural, or extra words. */
+export function nearlyRight(guess: string, word: string): boolean {
+	const [a, b] = [[...letters(guess)], [...letters(word)]];
+	const [short, long] = [Math.min(a.length, b.length), Math.max(a.length, b.length)];
+	if (short < 3 || a.join('') === b.join('')) return false;
+	if (a.join('').includes(b.join(''))) return true;
+	if (b.join('').includes(a.join('')) && short * 2 >= long) return true;
+	const most = long < 4 ? 0 : long < 6 ? 1 : long < 9 ? 2 : 3;
+	return long - short <= most && editsApart(a, b) <= most;
+}
 
 const SMALL = new Set(
 	('a an the and or but of in on at to for from with by as up out if than then there is are was were be ' +
@@ -214,7 +243,7 @@ function afterVote(room: Room, players: Player[], subs: Submission[], now: numbe
 	return goTo(room, 'guess', next, endsAt(now, GUESS_TIME));
 }
 
-function afterGuess(room: Room, players: Player[], subs: Submission[]): Step {
+function afterGuess(room: Room, players: Player[], subs: Submission[], now: number): Step {
 	const game = room.state.wolf!;
 	const guesses = Object.fromEntries(
 		game.caught.map((id) => {
@@ -223,7 +252,38 @@ function afterGuess(room: Room, players: Player[], subs: Submission[]): Step {
 		})
 	);
 	const right = game.caught.filter((id) => letters(guesses[id] ?? '') === letters(game.word));
-	return toResult(room, players, { ...game, guesses, right }, true);
+	const close = game.caught.filter((id) => nearlyRight(guesses[id] ?? '', game.word));
+	const next = { ...game, guesses, right, close, paused: null };
+	if (!close.length) return toResult(room, players, next, true);
+	return goTo(room, 'check', next, endsAt(now, CHECK_TIME * close.length));
+}
+
+/** The votes on one guess. The wolf who made it has none. */
+function checkVotes(game: WolfGame, id: string, subs: Submission[]) {
+	const cast = own(subs, `same:${id}`).filter((s) => s.player !== id && game.playing.includes(s.player));
+	const yes = cast.filter((s) => s.value === true).length;
+	return { cast, yes, no: cast.length - yes };
+}
+
+/** True once enough people agree, either way, on every guess. */
+const checkSettled = (game: WolfGame, players: Player[], subs: Submission[], now: number) =>
+	(game.close ?? []).every((id) => {
+		const voters = inRoom(players)
+			.filter((p) => p.id !== id && game.playing.includes(p.id) && isConnected(p, now))
+			.map((p) => p.id);
+		const cast = checkVotes(game, id, subs).cast.filter((s) => voters.includes(s.player));
+		const yes = cast.filter((s) => s.value === true).length;
+		return voters.length > 0 && Math.max(yes, cast.length - yes) >= Math.ceil(voters.length * MAJORITY);
+	});
+
+/** As in Sheeple, a guess needs more than half of the votes cast. */
+function afterCheck(room: Room, players: Player[], subs: Submission[]): Step {
+	const game = room.state.wolf!;
+	const passed = (game.close ?? []).filter((id) => {
+		const { yes, no } = checkVotes(game, id, subs);
+		return yes > no;
+	});
+	return toResult(room, players, { ...game, paused: null, right: [...game.right, ...passed] }, true);
 }
 
 /** Timers, and everyone having done their part. */
@@ -268,7 +328,10 @@ export function advanceWolf(
 			return afterVote(room, players, subs, now);
 		}
 		case 'guess':
-			return timeUp || allIn(game.caught, own(subs, 'guess')) ? afterGuess(room, players, subs) : null;
+			return timeUp || allIn(game.caught, own(subs, 'guess')) ? afterGuess(room, players, subs, now) : null;
+		case 'check':
+			if (game.paused) return null;
+			return timeUp || checkSettled(game, players, subs, now) ? afterCheck(room, players, subs) : null;
 		default:
 			return null;
 	}
@@ -287,6 +350,7 @@ function spokenLimits(game: WolfGame, players: Player[]) {
 export function wolfAction(
 	room: Room,
 	players: Player[],
+	subs: Submission[],
 	action: HostAction,
 	now: number,
 	draw?: Word
@@ -318,6 +382,18 @@ export function wolfAction(
 		}
 		case 'toVote':
 			return phase === 'talk' ? toVote(room, now) : same;
+		case 'closeVote':
+			return phase === 'check' ? afterCheck(room, players, subs) : same;
+		case 'pause': {
+			if (phase !== 'check' || game.paused) return same;
+			const left = room.phaseEndsAt === null ? null : Math.max(0, room.phaseEndsAt - now);
+			return { ...keep({ paused: { left } }), phaseEndsAt: null };
+		}
+		case 'resume': {
+			if (phase !== 'check' || !game.paused) return same;
+			const { left } = game.paused;
+			return { ...keep({ paused: null }), phaseEndsAt: left === null ? null : now + left };
+		}
 		case 'hide':
 		case 'show':
 			return phase === 'spoken' || phase === 'point' ? keep({ hidden: action.type === 'hide' }) : same;
@@ -395,6 +471,11 @@ export function readWolfSubmission(
 			return text ? { item: 'say', value: text } : { error: `Messages can have up to ${CHAT_MAX} characters.` };
 		}
 		case 'vote': {
+			if (phase === 'check') {
+				const id = String(body.id);
+				if (typeof body.same !== 'boolean' || id === player || !game.close?.includes(id)) return null;
+				return { item: `same:${id}`, value: body.same };
+			}
 			if (phase !== 'vote' || votesIn(subs).some((s) => s.player === player)) return null;
 			const others = suspects(game, players).filter((id) => id !== player);
 			const need = Math.min(game.wolves.length, others.length);
@@ -477,6 +558,23 @@ export function wolfView(
 						mine: (mine('guess') as string | undefined) ?? null
 					}
 				: null,
+		checking:
+			phase === 'check'
+				? {
+						word: game.word,
+						guesses: (game.close ?? []).map((id) => {
+							const { yes, no } = checkVotes(game, id, subs);
+							return {
+								id,
+								text: game.guesses[id] ?? '',
+								yes,
+								no,
+								mine: (mine(`same:${id}`) as boolean | undefined) ?? null
+							};
+						}),
+						paused: game.paused ?? null
+					}
+				: null,
 		counts: phase === 'point' ? countsView(game, players) : null,
 		reveal: ended
 			? {
@@ -489,7 +587,7 @@ export function wolfView(
 			: null,
 		result:
 			phase === 'result'
-				? { word: game.word, votes: game.votes, guesses: game.guesses, plus: game.plus }
+				? { word: game.word, votes: game.votes, guesses: game.guesses, close: game.close ?? [], plus: game.plus }
 				: null
 	};
 }

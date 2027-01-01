@@ -17,7 +17,7 @@ export function cueFor(before: RoomView | null, view: RoomView): Cue | null {
 			: null;
 	}
 	if (phase === 'clue') return you && view.wolf!.speaker === you ? 'turn' : null;
-	if (['answer', 'live', 'word', 'spoken', 'talk', 'vote', 'point'].includes(phase)) return 'start';
+	if (['answer', 'live', 'word', 'spoken', 'talk', 'vote', 'check', 'point'].includes(phase)) return 'start';
 	if (['results', 'tie', 'over', 'guess', 'reveal', 'result'].includes(phase)) return 'end';
 	return null;
 }

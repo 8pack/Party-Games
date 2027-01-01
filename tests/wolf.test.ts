@@ -64,13 +64,13 @@ async function keepsSecret(page: Page, word: string) {
 }
 
 test('online: two rounds of cards, clues, talk, votes and a last guess', async ({ browser }) => {
-	test.setTimeout(150_000);
+	test.setTimeout(200_000);
 	const names = ['Ava', 'Marcus', 'Priya', 'Jo'];
 	const { pages, host, problems } = await table(browser, names);
 	await host.getByRole('button', { name: 'Start game' }).click();
 	for (const p of pages) await expect(look(p)).toBeVisible();
 
-	const play = async (round: number, caught: boolean) => {
+	const play = async (round: number, caught: boolean, typo = false) => {
 		for (const p of pages) await expect(p.getByText(`Round ${round}`, { exact: false }).first()).toBeVisible();
 		const { wolves, sheep, word } = await roles(pages, names);
 		expect([wolves.length, sheep.length]).toEqual([1, 3]);
@@ -161,6 +161,25 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 			await keepsSecret(wolf.page, word);
 			await shot(wolf.page, 'guess-wolf');
 			await shot(sheep[0].page, 'guess-watch');
+			if (typo) {
+				await wolf.page.getByLabel("What's the word?").fill(`${word}s`);
+				await wolf.page.getByRole('button', { name: 'Lock in guess' }).click();
+				await expect(wolf.page.getByText('The others decide if this counts.')).toBeVisible();
+				const pause = host.getByRole('button', { name: 'Pause' });
+				await pause.click();
+				for (const s of sheep) await expect(s.page.getByText('Voting is paused. Talk it over!')).toBeVisible();
+				await sheep[0].page.getByRole('button', { name: 'It counts' }).click();
+				await expect(sheep[0].page.getByText('1 yes, 0 no')).toBeVisible();
+				await shot(sheep[0].page, 'check-sheep');
+				await shot(wolf.page, 'check-wolf');
+				await shot(host, 'check-host');
+				await host.getByRole('button', { name: 'Resume' }).click();
+				for (const s of sheep) await s.page.getByRole('button', { name: 'It counts' }).click();
+				for (const s of sheep) await expect(s.page.getByText(/The room said that counts, so they win 1 point/)).toBeVisible();
+				await expect(wolf.page.getByText(/so you win 1 point/)).toBeVisible();
+				await shot(host, 'result-typo');
+				return;
+			}
 			await wolf.page.getByLabel("What's the word?").fill('Teapot');
 			await wolf.page.getByRole('button', { name: 'Lock in guess' }).click();
 			for (const p of pages) await expect(p.getByText('guessed "Teapot". Wrong!')).toBeVisible();
@@ -175,6 +194,8 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 	await play(1, true);
 	await host.getByRole('button', { name: 'Next word' }).click();
 	await play(2, false);
+	await host.getByRole('button', { name: 'Next word' }).click();
+	await play(3, true, true);
 
 	const [, marcus] = pages;
 	await marcus.getByRole('button', { name: /Your points: \d/ }).click();

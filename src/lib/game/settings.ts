@@ -83,7 +83,7 @@ export const suggestedWolves = (players: number) =>
 /** Longest a Wolf round can take, in minutes, or null when a timer it depends on is off. */
 export function longestRound(s: WolfSettings, players: number): number | null {
 	if (!s.clueTime || !s.voteTime) return null;
-	return Math.ceil((players * s.rounds * s.clueTime + s.talkTime + s.voteTime + (s.redemption ? 30 : 0)) / 60);
+	return Math.ceil((players * s.rounds * s.clueTime + s.talkTime + s.voteTime + (s.redemption ? 30 + 10 * s.wolves : 0)) / 60);
 }
 
 export const timeText = (s: number) =>

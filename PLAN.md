@@ -272,7 +272,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 3. **Talk.** A timed chat with all clues in view. The host can go to the vote early.
 4. **Vote.** Everyone picks as many people as there are wolves, not themselves. Votes stay hidden until everyone is in. At zero, whatever is picked counts.
 5. **Who's out.** The same number of people as there are wolves, by most votes. **Anyone level with the next person down stays in.** So with one wolf, a tie lets the wolf get away.
-6. **Last guess (only with "Wolf redemption" on, the default).** Each caught wolf has 30 seconds and one guess, compared by letters only. Everyone else watches a waiting screen. Skip this if no wolf was caught.
+6. **Last guess (only with "Wolf redemption" on, the default).** Each caught wolf has 30 seconds and one guess, compared by letters only. Everyone else watches a waiting screen. Skip this if no wolf was caught. A wrong guess that looks like a typo, a plural or the word with extras goes to a vote: everyone but the wolf who made it says whether it counts, with the word on show. It needs more than half of the votes cast, runs for 10 seconds a guess, and ends early once 75% agree. The host can pause or close it.
 7. **Result.** Show the wolves, the word, all votes and the points.
 
 **Points:**

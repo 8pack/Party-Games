@@ -75,8 +75,12 @@ function movesFor({ room, players, subs }: Snapshot, id: string): Move[] {
 			const picks = shuffled(others.map((p) => p.id)).slice(0, wolf.wolves.length);
 			return picks.length ? [{ type: 'vote', picks }] : [];
 		}
+		if (phase === 'check' && id !== hostId) {
+			const guess = wolf.close?.find((c) => c !== id && !sent(`same:${c}`));
+			return guess ? [{ type: 'vote', id: guess, same: randomInt(4) > 0 }] : [];
+		}
 		if (phase === 'guess' && wolf.caught.includes(id) && !sent('guess'))
-			return [{ type: 'guess', text: one([wolf.word, 'Umbrella']) }];
+			return [{ type: 'guess', text: one([wolf.word, `${wolf.word.slice(0, -1)}${wolf.word.at(-2)}`, 'Umbrella']) }];
 	}
 	return [];
 }

@@ -16,6 +16,7 @@ export type Phase =
 	| 'said' // a clue round is done
 	| 'talk'
 	| 'guess' // caught wolves guess the word
+	| 'check' // the room votes on guesses that look like a typo
 	| 'spoken' // in person: clues out loud
 	| 'point' // in person: the host counts the votes
 	| 'reveal' // in person: the wolves, but not the word yet
@@ -137,6 +138,10 @@ export interface WolfGame {
 	/** Caught wolves who guessed the word. */
 	right: string[];
 	guesses: Record<string, string | null>;
+	/** Caught wolves whose guess was close enough for the room to vote on. */
+	close?: string[];
+	/** Set while the host holds that vote open. `left` is the time that was left. */
+	paused?: { left: number | null } | null;
 	/** Points won with this word. */
 	plus: Record<string, number>;
 }
@@ -278,6 +283,12 @@ export interface WolfView {
 	/** Online voting: who is in, and only your own vote. */
 	voting: { voted: string[]; mine: string[] | null } | null;
 	guessing: { caught: string[]; done: string[]; mine: string | null } | null;
+	/** While voting on guesses that look like a typo. Nobody votes on their own. */
+	checking: {
+		word: string;
+		guesses: { id: string; text: string; yes: number; no: number; mine: boolean | null }[];
+		paused: { left: number | null } | null;
+	} | null;
 	/** In person: the votes called out so far. */
 	counts: { by: Record<string, number>; total: number; most: number } | null;
 	reveal: { wolves: string[]; out: string[]; caught: string[]; right: string[]; voted: boolean } | null;
@@ -285,6 +296,7 @@ export interface WolfView {
 		word: string;
 		votes: Record<string, string[]>;
 		guesses: Record<string, string | null>;
+		close: string[];
 		plus: Record<string, number>;
 	} | null;
 }

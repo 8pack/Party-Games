@@ -4,6 +4,7 @@
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Message from '../Message.svelte';
+	import Check from './Check.svelte';
 	import Clues from './Clues.svelte';
 	import Count from './Count.svelte';
 	import Guess from './Guess.svelte';
@@ -111,6 +112,8 @@
 			<Vote {...shared} />
 		{:else if phase === 'guess'}
 			<Guess {...shared} />
+		{:else if phase === 'check'}
+			<Check {...shared} />
 		{:else if phase === 'point'}
 			<Count {...shared} />
 		{:else if phase === 'reveal'}
@@ -118,7 +121,7 @@
 		{:else if phase === 'result'}
 			<Result {...shared} />
 		{/if}
-		{#if !ended && phase !== 'guess'}
+		{#if !ended && phase !== 'guess' && phase !== 'check'}
 			<div class="desk-side">
 				<Side {game} {who} bind:notes card={!cardShown} />
 			</div>

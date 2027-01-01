@@ -329,6 +329,7 @@ describe('test players', () => {
 				if (phase === 'word') await send({ type: 'ready' });
 				if (phase === 'clue' && wolf!.speaker === id) await send({ type: 'clue', text: ['Apple', 'Brick', 'Cloud', 'Drum'][said++] });
 				if (phase === 'vote') await send({ type: 'vote', picks: [wolf!.playing.find((p) => p !== id)] });
+				if (phase === 'check') for (const c of wolf!.close!) await send({ type: 'vote', id: c, same: true });
 				if (phase === 'guess') await send({ type: 'guess', text: 'Nope' });
 			}
 			await turn();

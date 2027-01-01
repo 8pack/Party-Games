@@ -5,7 +5,7 @@ import type { HostAction, PlainAction, Player, Room, Step, Submission, Word } fr
 import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
 import { WORDS } from '../server/words.ts';
-import { alreadySaid, givesAway, letters, pointsFor, whoIsOut } from './wolf.ts';
+import { alreadySaid, givesAway, letters, nearlyRight, pointsFor, whoIsOut } from './wolf.ts';
 
 const WORD = 'Zandcastle';
 const CATEGORY = 'Beachcat';
@@ -187,6 +187,66 @@ describe('an online round', () => {
 	it('counts a right guess by its letters only', () => {
 		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'c').guess('c', '  zand-CASTLE! ');
 		expect(t.scores).toEqual({ a: 1, b: 1, c: 1, d: 1 });
+	});
+	it.each([
+		['Piza', 'Pizza', true],
+		['Spagetti', 'Spaghetti', true],
+		['Resturaunt', 'Restaurant', true],
+		['brigde', 'Bridge', true],
+		['a pizza', 'Pizza', true],
+		['cats', 'Cat', true],
+		['bat', 'Cat', false],
+		['PIZZA!', 'Pizza', false],
+		['Umbrella', 'Pizza', false],
+		['pin', 'Pineapple', false],
+		['', 'Pizza', false]
+	])('"%s" for "%s" goes to a vote: %s', (guess, word, close) => {
+		expect(nearlyRight(guess, word)).toBe(close);
+	});
+	const typo = (size = 5) => {
+		const t = start(size, 'c').toVote();
+		return t.vote(...t.players.map((p) => (p.id === 'c' ? 'a' : 'c'))).guess('c', 'Zandcastel');
+	};
+	const say = (t: Table, ids: string, same: boolean) => {
+		for (const player of ids) t.send(player, { type: 'vote', id: 'c', same });
+		t.wait();
+		return t;
+	};
+	it('lets the room vote on a typo, which counts once 3 in 4 agree', () => {
+		const t = typo();
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['check', t.now + 10_000]);
+		expect(t.send('c', { type: 'vote', id: 'c', same: true })).toBeNull();
+		expect(t.send('a', { type: 'vote', id: 'b', same: true })).toBeNull();
+		say(t, 'ab', true);
+		expect(t.view('a').wolf!.checking).toEqual({
+			word: WORD, paused: null, guesses: [{ id: 'c', text: 'Zandcastel', yes: 2, no: 0, mine: true }]
+		});
+		say(t, 'd', true);
+		expect([t.phase, t.game.right]).toEqual(['result', ['c']]);
+		expect(t.scores).toEqual({ a: 1, b: 1, c: 1, d: 1, e: 1 });
+	});
+	it('turns a typo down on a tie, or with no votes', () => {
+		const t = say(say(typo(), 'ab', true), 'de', false);
+		expect(t.phase).toBe('check');
+		t.wait(10_600);
+		expect([t.phase, t.scores.a, t.scores.c]).toEqual(['result', 2, 0]);
+		const quiet = typo();
+		quiet.wait(10_600);
+		expect([quiet.phase, quiet.scores.c]).toEqual(['result', 0]);
+	});
+	it('lets the host pause that vote, carry on and close it', () => {
+		const t = typo();
+		t.wait(4000);
+		t.host('pause');
+		say(t, 'abde', true);
+		expect(t.wait(5000)).toBe(false);
+		expect([t.phase, t.room.phaseEndsAt, t.view('b').wolf!.checking!.paused]).toEqual(['check', null, { left: 6000 }]);
+		say(t, 'ab', false);
+		t.host('resume');
+		expect(t.room.phaseEndsAt).toBe(t.now + 6000);
+		say(t, 'a', true);
+		t.host('closeVote');
+		expect([t.phase, t.scores.c]).toEqual(['result', 1]);
 	});
 	it('ends at the vote when redemption is off', () => {
 		const t = start(4, 'c', { redemption: false }).toVote().vote('c', 'c', 'a', 'c');
@@ -470,8 +530,10 @@ describe('secrets', () => {
 		const shown = JSON.stringify(scenesOf(tv));
 		expect(scenesOf(tv).length, phase).toBeGreaterThan(0);
 		expect(shown, phase).not.toContain('undefined');
-		if (phase !== 'result') expect(shown, phase).not.toContain(WORD);
-		if (!['guess', 'reveal', 'result'].includes(phase)) expect(shown, phase).not.toMatch(/wolf!|wolves!|caught/i);
+		// The word is out once every guess is in.
+		const out = phase === 'check' || phase === 'result';
+		if (!out) expect(shown, phase).not.toContain(WORD);
+		if (!['guess', 'check', 'reveal', 'result'].includes(phase)) expect(shown, phase).not.toMatch(/wolf!|wolves!|caught/i);
 		// Phones in one room can be heard, so they may only differ over whose turn it is.
 		const before = { ...tv, phaseId: tv.phaseId - 1 };
 		const cues = t.players.map((p) => cueFor(before, t.view(p.id)));
@@ -484,7 +546,7 @@ describe('secrets', () => {
 			const wolf = game.wolves.includes(id);
 			const sheep = !!id && !wolf;
 			expect(text, where).not.toContain('device-');
-			if (phase !== 'result' && !sheep) expect(text, where).not.toContain(WORD);
+			if (!out && !sheep) expect(text, where).not.toContain(WORD);
 			if (!sheep && !(wolf && game.sees === 'category')) expect(text, where).not.toContain(CATEGORY);
 			const given = text.match(new RegExp(GIVEN, 'g')) ?? [];
 			expect(given, where).toEqual(wolf && game.sees === 'hint' ? [game.given[id]] : []);
@@ -529,7 +591,10 @@ describe('secrets', () => {
 		expect([t.phase, t.game.caught.length]).toEqual(['guess', 2]);
 		t.guess('b', 'my guess');
 		check(t);
-		t.guess('c', 'other');
+		t.guess('c', 'Zandcastel');
+		expect(t.phase).toBe('check');
+		check(t);
+		t.host('closeVote');
 		expect(t.phase).toBe('result');
 		check(t);
 	});

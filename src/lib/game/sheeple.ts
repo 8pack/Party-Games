@@ -23,7 +23,7 @@ import type {
 /** Phones send what is typed at zero. This is how long the server waits for it. */
 export const GRACE = 2000;
 const QUICK_GRACE = 500;
-const MAJORITY = 0.75;
+export const MAJORITY = 0.75;
 const MOST_BAAS = 30;
 
 // ---- Comparing answers ----
@@ -150,8 +150,8 @@ function voteSettled(room: Room, players: Player[], subs: Submission[], now: num
 /** When the server acts on the timer: a moment after it reaches zero. */
 export const dueAt = ({ game, phaseEndsAt, state: { phase } }: Room) => {
 	if (phaseEndsAt === null) return null;
-	// Sheeple votes and chat messages are sent at the tap. Everything else is sent at zero.
-	const quick = phase === 'talk' || (phase === 'vote' && game === 'sheeple');
+	// Sheeple votes, votes on a guess and chat messages are sent at the tap. Everything else is sent at zero.
+	const quick = phase === 'talk' || phase === 'check' || (phase === 'vote' && game === 'sheeple');
 	return phaseEndsAt + (quick ? QUICK_GRACE : GRACE);
 };
 

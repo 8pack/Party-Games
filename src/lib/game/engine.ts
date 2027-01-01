@@ -188,7 +188,7 @@ export function applyHostAction(
 		// falls through
 		default:
 			return room.game === 'wolf'
-				? wolfAction(room, players, action, now, draw as Word)
+				? wolfAction(room, players, subs, action, now, draw as Word)
 				: sheepleAction(room, players, subs, action, now, draw as Question);
 	}
 }
