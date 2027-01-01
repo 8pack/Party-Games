@@ -224,20 +224,30 @@ async function turnPage({ audio, to }: Out, at: number) {
 	sheet.connect(louder).connect(to);
 	sheet.start(Math.max(at, audio.currentTime));
 }
-/** Paws galloping off, quieter with every stride. */
-function scamper(out: Out, at: number, volume = 1) {
-	for (let stride = 0; stride < 5; stride++) {
-		for (const [late, weight] of [[0, 0.7], [0.07, 0.8], [0.14, 1]]) {
-			const from = at + stride * 0.26 + late;
-			const loud = volume * weight * 0.72 ** stride;
-			const thud = loudness(out, [[0, 0], [0.08, 1.1 * loud], [0.4, 0.4 * loud], [1, 0]], from, 0.07);
-			tone(out, 'triangle', [[0, 330], [0.4, 190], [1, 140]], from, 0.07).connect(thud);
-			// Claws on dry ground, loud enough for a phone's small speaker.
-			const grit = out.audio.createGain();
-			grit.gain.value = 0.9;
-			breath(out, from, 0.07).connect(filter(out, 'bandpass', 1300, 0.9)).connect(grit).connect(thud);
-			thud.connect(out.to);
-		}
+/** One "ha" from deep in the throat: a puff of air, then a rough voice through an open mouth. */
+function ha(out: Out, at: number, pitch: Curve, length: number, volume: number, mouth: Curve, air: number) {
+	const body = loudness(out, [[0, 0], [0.25, 0.8], [0.5, 1], [0.75, 0.7], [1, 0]].map(([t, v]) => [t, v * volume]), at, length);
+	const voice = tone(out, 'sawtooth', wander(pitch, length, 0.012), at, length);
+	const lips = filter(out, 'lowpass', 800, 0.7);
+	follow(lips.frequency, mouth, at, length);
+	voice.connect(lips);
+	const puff = loudness(out, [[0, air], [0.35, air * 0.35], [1, air * 0.5]], at, length);
+	breath(out, at, length).connect(puff).connect(lips);
+	// A big animal: the "ah" sits a little lower than a person's.
+	for (const [centre, q, amount] of [[640, 4, 2.2], [1080, 6, 1.5], [2350, 7, 1.1], [3200, 7, 0.5]]) {
+		const shape = filter(out, 'bandpass', centre, q);
+		const gain = out.audio.createGain();
+		gain.gain.value = amount;
+		lips.connect(shape).connect(gain).connect(body);
+	}
+	body.connect(out.to);
+}
+/** "Mwaaah-ha-ha-ha-ha...": very pleased with itself, and running out of breath. */
+function evilLaugh(out: Out, at: number, volume = 1) {
+	ha(out, at, [[0, 150], [0.2, 255], [0.5, 280], [0.75, 265], [1, 190]], 0.3, volume, [[0, 350], [0.35, 1000], [0.7, 1500], [1, 900]], 0.05);
+	const laughs = [[205, 0.72], [172, 0.6], [150, 0.5], [165, 0.58], [135, 0.38], [122, 0.28], [112, 0.18]];
+	for (const [n, [pitch, loud]] of laughs.entries()) {
+		ha(out, at + 0.34 + n * 0.22, [[0, pitch * 0.9], [0.3, pitch * 1.04], [1, pitch * 0.84]], 0.15, volume * loud, [[0, 2200], [0.4, 3800], [1, 1800]], 0.3);
 	}
 }
 /** A beaten wolf: one yap, then a small whine that sinks away. */
@@ -306,12 +316,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 			tamed(out, at);
 			flock(out, at + 1.1);
 		},
-		// Off it runs, a sheep wonders where it went, and it howls from far away.
-		away: (out, at) => {
-			scamper(out, at, 0.7);
-			baa(out, at + 1.15, 330, 0.5, 0.55, 'happy');
-			howl(out, at + 1.75, 430, 1.9, 0.5, PROUD);
-		},
+		away: (out, at) => evilLaugh(out, at, 1.3),
 		// The whole pack howls, and the flock is sorry.
 		wolfWins: (out, at) => {
 			howl(out, at, 400, 2.5, 0.9, PROUD);
