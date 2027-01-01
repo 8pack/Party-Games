@@ -125,7 +125,7 @@ test('host controls: settings, handing over, removing and closing', async ({ bro
 
 	await host.getByRole('button', { name: 'Menu', exact: true }).click();
 	await host.getByRole('button', { name: 'Players', exact: true }).click();
-	await host.getByRole('button', { name: 'Remove Jo' }).click();
+	await host.getByRole('dialog').getByRole('button', { name: 'Remove Jo' }).click();
 	await host.getByRole('button', { name: 'Yes, remove' }).click();
 	await expect(jo.getByText("You're out of the room")).toBeVisible();
 	await jo.getByRole('link', { name: 'Join again' }).click();
@@ -285,6 +285,36 @@ for (const game of ['sheeple', 'wolf'] as const)
 		await expect(pages[1].getByText('Step 1 of 5')).toHaveCount(0);
 		await expect(pages[1].getByText(/Round 1/).first()).toBeVisible();
 	});
+
+for (const game of ['sheeple', 'wolf'] as const) {
+	test(`the host can remove someone from a ${game} lobby with the X`, async ({ browser }) => {
+		const [host, jo, priya] = await Promise.all([device(browser), device(browser, SECOND), device(browser)]);
+		const code = await create(host, 'Ava', game);
+		await join(jo, code, 'Jo');
+		await join(priya, code, 'Priya');
+		await expect(host.getByRole('button', { name: /^Remove / })).toHaveCount(2);
+		await expect(priya.getByRole('listitem')).toHaveCount(3);
+		await expect(priya.getByRole('button', { name: /^Remove / })).toHaveCount(0);
+		await host.getByRole('button', { name: 'Remove Jo' }).click();
+		await expect(host.getByText('Remove Jo?')).toBeVisible();
+		// On a short phone, it must not open behind the Start button.
+		await host.getByRole('button', { name: 'Keep' }).click();
+		await host.setViewportSize({ width: 390, height: 560 });
+		await host.evaluate(() => scrollTo(0, 0));
+		await host.getByRole('button', { name: 'Remove Jo' }).evaluate((b: HTMLElement) => b.click());
+		const box = async (name: string) => (await host.getByRole('button', { name }).boundingBox())!;
+		const [yes, dock] = [await box('Yes, remove'), await box('Start game')];
+		expect(yes.y + yes.height).toBeLessThan(dock.y);
+		if (process.env.SHOTS) await host.screenshot({ path: `${process.env.SHOTS}/kick-${game}.png` });
+		await host.getByRole('button', { name: 'Keep' }).click();
+		await expect(host.getByText('3 of 20 players')).toBeVisible();
+		await host.getByRole('button', { name: 'Remove Jo' }).click();
+		await host.getByRole('button', { name: 'Yes, remove' }).click();
+		await expect(jo.getByText('The host removed you from this game.')).toBeVisible();
+		await expect(host.getByText('2 of 20 players')).toBeVisible();
+		await expect(priya.getByRole('listitem')).toHaveCount(2);
+	});
+}
 
 test('sits in the middle of a wide screen, but at the top in a room or on a phone', async ({ browser }) => {
 	const page = await device(browser);

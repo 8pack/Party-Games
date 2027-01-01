@@ -97,7 +97,16 @@
 		if (!reply.ok) say(reply.error);
 	}
 
-	async function removeTestPlayer(player: string) {
+	/** The player whose X was just pressed, until the host says yes or no. */
+	let asking = $state('');
+	/** Moves to the question, clear of the Start button that stays at the bottom of a phone. */
+	function show(keep: HTMLElement) {
+		keep.focus({ preventScroll: true });
+		keep.closest('li')!.scrollIntoView({ block: 'nearest' });
+	}
+	const isTest = (name: string) => dev && name.endsWith(' (test)');
+	async function remove(player: string) {
+		asking = '';
 		const reply = await link.act('remove', { player });
 		if (!reply.ok) say(reply.error);
 	}
@@ -118,23 +127,28 @@
 </script>
 
 {#snippet people()}
-	<ul class={{ crowded: view.players.length > 8 }}>
+	<ul class={{ crowded: view.players.length > 8, manage: isHost }}>
 		{#each view.players as p (p.id)}
-			<li class={{ away: isAway(p) }}>
+			{const ask = $derived(isHost && asking === p.id)}
+			<li class={{ away: isAway(p), ask }}>
 				<Face name={p.name} colour={p.colour} size={26} />
 				<span>
-					{p.name}
-					{#if isAway(p)}<small>Reconnecting...</small>
+					{ask ? `Remove ${p.name}?` : p.name}
+					{#if ask}<small>They need the code to come back.</small>
+					{:else if isAway(p)}<small>Reconnecting...</small>
 					{:else if p.id === view.hostId}<small>{p.id === view.you ? 'Host · You' : 'Host'}</small>
 					{:else if p.id === view.you}<small>You</small>{/if}
 				</span>
-				{#if dev && isHost && p.name.endsWith(' (test)')}
+				{#if ask}
+					<button type="button" class="chip" onclick={() => (asking = '')} {@attach show}>Keep</button>
+					<button type="button" class="chip yes" onclick={() => remove(p.id)}>Yes, remove</button>
+				{:else if isHost && p.id !== view.you}
 					<button
 						type="button"
 						class="x"
 						aria-label="Remove {p.name}"
 						title="Remove"
-						onclick={() => removeTestPlayer(p.id)}
+						onclick={() => (isTest(p.name) ? remove(p.id) : (asking = p.id))}
 					>
 						<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" /></svg>
 					</button>
@@ -322,10 +336,37 @@
 		padding: 6px;
 		font-size: 13px;
 	}
+	/* The host's list needs room for each X. */
+	.manage {
+		grid-auto-flow: dense;
+	}
+	.manage.crowded {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.manage.crowded li {
+		min-height: 40px;
+		padding: 2px 2px 2px 6px;
+	}
+	li.ask {
+		scroll-margin: 80px 0 150px;
+		grid-column: 1 / -1;
+	}
+	.ask > span {
+		flex: 1;
+	}
+	.ask .chip {
+		flex-shrink: 0;
+		padding: 0 12px;
+	}
+	.ask .yes {
+		border-color: #b3261e;
+		background: #b3261e;
+		color: #ffffff;
+	}
 	.x {
 		flex-shrink: 0;
-		width: 32px;
-		height: 32px;
+		width: 36px;
+		height: 36px;
 		margin-left: auto;
 		padding: 0;
 		border: 0;
