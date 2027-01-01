@@ -14,9 +14,9 @@
 		mostWolves,
 		PACKS,
 		suggestedWolves,
+		tapPack,
 		timeText,
 		WOLF_TIMES,
-		type PackId,
 		type SheepleSettings,
 		type WolfSettings
 	} from '#lib/game/settings.ts';
@@ -54,12 +54,6 @@
 		error = reply.ok ? '' : reply.error;
 		if (!--sending) draft = {};
 	};
-	function flipPack(id: PackId) {
-		const { packs } = settings;
-		const next = packs.includes(id) ? packs.filter((p) => p !== id) : [...packs, id];
-		if (next.length) return set('packs')(next);
-		error = 'Keep at least one pack. Pick another first, then take this one off.';
-	}
 </script>
 
 <main class="page">
@@ -87,10 +81,10 @@
 			/>
 		{/if}
 		<div class="card" role="group" aria-labelledby="pack">
-			<div class="label" id="pack">Theme packs<small class="soft">What the {view.game === 'wolf' ? 'words' : 'questions'} are about. Pick one or more, and they take equal turns.</small></div>
+			<div class="label" id="pack">Theme packs<small class="soft">What the {view.game === 'wolf' ? 'words' : 'questions'} are about. Pick more than one, and they take equal turns.</small></div>
 			<div class="packs">
 				{#each PACKS as p (p.id)}
-					<button type="button" role="checkbox" aria-checked={settings.packs.includes(p.id)} onclick={() => flipPack(p.id)}>
+					<button type="button" role="checkbox" aria-checked={settings.packs.includes(p.id)} onclick={() => set('packs')(tapPack(settings.packs, p.id))}>
 						{p.name}<small>{p.about}</small>
 					</button>
 				{/each}

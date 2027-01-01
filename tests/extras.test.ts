@@ -46,16 +46,17 @@ test('the lobby offers a QR code, sound and theme packs', async ({ browser }) =>
 
 	await host.getByRole('button', { name: /Game settings/ }).click();
 	const pack = (name: RegExp) => host.getByRole('checkbox', { name });
-	await pack(/A bit of everything/).click();
-	await expect(host.getByText(/Keep at least one pack/)).toBeVisible();
 	await pack(/Caribbean/).click();
+	await expect(pack(/A bit of everything/)).not.toBeChecked();
 	await pack(/Family/).click();
 	await expect(host.getByText(/For children, pick Family on its own/)).toBeVisible();
 	await shot(host, 'x-packs-family');
 	await pack(/A bit of everything/).click();
-	await expect(pack(/A bit of everything/)).not.toBeChecked();
-	await pack(/Family/).click();
+	await expect(pack(/A bit of everything/)).toBeChecked();
+	await expect(host.getByRole('checkbox', { name: /Caribbean|Family/, checked: true })).toHaveCount(0);
+	await shot(host, 'x-packs-all');
 	await pack(/Food and drink/).click();
+	await pack(/Caribbean/).click();
 	await expect(pack(/Caribbean/)).toBeChecked();
 	await expect(pack(/Food and drink/)).toBeChecked();
 	await shot(host, 'x-packs');
@@ -81,7 +82,6 @@ test('a themed game with reactions, ending with the awards', async ({ browser })
 	await tv.goto(`/tv/${code}`);
 	await host.getByRole('button', { name: /Game settings/ }).click();
 	await host.getByRole('checkbox', { name: /Adults only/ }).click();
-	await host.getByRole('checkbox', { name: /A bit of everything/ }).click();
 	await expect(host.getByRole('checkbox', { name: /A bit of everything/ })).not.toBeChecked();
 	await expect(host.getByRole('checkbox', { name: /Adults only/ })).toBeChecked();
 	await host.getByRole('button', { name: 'Done' }).click();

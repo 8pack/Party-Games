@@ -22,7 +22,7 @@ import {
 } from './rooms.ts';
 import { viewFor } from '../game/engine.ts';
 import { COLOURS } from '../game/names.ts';
-import { PACKS, type GameId } from '../game/settings.ts';
+import { PACKS, tapPack, type GameId } from '../game/settings.ts';
 
 const NOW = Date.now();
 let next = 0;
@@ -293,21 +293,29 @@ describe('theme packs', () => {
 		await hostAction(code, host.id, { type: 'switch' }, NOW);
 		await hostAction(code, host.id, { type: 'start' }, NOW);
 		expect(PACK_LISTS.caribbean.wolf).toContain((await stateOf()).wolf!.word);
-		for (const packs of [['nope'], [], ['food', 'food'], 'food', null])
+		for (const packs of [['nope'], [], ['mixed', 'food'], ['food', 'food'], 'food', null])
 			expect(await hostAction(code, host.id, { type: 'settings', changes: { packs } }, NOW)).toBeTruthy();
 	}, 30_000);
+	it('leave "A bit of everything" on its own', () => {
+		expect(tapPack(['mixed'], 'food')).toEqual(['food']);
+		expect(tapPack(['food'], 'caribbean')).toEqual(['food', 'caribbean']);
+		expect(tapPack(['food', 'caribbean'], 'mixed')).toEqual(['mixed']);
+		expect(tapPack(['food', 'caribbean'], 'food')).toEqual(['caribbean']);
+		expect(tapPack(['food'], 'food')).toEqual(['mixed']);
+		expect(tapPack(['mixed'], 'mixed')).toEqual(['mixed']);
+	});
 	it('take equal turns when mixed, however big they are, and use every one before starting over', async () => {
 		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
 		const host = await seat(code, 'dev-host');
 		const question = async () => (await loadRoom(code))!.room.state.sheeple!.question;
-		await hostAction(code, host.id, { type: 'settings', changes: { packs: ['mixed', 'caribbean'] } }, NOW);
+		await hostAction(code, host.id, { type: 'settings', changes: { packs: ['family', 'caribbean'] } }, NOW);
 		await hostAction(code, host.id, { type: 'start' }, NOW);
 		let island = 0;
 		for (let i = 0; i < 200; i++) {
 			await hostAction(code, host.id, { type: 'skip' }, NOW);
 			if (PACK_LISTS.caribbean.sheeple.includes(await question())) island++;
 		}
-		// About 100. By size alone it would be under 50.
+		// About 100. By size alone it would be about 50.
 		expect(island).toBeGreaterThan(65);
 		expect(island).toBeLessThan(135);
 		// Once one pack is used up, the other carries on without repeats.
@@ -319,14 +327,14 @@ describe('theme packs', () => {
 					args: [JSON.stringify(list)]
 				})
 			).rows.map((r) => Number(r.id));
-		const mixed = await ids(PACK_LISTS.mixed.sheeple);
-		const used = [...(await ids(PACK_LISTS.caribbean.sheeple)), ...mixed.slice(0, -1)];
+		const family = await ids(PACK_LISTS.family.sheeple);
+		const used = [...(await ids(PACK_LISTS.caribbean.sheeple)), ...family.slice(0, -1)];
 		await client.execute({
 			sql: "UPDATE rooms SET state = json_set(state, '$.used', json(?)) WHERE code = ?",
 			args: [JSON.stringify(used), code]
 		});
 		await hostAction(code, host.id, { type: 'skip' }, NOW);
-		expect((await loadRoom(code))!.room.state.used).toEqual([...used, mixed.at(-1)]);
+		expect((await loadRoom(code))!.room.state.used).toEqual([...used, family.at(-1)]);
 		await hostAction(code, host.id, { type: 'skip' }, NOW);
 		expect((await loadRoom(code))!.room.state.used).toHaveLength(1);
 	}, 30_000);

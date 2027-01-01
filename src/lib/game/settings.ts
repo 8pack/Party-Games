@@ -55,6 +55,14 @@ export const PACKS: { id: PackId; name: string; about: string }[] = [
 	{ id: 'adults', name: 'Adults only', about: 'Dating, drinks and bad decisions' }
 ];
 export const packName = (id: PackId) => PACKS.find((p) => p.id === id)!.name;
+/** The packs after tapping one. "A bit of everything" is always on its own, and comes back when nothing else is left. */
+export function tapPack(now: PackId[], id: PackId): PackId[] {
+	if (id === 'mixed') return ['mixed'];
+	const rest = now.filter((p) => p !== 'mixed' && p !== id);
+	const next = now.includes(id) ? rest : [...rest, id];
+	return next.length ? next : ['mixed'];
+}
+
 /** "Caribbean + Family", or "3 packs" when there are too many to list. */
 export const packNames = (ids: PackId[]) =>
 	ids.length > 2
@@ -122,6 +130,7 @@ const mode = oneOf(['online', 'live']);
 const packs = (v: unknown) =>
 	Array.isArray(v) &&
 	v.length > 0 &&
+	(v.length === 1 || !v.includes('mixed')) &&
 	new Set(v).size === v.length &&
 	v.every(oneOf(PACKS.map((p) => p.id)));
 
