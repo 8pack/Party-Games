@@ -51,6 +51,8 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await expect(priya.getByText('Ava is matching')).toBeVisible();
 	await expect(priya.getByText('Possible typo')).toHaveCount(0);
 	await host.getByRole('button', { name: 'Match them' }).click();
+	// Matching moves the cards below, so let that finish before picking one up.
+	await expect(host.getByText('Proposed: Towl → Towel')).toBeVisible();
 	const card = (name: string) => host.locator('[data-key] button.face').filter({ hasText: name });
 	const from = (await card('Sun cream').boundingBox())!;
 	const to = (await card('Sunscreen').boundingBox())!;
