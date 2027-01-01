@@ -51,11 +51,10 @@ function breath({ audio }: Out, at: number, length: number) {
 
 // ---- Sheep ----
 
-type Mood = 'plain' | 'happy' | 'sad';
+type Mood = 'plain' | 'happy';
 const BLEATS: Record<Mood, Curve> = {
 	plain: [[0, 0.82], [0.15, 1], [0.6, 0.97], [1, 0.8]],
-	happy: [[0, 0.85], [0.2, 1.05], [0.7, 1.12], [1, 1.02]],
-	sad: [[0, 0.95], [0.2, 1], [0.6, 0.82], [1, 0.58]]
+	happy: [[0, 0.85], [0.2, 1.05], [0.7, 1.12], [1, 1.02]]
 };
 /** "Baaa": a buzzy voice that wobbles, through a mouth that starts closed and opens wide. */
 function baa(out: Out, at: number, pitch: number, length: number, volume = 1, mood: Mood = 'plain') {
@@ -216,11 +215,11 @@ function load(audio: BaseAudioContext, url: string) {
 export const loadSounds = (audio: BaseAudioContext) =>
 	Promise.all([pageUrl, laughUrl].map((url) => url && load(audio, url)));
 
-/** Plays a recording, or just its first few seconds. Gives back how long it lasts, or 0 if it can't be played. */
+/** Plays a recording, or just its first few seconds. */
 async function recording({ audio, to }: Out, at: number, url: string, volume: number, most = Infinity) {
 	const buffer = await load(audio, url);
 	// Better silent than late.
-	if (!buffer || audio.currentTime > at + 1) return 0;
+	if (!buffer || audio.currentTime > at + 1) return;
 	const from = Math.max(at, audio.currentTime);
 	const length = Math.min(most, buffer.duration);
 	const clip = audio.createBufferSource();
@@ -233,7 +232,6 @@ async function recording({ audio, to }: Out, at: number, url: string, volume: nu
 	}
 	clip.connect(gain).connect(to);
 	clip.start(from, 0, length);
-	return length;
 }
 /** "Paper/Next Page" by OxidVideos, from Pixabay. It is quiet, so it is turned up. */
 const turnPage = (out: Out, at: number) => void recording(out, at, pageUrl, 3);
@@ -337,18 +335,11 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 			if (laughUrl) void recording(out, at, laughUrl, 1, SHORT_LAUGH);
 			else evilLaugh(out, at, 1.3);
 		},
-		// It laughs three times, each slower and deeper. In between, the flock is sorry.
-		wolfWins: async (out, at) => {
-			if (laughUrl) {
-				const length = await recording(out, at, laughUrl, 1);
-				baa(out, at + length, 250, 0.7, 0.6, 'sad');
-				baa(out, at + length + 0.55, 370, 0.7, 0.5, 'sad');
-				return;
-			}
+		// It laughs three times, each slower and deeper.
+		wolfWins: (out, at) => {
+			if (laughUrl) return void recording(out, at, laughUrl, 1);
 			evilLaugh(out, at, 1.3);
-			baa(out, at + 1.95, 250, 0.7, 0.6, 'sad');
 			evilLaugh(out, at + 2.7, 1.3, 0.81);
-			baa(out, at + 5.2, 370, 0.7, 0.5, 'sad');
 			evilLaugh(out, at + 6.1, 1.5, 0.6);
 		}
 	}
