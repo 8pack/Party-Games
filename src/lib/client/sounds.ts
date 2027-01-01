@@ -89,18 +89,9 @@ function bell(out: Out, at: number, volume = 1) {
 // ---- Wolves ----
 
 /** A long "awooo": how high it is (1 is its own pitch) and how open its mouth is (0 to 1). */
-interface Howl {
-	pitch: Curve;
-	mouth: Curve;
-}
-const LONE: Howl = {
+const LONE: { pitch: Curve; mouth: Curve } = {
 	pitch: [[0, 0.62], [0.06, 0.7], [0.2, 0.98], [0.34, 1.03], [0.6, 1], [0.8, 0.95], [1, 0.68]],
 	mouth: [[0, 0.15], [0.2, 0.9], [0.45, 0.6], [0.8, 0.35], [1, 0]]
-};
-/** Leaps up to its top note and holds on to it. */
-const PROUD: Howl = {
-	pitch: [[0, 0.55], [0.07, 0.66], [0.15, 1.08], [0.24, 1.12], [0.5, 1.1], [0.82, 1.04], [1, 0.74]],
-	mouth: [[0, 0.2], [0.17, 1], [0.5, 0.8], [0.8, 0.5], [1, 0.05]]
 };
 function valueAt(curve: Curve, t: number) {
 	const next = curve.findIndex(([part]) => part >= t);
@@ -117,7 +108,8 @@ function wander(curve: Curve, length: number, amount: number): Curve {
 		return [i / steps, valueAt(curve, i / steps) * (1 + off)];
 	});
 }
-function howl(out: Out, at: number, pitch: number, length: number, volume = 1, { pitch: rise, mouth }: Howl = LONE) {
+function howl(out: Out, at: number, pitch: number, length: number, volume = 1) {
+	const { pitch: rise, mouth } = LONE;
 	const body = loudness(out, [[0, 0], [0.05, 0.3], [0.2, 0.85], [0.5, 1], [0.8, 0.7], [1, 0]].map(([t, v]) => [t, v * volume]), at, length);
 	const voice = out.audio.createOscillator();
 	// Mostly one clear note, with enough above it to come from a chest.
@@ -225,7 +217,7 @@ async function turnPage({ audio, to }: Out, at: number) {
 	sheet.start(Math.max(at, audio.currentTime));
 }
 /** One "ha" from deep in the throat: a puff of air, then a rough voice through an open mouth. */
-function ha(out: Out, at: number, pitch: Curve, length: number, volume: number, mouth: Curve, air: number) {
+function ha(out: Out, at: number, pitch: Curve, length: number, volume: number, mouth: Curve, air: number, size = 1) {
 	const body = loudness(out, [[0, 0], [0.25, 0.8], [0.5, 1], [0.75, 0.7], [1, 0]].map(([t, v]) => [t, v * volume]), at, length);
 	const voice = tone(out, 'sawtooth', wander(pitch, length, 0.012), at, length);
 	const lips = filter(out, 'lowpass', 800, 0.7);
@@ -235,19 +227,21 @@ function ha(out: Out, at: number, pitch: Curve, length: number, volume: number, 
 	breath(out, at, length).connect(puff).connect(lips);
 	// A big animal: the "ah" sits a little lower than a person's.
 	for (const [centre, q, amount] of [[640, 4, 2.2], [1080, 6, 1.5], [2350, 7, 1.1], [3200, 7, 0.5]]) {
-		const shape = filter(out, 'bandpass', centre, q);
+		const shape = filter(out, 'bandpass', centre * size, q);
 		const gain = out.audio.createGain();
 		gain.gain.value = amount;
 		lips.connect(shape).connect(gain).connect(body);
 	}
 	body.connect(out.to);
 }
-/** "Mwaaah-ha-ha-ha-ha...": very pleased with itself, and running out of breath. */
-function evilLaugh(out: Out, at: number, volume = 1) {
-	ha(out, at, [[0, 150], [0.2, 255], [0.5, 280], [0.75, 265], [1, 190]], 0.3, volume, [[0, 350], [0.35, 1000], [0.7, 1500], [1, 900]], 0.05);
+/** "Mwaaah-ha-ha-ha-ha...": very pleased with itself, and running out of breath. Slower is also deeper. */
+function evilLaugh(out: Out, at: number, volume = 1, speed = 1) {
+	const scaled = (curve: Curve): Curve => curve.map(([t, v]) => [t, v * speed]);
+	ha(out, at, scaled([[0, 150], [0.2, 255], [0.5, 280], [0.75, 265], [1, 190]]), 0.3 / speed, volume, scaled([[0, 350], [0.35, 1000], [0.7, 1500], [1, 900]]), 0.05, speed);
 	const laughs = [[205, 0.72], [172, 0.6], [150, 0.5], [165, 0.58], [135, 0.38], [122, 0.28], [112, 0.18]];
 	for (const [n, [pitch, loud]] of laughs.entries()) {
-		ha(out, at + 0.34 + n * 0.22, [[0, pitch * 0.9], [0.3, pitch * 1.04], [1, pitch * 0.84]], 0.15, volume * loud, [[0, 2200], [0.4, 3800], [1, 1800]], 0.3);
+		const from = at + (0.34 + n * 0.22) / speed;
+		ha(out, from, scaled([[0, pitch * 0.9], [0.3, pitch * 1.04], [1, pitch * 0.84]]), 0.15 / speed, volume * loud, scaled([[0, 2200], [0.4, 3800], [1, 1800]]), 0.3, speed);
 	}
 }
 /** A beaten wolf: one yap, then a small whine that sinks away. */
@@ -317,19 +311,23 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 			flock(out, at + 1.1);
 		},
 		away: (out, at) => evilLaugh(out, at, 1.3),
-		// The whole pack howls, and the flock is sorry.
+		// It laughs three times, each slower and deeper. In between, the flock is sorry.
 		wolfWins: (out, at) => {
-			howl(out, at, 400, 2.5, 0.9, PROUD);
-			howl(out, at + 0.5, 520, 2, 0.55, PROUD);
-			howl(out, at + 0.95, 330, 1.8, 0.6);
-			baa(out, at + 2.9, 250, 0.7, 0.6, 'sad');
-			baa(out, at + 3.45, 370, 0.7, 0.5, 'sad');
+			evilLaugh(out, at, 1.3);
+			baa(out, at + 1.95, 250, 0.7, 0.6, 'sad');
+			evilLaugh(out, at + 2.7, 1.3, 0.81);
+			baa(out, at + 5.2, 370, 0.7, 0.5, 'sad');
+			evilLaugh(out, at + 6.1, 1.5, 0.6);
 		}
 	}
 };
 
+let playing: GainNode | undefined;
 export function perform(audio: BaseAudioContext, game: GameId, cue: Cue, at = audio.currentTime + 0.02) {
+	// A long laugh must not carry on into the next round.
+	if (playing?.context === audio) playing.gain.setTargetAtTime(0, audio.currentTime, 0.06);
 	const master = audio.createGain();
+	playing = master;
 	master.gain.value = 0.5;
 	// Evens out moments when several animals call at once.
 	const level = audio.createDynamicsCompressor();
