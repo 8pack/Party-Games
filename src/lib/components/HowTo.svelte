@@ -134,4 +134,13 @@
 	.btn {
 		padding: 8px 12px;
 	}
+	@media (min-width: 760px) {
+		/* The same height for each step, so Next stays under the mouse. */
+		main {
+			min-height: min(760px, 100dvh - 64px);
+		}
+		main > .push {
+			margin-top: auto;
+		}
+	}
 </style>

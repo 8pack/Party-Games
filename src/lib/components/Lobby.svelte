@@ -97,6 +97,14 @@
 		if (!reply.ok) say(reply.error);
 	}
 
+	const lastTest = $derived(view.players.findLast((p) => p.name.endsWith(' (test)')));
+	async function removeTestPlayer() {
+		adding = true;
+		const reply = await link.act('remove', { player: lastTest!.id });
+		adding = false;
+		if (!reply.ok) say(reply.error);
+	}
+
 	let copied = $state(false);
 	async function copy() {
 		const url = `${location.origin}/join/${view.code}`;
@@ -150,9 +158,16 @@
 			</div>
 			{@render people()}
 			{#if dev}
-				<button class="btn plain small" disabled={adding} onclick={addTestPlayers}>
-					{missing > 1 ? `Add ${missing} test players` : 'Add a test player'}
-				</button>
+				<div class="tests">
+					<button class="btn plain small" disabled={adding} onclick={addTestPlayers}>
+						{missing > 1 ? `Add ${missing} test players` : 'Add a test player'}
+					</button>
+					{#if lastTest}
+						<button class="btn plain small" disabled={adding} onclick={removeTestPlayer}>
+							Remove a test player
+						</button>
+					{/if}
+				</div>
 			{/if}
 			<Segments
 				label="How you're playing"
@@ -306,6 +321,14 @@
 		padding: 6px;
 		font-size: 13px;
 	}
+	.tests {
+		display: flex;
+		gap: 8px;
+	}
+	.tests .btn {
+		flex: 1;
+		padding: 6px 10px;
+	}
 	.note {
 		font-size: 14px;
 		line-height: 1.4;
@@ -350,7 +373,7 @@
 	@media (min-width: 760px) {
 		main:not(.page) {
 			max-width: 1160px;
-			margin: 0 auto;
+			margin: auto;
 			padding: 36px 32px;
 			flex: none;
 			flex-direction: row;

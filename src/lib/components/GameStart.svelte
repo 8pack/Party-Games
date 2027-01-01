@@ -90,6 +90,9 @@
 		font: 700 18px/1.3 var(--title);
 	}
 	@media (min-width: 760px) {
+		.top {
+			padding-top: 0;
+		}
 		h1 {
 			font-size: 64px;
 		}

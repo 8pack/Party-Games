@@ -194,8 +194,11 @@ button {
 	font-weight: 800;
 }
 
+/* On wider screens everything sits in the middle. Auto margins keep the top in reach when it is too tall. */
 @media (min-width: 760px) {
 	.page {
+		flex: none;
+		margin: auto;
 		padding: 48px 32px;
 		gap: 20px;
 	}
@@ -303,7 +306,7 @@ button {
 	.play {
 		flex: none;
 		max-width: 1160px;
-		margin: 0 auto;
+		margin: auto;
 		padding: 36px 32px;
 		flex-direction: row;
 		align-items: flex-start;

@@ -330,6 +330,14 @@ describe('test players', () => {
 		await addTestPlayers(code, host, NOW);
 		expect((await snap()).players).toHaveLength(5);
 	});
+	it('can be removed by the host', async () => {
+		await addTestPlayers(code, host, NOW);
+		const gone = (await snap()).players.find((p) => p.id !== host)!;
+		expect(await hostAction(code, host, { type: 'remove', player: gone.id }, NOW)).toBeNull();
+		await runTestPlayers(code, NOW, 1);
+		expect((await snap()).players.map((p) => p.id)).not.toContain(gone.id);
+		expect((await snap()).players).toHaveLength(3);
+	});
 	it('can only be added by the host', async () => {
 		expect(await addTestPlayers(code, 'someone', NOW)).toBe('Only the host can do that.');
 	});

@@ -46,4 +46,9 @@
 		flex-direction: column;
 		gap: 10px;
 	}
+	@media (min-width: 760px) {
+		.top {
+			padding-top: 0;
+		}
+	}
 </style>
