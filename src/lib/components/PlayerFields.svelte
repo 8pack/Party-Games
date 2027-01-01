@@ -3,8 +3,19 @@
 	let {
 		name = $bindable(),
 		colour = $bindable(),
+		used = [],
 		error = ''
-	}: { name: string; colour: number; error?: string } = $props();
+	}: { name: string; colour: number; used?: number[]; error?: string } = $props();
+
+	/** Like a rainbow, with the greys last. */
+	function hue(hex: string) {
+		const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+		const [top, spread] = [Math.max(r, g, b), Math.max(r, g, b) - Math.min(r, g, b)];
+		if (spread < 20) return 999 - top;
+		const at = top === r ? (g - b) / spread : top === g ? 2 + (b - r) / spread : 4 + (r - g) / spread;
+		return (at * 60 + 375) % 360;
+	}
+	const shown = COLOURS.map((c, i) => ({ ...c, i })).sort((a, b) => hue(a.hex) - hue(b.hex));
 </script>
 
 <div class="field">
@@ -21,16 +32,18 @@
 	<div id="name-help" class="bad" role="status">{error}</div>
 </div>
 <fieldset>
-	<legend>Your colour</legend>
+	<legend>Your colour: {COLOURS[colour]?.name}</legend>
 	<div class="colours">
-		{#each COLOURS as c, i (c.name)}
-			<label>
-				<input type="radio" name="colour" value={i} bind:group={colour} />
+		{#each shown as c (c.i)}
+			{const gone = $derived(used.includes(c.i) && c.i !== colour)}
+			<label class={{ gone }} title={gone ? `${c.name} is taken` : c.name}>
+				<input type="radio" name="colour" value={c.i} disabled={gone} bind:group={colour} />
 				<span class="dot" style:background={c.hex}></span>
-				<span class="name">{c.name}</span>
+				<span class="name">{c.name}{gone ? ', taken' : ''}</span>
 			</label>
 		{/each}
 	</div>
+	{#if used.length}<p class="soft">Crossed-out colours are taken.</p>{/if}
 </fieldset>
 
 <style>
@@ -67,28 +80,49 @@
 		margin-bottom: 8px;
 	}
 	.colours {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+	}
+	fieldset p {
+		margin-top: 6px;
+		font-size: 14px;
 	}
 	.colours label {
 		position: relative;
-		display: block;
+		height: 44px;
+		display: grid;
+		place-items: center;
 		cursor: pointer;
+	}
+	.colours .gone,
+	.gone input {
+		cursor: not-allowed;
+	}
+	.gone .dot {
+		opacity: 0.35;
+	}
+	.gone::after {
+		content: '';
+		position: absolute;
+		width: 40px;
+		height: 3px;
+		border-radius: 2px;
+		background: var(--ink);
+		transform: rotate(-45deg);
 	}
 	.colours input {
 		position: absolute;
 		inset: 0;
-		width: 48px;
-		height: 48px;
+		width: 100%;
+		height: 100%;
 		margin: 0;
 		opacity: 0;
 		cursor: pointer;
 	}
 	.dot {
 		display: block;
-		width: 48px;
-		height: 48px;
+		width: 38px;
+		height: 38px;
 		border-radius: 50%;
 		border: 2px solid #7f8f78;
 	}

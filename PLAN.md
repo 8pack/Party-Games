@@ -164,7 +164,7 @@ The Vercel allowance (360 GB-hours of memory, 4 hours of active CPU and 1 millio
 
 - **Codes:** 4 random letters with no vowels, so they can't spell anything. Codes are unique across both games. An invite link (`/join/CODE`) opens the right game by itself.
 - **Wrong game:** typing a Wolf code into Sheeple says "That code is for a Wolf in the Wool room" with a button that goes there with the code filled in, and the other way round.
-- **Names:** 1 to 16 characters, unique in the room ignoring capitals. Colour is one of 6 and may repeat.
+- **Names:** 1 to 16 characters, unique in the room ignoring capitals. Colour is one of 40, and nobody in the room shares one. Leaving frees it; someone who comes back gets another if theirs has gone.
 - **Remembering the device:** the first visit sets one random device ID in an `httpOnly`, `SameSite=Lax`, `Secure` cookie that lasts a year and renews on each visit. Store only its hash. (Allow a non-secure cookie on localhost.) Opening a room this device already has a seat in goes straight back to that seat, with no form. Remember the last name and colour on the device to fill in the join form.
 - **Changing devices:** joining from a new device with a name already in the room takes over that seat, with its score, role and any submissions for the current phase.
   - Ask first: "Sam is already in this room. Is that you?" with **Yes, that's me** and **Pick another name**. This stops a second Sam from taking the seat by accident.
@@ -337,7 +337,7 @@ Friends will look in the browser's network tab. The server must never send:
 - Fonts: Fredoka for headings and numbers, Nunito for everything else. Host them in the app, not from Google.
 - Sheeple: background `#EEF6E6`, text `#232A22`, green `#2F6B3A`, yellow `#FFC93C`, red `#A32A1F`.
 - Wolf: background `#1B2140`, bar `#12172E`, cards `#2A3263`, yellow `#FFD86B`, coral `#FF9B7D`.
-- Player colours: `#FFC93C` `#A8DDB5` `#B9D0FF` `#FFB9A3` `#E3C4F5` `#9FE3E3`.
+- Player colours: `#FFC93C` `#A8DDB5` `#B9D0FF` `#FFB9A3` `#E3C4F5` `#9FE3E3`, and 34 more in `src/lib/game/names.ts`.
 - Build real responsive components, not separate phone and desktop copies. Above 8 players, phones use tighter columns with the main button pinned at the bottom.
 - Touch targets at least 44px, visible keyboard focus, and no motion when the device asks for less.
 

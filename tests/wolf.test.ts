@@ -1,4 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { COLOURS } from '../src/lib/game/names.ts';
 import type { RoomView } from '../src/lib/game/types.ts';
 import { create, device, join, SECOND } from './helpers.ts';
 
@@ -138,7 +139,7 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 		const shades = await Promise.all(pages.map((p) => back(p, 'Not me!')));
 		const hex = await wolf.page.evaluate(() => localStorage.getItem('party-colour'));
 		expect(new Set(shades).size).toBe(1);
-		expect(shades[0]).toBe(['rgb(255, 201, 60)', 'rgb(168, 221, 181)', 'rgb(185, 208, 255)', 'rgb(255, 185, 163)', 'rgb(227, 196, 245)', 'rgb(159, 227, 227)'][Number(hex)]);
+		expect(shades[0]).toBe(`rgb(${[1, 3, 5].map((i) => parseInt(COLOURS[Number(hex)].hex.slice(i, i + 2), 16)).join(', ')})`);
 		await shot(host, 'talk');
 		await keepsSecret(wolf.page, word);
 
@@ -251,6 +252,8 @@ test('notes stay on the device, and a wolf leaving means a new word', async ({ b
 test('online: 20 players, 5 wolves, and time running out', async ({ browser }) => {
 	test.setTimeout(150_000);
 	const { pages, host, code, problems } = await table(browser, ['Player number 01', 'Marcus', 'Priya']);
+	const { colours } = await (await host.request.get(`/api/rooms/${code}`)).json();
+	const spare = Array.from({ length: 40 }, (_, i) => i).filter((i) => !colours.includes(i));
 	const bots: APIRequestContext[] = [];
 	for (let i = 4; i <= 20; i++) {
 		const bot = await request.newContext({
@@ -258,7 +261,7 @@ test('online: 20 players, 5 wolves, and time running out', async ({ browser }) =
 			extraHTTPHeaders: { origin: i % 2 ? SECOND : 'http://localhost:4301' }
 		});
 		await bot.get('/wolf'); // gives it a device cookie
-		const res = await bot.post(`/api/rooms/${code}/join`, { data: { name: `Bot ${i}`, colour: i % 4 } });
+		const res = await bot.post(`/api/rooms/${code}/join`, { data: { name: `Bot ${i}`, colour: spare[i] } });
 		expect(res.ok(), await res.text()).toBe(true);
 		bots.push(bot);
 	}

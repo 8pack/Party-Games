@@ -10,6 +10,7 @@ import {
 	closeRoom,
 	createRoom,
 	currentRoom,
+	editPlayer,
 	hostAction,
 	joinRoom,
 	leaveRoom,
@@ -19,17 +20,62 @@ import {
 	touch,
 	wakeRoom
 } from './rooms.ts';
+import { COLOURS } from '../game/names.ts';
 import type { GameId } from '../game/settings.ts';
 
 const NOW = Date.now();
-const who = (name: string) => ({ name, colour: 1 });
+let next = 0;
+const who = (name: string, colour = next++ % COLOURS.length) => ({ name, colour });
 const seat = async (code: string, device: string) => seatOf((await loadRoom(code))!, device)!;
 let code: string;
 
 beforeEach(async () => {
 	const client = await db();
 	await client.batch(['DELETE FROM rooms', 'DELETE FROM players', 'DELETE FROM submissions'], 'write');
+	next = 0;
 	code = await createRoom('sheeple', 'dev-host', who('Ava'), NOW);
+});
+
+describe('colours', () => {
+	const clash = { error: 'Someone already has Yellow. Check your colour, then try again.' };
+	const colourOf = async (device: string) => (await seat(code, device)).colour;
+	it('belong to one person at a time', async () => {
+		expect(await joinRoom(code, 'dev-1', who('Sam', 0), false, NOW)).toEqual(clash);
+		const all = await Promise.all(
+			Array.from({ length: 8 }, (_, i) => joinRoom(code, `dev-${i}`, who(`P${i}`, 5), false, NOW))
+		);
+		expect(all.filter((r) => 'ok' in r)).toHaveLength(1);
+		expect(all.filter((r) => 'error' in r)).toHaveLength(7);
+	});
+	it('can be changed to a free one, or kept', async () => {
+		await joinRoom(code, 'dev-1', who('Sam', 3), false, NOW);
+		const { id } = await seat(code, 'dev-1');
+		expect(await editPlayer(code, id, who('Sam', 0), NOW)).toBe(clash.error);
+		expect(await editPlayer(code, id, who('Samuel', 3), NOW)).toBeNull();
+		expect(await editPlayer(code, id, who('Samuel', 39), NOW)).toBeNull();
+		expect(await seat(code, 'dev-1')).toMatchObject({ name: 'Samuel', colour: 39 });
+	});
+	it('are free once someone leaves, who gets another if they come back', async () => {
+		await joinRoom(code, 'dev-1', who('Sam', 3), false, NOW);
+		await leaveRoom(code, (await seat(code, 'dev-1')).id, NOW);
+		expect(await joinRoom(code, 'dev-2', who('Jo', 3), false, NOW)).toEqual({ ok: true });
+		expect(await joinRoom(code, 'dev-1', null, false, NOW)).toEqual({ ok: true });
+		expect([0, 3]).not.toContain(await colourOf('dev-1'));
+		const mine = await colourOf('dev-1');
+		await leaveRoom(code, (await seat(code, 'dev-1')).id, NOW);
+		await joinRoom(code, 'dev-3', who('Sam', 0), true, NOW);
+		expect(await colourOf('dev-3')).toBe(mine);
+	});
+	it('are 40 different ones that dark text can be read on', () => {
+		expect(COLOURS).toHaveLength(40);
+		expect(new Set(COLOURS.map((c) => c.name)).size).toBe(40);
+		const light = (hex: string) =>
+			[0.2126, 0.7152, 0.0722].reduce((sum, part, i) => {
+				const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+				return sum + part * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+			}, 0.05);
+		for (const { name, hex } of COLOURS) expect(light(hex) / light('#232a22'), name).toBeGreaterThan(4.5);
+	});
 });
 
 describe('joining', () => {

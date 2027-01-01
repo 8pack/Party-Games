@@ -225,13 +225,15 @@ test('20 players on two server copies finish a game', async ({ browser }) => {
 	test.setTimeout(240_000);
 	const host = await device(browser);
 	const code = await create(host, 'P1');
+	const { colours } = await (await host.request.get(`/api/rooms/${code}`)).json();
+	const spare = Array.from({ length: 40 }, (_, i) => i).filter((i) => !colours.includes(i));
 	const others = await Promise.all(
 		Array.from({ length: 19 }, async (_, i) => {
 			const context = await browser.newContext({ baseURL: i % 2 ? SECOND : 'http://localhost:4301' });
 			await context.request.get('/');
 			const post = (path: string, data: object) =>
 				context.request.post(`/api/rooms/${code}/${path}`, { data });
-			const joined = await post('join', { name: `P${i + 2}`, colour: i % 6 });
+			const joined = await post('join', { name: `P${i + 2}`, colour: spare[i] });
 			expect(joined.ok()).toBe(true);
 			return { context, post };
 		})

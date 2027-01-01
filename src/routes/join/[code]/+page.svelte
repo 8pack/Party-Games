@@ -9,7 +9,7 @@
 
 {#if data.game}
 	<div class="theme {data.game}">
-		{#key data.code}<JoinForm game={data.game} kind="join" fixedCode={data.code} />{/key}
+		{#key data.code}<JoinForm game={data.game} kind="join" fixedCode={data.code} colours={data.colours} />{/key}
 	</div>
 {:else}
 	<NoRoom />

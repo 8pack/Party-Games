@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { call } from '#lib/client/api.ts';
 	import { lastPlayer, rememberPlayer } from '#lib/client/device.ts';
-	import { cleanName } from '#lib/game/names.ts';
+	import { cleanName, freeColour } from '#lib/game/names.ts';
 	import { GAMES, type GameId } from '#lib/game/settings.ts';
 	import CodeInput from './CodeInput.svelte';
 	import PlayerFields from './PlayerFields.svelte';
@@ -12,15 +12,18 @@
 		game,
 		kind,
 		fixedCode = '',
+		colours = [],
 		onback
-	}: { game: GameId; kind: 'create' | 'join'; fixedCode?: string; onback?: () => void } = $props();
+	}: { game: GameId; kind: 'create' | 'join'; fixedCode?: string; colours?: number[]; onback?: () => void } = $props();
 
-	type Found = { code: string; game: GameId; players: number; seated: boolean };
+	type Found = { code: string; game: GameId; players: number; colours: number[]; seated: boolean };
 	let typed = $state('');
 	let found = $state<Found | null>(null);
 	let codeError = $state('');
 	let name = $state('');
 	let colour = $state(0);
+	/** Colours other people in the room have. */
+	let used = $state.raw(untrack(() => colours));
 	let error = $state('');
 	let taken = $state('');
 	let busy = $state(false);
@@ -34,12 +37,17 @@
 	onMount(() => {
 		const last = lastPlayer();
 		name ||= last.name; // keep anything typed while the page loaded
-		colour = last.colour;
+		colour = freeColour(used, last.colour);
 	});
+	function nowUsed(list: number[]) {
+		used = list;
+		colour = freeColour(list, colour);
+	}
 
 	async function look() {
 		const asked = typed;
 		found = null;
+		used = [];
 		codeError = '';
 		if (asked.length !== 4) return;
 		const reply = await call<Found>(`/api/rooms/${asked}`);
@@ -48,6 +56,7 @@
 		else if (reply.data.seated) await goto(`/room/${asked}`);
 		else {
 			found = reply.data;
+			nowUsed(found.game === game ? found.colours : []);
 			if (found.game !== game) codeError = `That code is for a ${GAMES[found.game].name} room.`;
 		}
 	}
@@ -67,6 +76,11 @@
 		if (!reply.ok) {
 			error = reply.error;
 			taken = '';
+			if (kind === 'join') {
+				// Perhaps someone just took this colour.
+				const room = await call<Found>(`/api/rooms/${code}`);
+				if (room.ok) nowUsed(room.data.colours);
+			}
 		} else if (reply.data.taken) taken = reply.data.taken;
 		else {
 			rememberPlayer(cleanName(name)!, colour);
@@ -128,7 +142,7 @@
 					{/if}
 				</CodeInput>
 			{/if}
-			<PlayerFields bind:name bind:colour {error} />
+			<PlayerFields bind:name bind:colour {used} {error} />
 			<button class="btn push" disabled={!ready || busy}>
 				{kind === 'create' ? 'Create room' : 'Join room'}
 			</button>

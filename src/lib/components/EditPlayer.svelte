@@ -10,6 +10,11 @@
 	const me = untrack(() => view.players.find((p) => p.id === view.you));
 	let name = $state(me?.name ?? '');
 	let colour = $state(me?.colour ?? 0);
+	const used = $derived(view.players.filter((p) => p.id !== view.you).map((p) => p.colour));
+	// Someone else may take the colour picked here before it is saved.
+	$effect(() => {
+		if (colour !== me?.colour && used.includes(colour)) colour = me?.colour ?? 0;
+	});
 	let error = $state('');
 	let busy = $state(false);
 
@@ -29,7 +34,7 @@
 	<button class="back" onclick={ondone}>Back</button>
 	<h1 class="big">Change my name</h1>
 	<form onsubmit={save}>
-		<PlayerFields bind:name bind:colour {error} />
+		<PlayerFields bind:name bind:colour {used} {error} />
 		<button class="btn push" disabled={busy || !cleanName(name)}>Save</button>
 	</form>
 </main>

@@ -1,5 +1,5 @@
 // Small things this device remembers. Storage can be blocked, so nothing here may throw.
-import { COLOURS } from '#lib/game/names.ts';
+import { freeColour } from '#lib/game/names.ts';
 
 function read(store: () => Storage, key: string): string | null {
 	try {
@@ -19,10 +19,9 @@ const local = () => localStorage;
 const session = () => sessionStorage;
 
 export function lastPlayer(): { name: string; colour: number } {
-	const colour = Number(read(local, 'party-colour') ?? NaN);
 	return {
 		name: read(local, 'party-name') ?? '',
-		colour: COLOURS[colour] ? colour : Math.floor(Math.random() * COLOURS.length)
+		colour: freeColour([], Number(read(local, 'party-colour') ?? NaN))
 	};
 }
 export function rememberPlayer(name: string, colour: number) {

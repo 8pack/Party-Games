@@ -2,7 +2,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { InStatement, Row } from '@libsql/client';
 import { addNotice, advance, applyHostAction, needsDraw, readSubmission } from '../game/engine.ts';
-import { CODE_LETTERS, sameName } from '../game/names.ts';
+import { CODE_LETTERS, colourTaken, freeColour, sameName } from '../game/names.ts';
 import { inRoom, isConnected } from '../game/players.ts';
 import { defaultsFor, MAX_PLAYERS, type GameId } from '../game/settings.ts';
 import type { Draw, HostAction, Player, Room, Step, Submission } from '../game/types.ts';
@@ -96,6 +96,13 @@ export async function loadRoom(code: string): Promise<Snapshot | null> {
 
 export const seatOf = (snap: Snapshot, device: string) =>
 	snap.players.find((p) => p.deviceHash === device);
+
+/** Colours other people in the room have. Someone who leaves gives theirs up. */
+export const coloursTaken = (players: Player[], except?: string) =>
+	inRoom(players).filter((p) => p.id !== except).map((p) => p.colour);
+/** Checked inside each write too, in case two people pick one at the same moment. */
+const COLOUR_FREE = `NOT EXISTS (SELECT 1 FROM players AS other
+	WHERE other.room_code = ? AND other.colour = ? AND other.id <> ? AND other.left_at IS NULL)`;
 
 /** Raises version so every stream sends a fresh view. */
 const bump = (code: string, now: number): InStatement => ({
@@ -251,16 +258,20 @@ export async function joinRoom(
 		if (seat) {
 			if (seat.leftAt !== null) {
 				if (full) return FULL;
-				await client.batch(
+				// Someone may have picked their colour while they were away.
+				const colour = freeColour(coloursTaken(snap.players), seat.colour);
+				const [back] = await client.batch(
 					[
 						{
-							sql: 'UPDATE players SET left_at = NULL, last_seen = ? WHERE id = ? AND device_hash = ?',
-							args: [now, seat.id, device]
+							sql: `UPDATE players SET left_at = NULL, last_seen = ?, colour = ?
+								WHERE id = ? AND device_hash = ? AND ${COLOUR_FREE}`,
+							args: [now, colour, seat.id, device, code, colour, seat.id]
 						},
 						bump(code, now)
 					],
 					'write'
 				);
+				if (!back.rowsAffected) continue;
 			}
 			return { ok: true };
 		}
@@ -274,12 +285,14 @@ export async function joinRoom(
 				const moved = await changeRoom(code, now, ({ room, players }) => {
 					const now_ = players.find((p) => p.id === same.id);
 					if (now_?.deviceHash !== same.deviceHash) return null; // someone else just took it
+					const colour =
+						now_.leftAt === null ? now_.colour : freeColour(coloursTaken(players), now_.colour);
 					return {
 						state: addNotice(room.state, `${now_.name} switched devices`, now),
 						also: [
 							{
-								sql: 'UPDATE players SET device_hash = ?, last_seen = ?, left_at = NULL WHERE id = ?',
-								args: [device, now, same.id]
+								sql: 'UPDATE players SET device_hash = ?, last_seen = ?, left_at = NULL, colour = ? WHERE id = ?',
+								args: [device, now, colour, same.id]
 							}
 						]
 					};
@@ -292,16 +305,19 @@ export async function joinRoom(
 		}
 
 		if (full) return FULL;
+		if (coloursTaken(snap.players).includes(who.colour)) return { error: colourTaken(who.colour) };
 		try {
 			// The limit is checked again inside the write, in case others join at the same moment.
+			const id = randomUUID();
 			const [added] = await client.batch(
 				[
 					{
 						sql: `INSERT INTO players (id, room_code, name, colour, device_hash, joined_at, last_seen)
 							SELECT ?, code, ?, ?, ?, ?, ? FROM rooms WHERE code = ?
 							AND (SELECT count(*) FROM players WHERE room_code = ? AND left_at IS NULL)
-								< json_extract(state, '$.settings.maxPlayers')`,
-						args: [randomUUID(), who.name, who.colour, device, now, now, code, code]
+								< json_extract(state, '$.settings.maxPlayers')
+							AND ${COLOUR_FREE}`,
+						args: [id, who.name, who.colour, device, now, now, code, code, code, who.colour, id]
 					},
 					bump(code, now)
 				],
@@ -458,19 +474,21 @@ export async function editPlayer(
 	const snap = await loadRoom(code);
 	if (snap?.players.some((p) => p.id !== player && sameName(p.name, who.name))) return taken;
 	try {
-		await (
+		// Keeping the colour they have is always fine.
+		const [saved] = await (
 			await db()
 		).batch(
 			[
 				{
-					sql: 'UPDATE players SET name = ?, colour = ? WHERE id = ? AND room_code = ?',
-					args: [who.name, who.colour, player, code]
+					sql: `UPDATE players SET name = ?, colour = ?
+						WHERE id = ? AND room_code = ? AND (colour = ? OR ${COLOUR_FREE})`,
+					args: [who.name, who.colour, player, code, who.colour, code, who.colour, player]
 				},
 				bump(code, now)
 			],
 			'write'
 		);
-		return null;
+		return saved.rowsAffected ? null : colourTaken(who.colour);
 	} catch (error) {
 		if (isClash(error)) return taken;
 		throw error;

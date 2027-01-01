@@ -1,6 +1,6 @@
 // Pretend players, so one person can try a whole game. Only `npm run dev` uses this file.
 import { randomInt } from 'node:crypto';
-import { COLOURS } from '../game/names.ts';
+import { freeColour } from '../game/names.ts';
 import { inRoom, isConnected } from '../game/players.ts';
 import { GAMES } from '../game/settings.ts';
 import type { Player } from '../game/types.ts';
@@ -36,8 +36,10 @@ export async function addTestPlayers(code: string, by: string, now: number): Pro
 	if (snap?.room.state.hostId !== by) return 'Only the host can do that.';
 	const here = inRoom(snap.players).length;
 	const free = NAMES.map((name) => `${name} (test)`).filter((name) => !snap.players.some((p) => p.name === name));
+	const taken = inRoom(snap.players).map((p) => p.colour);
 	for (const name of free.slice(0, Math.max(1, GAMES[snap.room.game].least - here))) {
-		const colour = randomInt(COLOURS.length);
+		const colour = freeColour(taken);
+		taken.push(colour);
 		const joined = await joinRoom(code, `test:${name}`, { name, colour }, false, now);
 		if ('error' in joined) return joined.error;
 	}

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { create, device, join, SECOND, setHidden, sql } from './helpers.ts';
 
 test('six browsers on two server copies see each other within about 2 seconds', async ({ browser }) => {
@@ -186,4 +186,57 @@ test('an idle room asks "Still playing?", and the server going away shows a mess
 	await expect(host.getByText("You've lost connection")).toBeVisible({ timeout: 8000 });
 	await host.context().setOffline(false);
 	await expect(host.getByText('1 of 20 players')).toBeVisible({ timeout: 20_000 });
+});
+
+test('nobody can share a colour, on the join form or later', async ({ browser }) => {
+	const [host, sam, jo] = await Promise.all([1, 2, 3].map(() => device(browser)));
+	const shot = async (page: Page, name: string) => {
+		if (!process.env.SHOTS) return;
+		for (const [end, width, height] of [['', 390, 844], ['-desk', 1280, 800], ['-small', 320, 568]] as const) {
+			await page.setViewportSize({ width, height });
+			expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+			await page.screenshot({ path: `${process.env.SHOTS}/${name}${end}.png`, fullPage: true });
+		}
+	};
+	const dot = (page: Page, name: string) => page.getByRole('radio', { name, exact: true });
+	await host.goto('/wolf');
+	await host.evaluate(() => localStorage.setItem('party-colour', '0'));
+	const code = await create(host, 'Ava', 'wolf');
+	// Both forms open at once, and both start on a colour that is taken.
+	for (const p of [sam, jo]) {
+		await p.goto('/');
+		await p.evaluate(() => localStorage.setItem('party-colour', '0'));
+		await p.goto(`/join/${code}`);
+		await expect(p.getByRole('radio')).toHaveCount(40);
+		await expect(dot(p, 'Yellow, taken')).toBeDisabled();
+		await expect(p.getByText('Your colour: Yellow')).toHaveCount(0);
+		await dot(p, 'Teal').check();
+		await expect(p.getByText('Your colour: Teal')).toBeVisible();
+	}
+	await sam.getByLabel('Your name').fill('Sam');
+	await sam.getByRole('button', { name: 'Join room' }).click();
+	await expect(sam.getByText("You're in")).toBeVisible();
+	await jo.getByLabel('Your name').fill('Jo');
+	await jo.getByRole('button', { name: 'Join room' }).click();
+	await expect(jo.getByText('Someone already has Teal. Check your colour, then try again.')).toBeVisible();
+	await expect(dot(jo, 'Teal, taken')).toBeDisabled();
+	await shot(jo, 'colours-join');
+	await jo.getByRole('button', { name: 'Join room' }).click();
+	await expect(jo.getByText("You're in")).toBeVisible();
+
+	await sam.getByRole('button', { name: 'Change my name' }).click();
+	await expect(dot(sam, 'Yellow, taken')).toBeDisabled();
+	await expect(dot(sam, 'Teal')).toBeChecked();
+	await shot(sam, 'colours-edit');
+	await dot(sam, 'Grey').check();
+	await sam.getByRole('button', { name: 'Save' }).click();
+	await expect(sam.getByText("You're in")).toBeVisible();
+
+	// Typing the code finds out which are taken too.
+	const lena = await device(browser);
+	await lena.goto('/wolf');
+	await lena.getByRole('button', { name: 'Join with a code' }).click();
+	await lena.locator('input').first().pressSequentially(code);
+	await expect(dot(lena, 'Grey, taken')).toBeDisabled();
+	await expect(dot(lena, 'Teal')).toBeEnabled();
 });
