@@ -1,4 +1,4 @@
-// Sheep and wolves, made from scratch in the browser. Only the page turn is a recording.
+// Sheep and wolves, made from scratch in the browser. Only the page turn and the wolf's laugh are recordings.
 import pageUrl from '../assets/next-page.mp3?url';
 import type { GameId } from '../game/settings.ts';
 import type { Cue } from './cue.ts';
@@ -194,7 +194,7 @@ function ticking(out: Out, at: number, count: number) {
 }
 // ---- Recordings ----
 
-/** Your own laugh for the wolf, if there is a file here. Without one, it laughs the way evilLaugh does. */
+/** The wolf's laugh, if there is a file here. Without one, it laughs the way evilLaugh does. */
 const laughUrl: string | undefined = Object.values(
 	import.meta.glob<string>('../assets/wolf-laugh.mp3', { query: '?url', import: 'default', eager: true })
 )[0];
@@ -278,7 +278,7 @@ function tamed(out: Out, at: number, volume = 1) {
 // ---- What is heard when ----
 
 type Sound = (out: Out, at: number) => void;
-/** How much of your own laugh plays when a wolf gets away, in seconds. */
+/** How much of the recorded laugh plays when a wolf gets away, in seconds. */
 const SHORT_LAUGH = 2.6;
 const flock: Sound = (out, at) => {
 	bell(out, at, 0.7);
