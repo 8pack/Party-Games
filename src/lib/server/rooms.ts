@@ -172,6 +172,8 @@ export async function changeRoom(
 export interface NewPlayer {
 	name: string;
 	colour: number;
+	/** They didn't pick this colour themselves, so any free one will do. */
+	anyColour?: boolean;
 }
 
 export async function createRoom(
@@ -305,7 +307,9 @@ export async function joinRoom(
 		}
 
 		if (full) return FULL;
-		if (coloursTaken(snap.players).includes(who.colour)) return { error: colourTaken(who.colour) };
+		const taken = coloursTaken(snap.players);
+		if (!who.anyColour && taken.includes(who.colour)) return { error: colourTaken(who.colour) };
+		const colour = freeColour(taken, who.colour);
 		try {
 			// The limit is checked again inside the write, in case others join at the same moment.
 			const id = randomUUID();
@@ -317,7 +321,7 @@ export async function joinRoom(
 							AND (SELECT count(*) FROM players WHERE room_code = ? AND left_at IS NULL)
 								< json_extract(state, '$.settings.maxPlayers')
 							AND ${COLOUR_FREE}`,
-						args: [id, who.name, who.colour, device, now, now, code, code, code, who.colour, id]
+						args: [id, who.name, colour, device, now, now, code, code, code, colour, id]
 					},
 					bump(code, now)
 				],

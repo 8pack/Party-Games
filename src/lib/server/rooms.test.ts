@@ -47,6 +47,16 @@ describe('colours', () => {
 		expect(all.filter((r) => 'ok' in r)).toHaveLength(1);
 		expect(all.filter((r) => 'error' in r)).toHaveLength(7);
 	});
+	it('are handed out when people join at once without picking one', async () => {
+		const all = await Promise.all(
+			Array.from({ length: 19 }, (_, i) =>
+				joinRoom(code, `dev-${i}`, { ...who(`P${i}`, 0), anyColour: true }, false, NOW)
+			)
+		);
+		expect(all.every((r) => 'ok' in r)).toBe(true);
+		const { players } = (await loadRoom(code))!;
+		expect(new Set(players.map((p) => p.colour)).size).toBe(20);
+	});
 	it('can be changed to a free one, or kept', async () => {
 		await joinRoom(code, 'dev-1', who('Sam', 3), false, NOW);
 		const { id } = await seat(code, 'dev-1');

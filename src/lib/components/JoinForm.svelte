@@ -24,6 +24,8 @@
 	let colour = $state(0);
 	/** Colours other people in the room have. */
 	let used = $state.raw(untrack(() => colours));
+	/** True once they choose a colour themselves. Until then, any free one will do. */
+	let chose = false;
 	let error = $state('');
 	let taken = $state('');
 	let busy = $state(false);
@@ -41,6 +43,7 @@
 	});
 	function nowUsed(list: number[]) {
 		used = list;
+		if (list.includes(colour)) chose = false;
 		colour = freeColour(list, colour);
 	}
 
@@ -65,7 +68,7 @@
 		if (!ready || busy) return;
 		busy = true;
 		error = '';
-		const who = { name, colour };
+		const who = { name, colour, anyColour: !chose };
 		const reply =
 			kind === 'create'
 				? await call<{ code?: string; taken?: string }>('/api/rooms', { game, ...who })
@@ -142,7 +145,7 @@
 					{/if}
 				</CodeInput>
 			{/if}
-			<PlayerFields bind:name bind:colour {used} {error} />
+			<PlayerFields bind:name bind:colour {used} {error} onpick={() => (chose = true)} />
 			<button class="btn push" disabled={!ready || busy}>
 				{kind === 'create' ? 'Create room' : 'Join room'}
 			</button>

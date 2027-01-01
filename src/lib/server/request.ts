@@ -26,7 +26,7 @@ export function readPlayer(body: Record<string, unknown>): NewPlayer | string {
 	if (!name) return `Your name needs 1 to ${NAME_MAX} characters.`;
 	const { colour } = body;
 	if (!Number.isInteger(colour) || !COLOURS[colour as number]) return 'Pick a colour.';
-	return { name, colour: colour as number };
+	return { name, colour: colour as number, anyColour: body.anyColour === true };
 }
 
 export const problem = (message: string, status = 400) =>

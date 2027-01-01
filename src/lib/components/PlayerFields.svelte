@@ -4,8 +4,9 @@
 		name = $bindable(),
 		colour = $bindable(),
 		used = [],
-		error = ''
-	}: { name: string; colour: number; used?: number[]; error?: string } = $props();
+		error = '',
+		onpick
+	}: { name: string; colour: number; used?: number[]; error?: string; onpick?: () => void } = $props();
 
 	/** Around the colour wheel from blue, through purple, red, yellow and green. White and grey come last. */
 	const BLUE = 200;
@@ -38,7 +39,7 @@
 		{#each shown as c (c.i)}
 			{const gone = $derived(used.includes(c.i) && c.i !== colour)}
 			<label class={{ gone }} title={gone ? `${c.name} is taken` : c.name}>
-				<input type="radio" name="colour" value={c.i} disabled={gone} bind:group={colour} />
+				<input type="radio" name="colour" value={c.i} disabled={gone} bind:group={colour} onchange={onpick} />
 				<span class="dot" style:background={c.hex}></span>
 				<span class="name">{c.name}{gone ? ', taken' : ''}</span>
 			</label>
