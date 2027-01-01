@@ -1,5 +1,6 @@
 // The rules. Plain TypeScript: no database, no Svelte, no clock of its own.
 import { awardsFor } from './awards.ts';
+import { DISLIKE, dislikable } from './dislike.ts';
 import { reactionsView, readReaction } from './reactions.ts';
 import { changeSettings, defaultsFor, GAMES, otherGame, startProblem } from './settings.ts';
 import { byJoined, inRoom, isConnected } from './players.ts';
@@ -171,7 +172,7 @@ export function applyHostAction(
 				state: {
 					...room.state,
 					phase: 'lobby',
-					settings: { ...defaultsFor(to), pack: room.state.settings.pack },
+					settings: { ...defaultsFor(to), packs: room.state.settings.packs },
 					scores: {},
 					sheeple: null,
 					wolf: null,
@@ -210,6 +211,10 @@ export function applyHostAction(
 }
 
 /** Checks something a player sent in. Null means it came too late, and is ignored. */
+/** A thumbs down for what is on screen, or taking one back. */
+const readDislike = (room: Room, { phaseId, on }: Record<string, unknown>) =>
+	phaseId === room.phaseId && dislikable(room) ? { item: DISLIKE, value: on === true } : null;
+
 export const readSubmission = (
 	room: Room,
 	players: Player[],
@@ -217,7 +222,9 @@ export const readSubmission = (
 	player: string,
 	body: Record<string, unknown>
 ) =>
-	body.type === 'react'
+	body.type === 'dislike'
+		? readDislike(room, body)
+		: body.type === 'react'
 		? body.phaseId === room.phaseId
 			? readReaction(room.state.phase, subs, player, body.which)
 			: null
@@ -259,6 +266,10 @@ export function viewFor(
 		notices: state.notices,
 		hostChange: state.hostChange,
 		movedFrom: (state.phase === 'lobby' && state.movedFrom) || null,
+		disliked:
+			viewer !== 'tv' && dislikable(room)
+				? subs.some((s) => s.player === viewer.player && s.item === DISLIKE && s.value === true)
+				: null,
 		reactions: reactionsView(state.phase, subs),
 		hasAwards: awards.length > 0,
 		awards: showing ? awards : null,

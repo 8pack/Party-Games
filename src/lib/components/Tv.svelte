@@ -96,7 +96,10 @@
 				{#if view.phaseEndsAt !== null}
 					{#key view.phaseEndsAt}<Timer endsAt={view.phaseEndsAt} skew={link.skew} />{/key}
 				{/if}
-				<div>Join in: <b>{code}</b></div>
+				{#if !link.gone && !link.idle}
+					<div class="late">Scan to join<b>{code}</b></div>
+					<div class="corner"><Qr {code} /></div>
+				{/if}
 			</div>
 		{/if}
 	</header>
@@ -192,6 +195,17 @@
 	.side :global([role='timer']) {
 		padding: calc(6 * var(--u)) calc(22 * var(--u));
 		font-size: calc(40 * var(--u));
+	}
+	.late {
+		text-align: right;
+		line-height: 1.2;
+	}
+	.late b {
+		display: block;
+		margin-right: calc(-4 * var(--u));
+	}
+	.corner {
+		flex: 0 0 calc(132 * var(--u));
 	}
 	main {
 		flex: 1;

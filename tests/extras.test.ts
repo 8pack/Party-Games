@@ -35,11 +35,22 @@ test('the lobby offers a QR code, sound and theme packs', async ({ browser }) =>
 	await expect(host.getByRole('button', { name: 'Turn on sound' })).toBeVisible();
 
 	await host.getByRole('button', { name: /Game settings/ }).click();
-	await host.getByRole('radio', { name: /Caribbean/ }).click();
-	await expect(host.getByRole('radio', { name: /Caribbean/ })).toBeChecked();
+	const pack = (name: RegExp) => host.getByRole('checkbox', { name });
+	await pack(/A bit of everything/).click();
+	await expect(host.getByText(/Keep at least one pack/)).toBeVisible();
+	await pack(/Caribbean/).click();
+	await pack(/Family/).click();
+	await expect(host.getByText(/For children, pick Family on its own/)).toBeVisible();
+	await shot(host, 'x-packs-family');
+	await pack(/A bit of everything/).click();
+	await expect(pack(/A bit of everything/)).not.toBeChecked();
+	await pack(/Family/).click();
+	await pack(/Food and drink/).click();
+	await expect(pack(/Caribbean/)).toBeChecked();
+	await expect(pack(/Food and drink/)).toBeChecked();
 	await shot(host, 'x-packs');
 	await host.getByRole('button', { name: 'Done' }).click();
-	await expect(host.getByText(/^Caribbean · 1 wolf/)).toBeVisible();
+	await expect(host.getByText(/^Food and drink \+ Caribbean · 1 wolf/)).toBeVisible();
 });
 
 test('a themed game with reactions, ending with the awards', async ({ browser }) => {
@@ -59,8 +70,10 @@ test('a themed game with reactions, ending with the awards', async ({ browser })
 	await expect(host.getByRole('button', { name: 'End-of-night awards' })).toHaveCount(0);
 	await tv.goto(`/tv/${code}`);
 	await host.getByRole('button', { name: /Game settings/ }).click();
-	await host.getByRole('radio', { name: /Adults only/ }).click();
-	await expect(host.getByRole('radio', { name: /Adults only/ })).toBeChecked();
+	await host.getByRole('checkbox', { name: /Adults only/ }).click();
+	await host.getByRole('checkbox', { name: /A bit of everything/ }).click();
+	await expect(host.getByRole('checkbox', { name: /A bit of everything/ })).not.toBeChecked();
+	await expect(host.getByRole('checkbox', { name: /Adults only/ })).toBeChecked();
 	await host.getByRole('button', { name: 'Done' }).click();
 	await host.getByRole('button', { name: 'Start game' }).click();
 
@@ -85,12 +98,29 @@ test('a themed game with reactions, ending with the awards', async ({ browser })
 	}
 	await host.getByRole('button', { name: /vote|results/i }).first().click();
 	await expect(ben.getByRole('heading', { name: /Dan is the Black Sheep/ })).toBeVisible();
+	await expect(tv.getByRole('img', { name: `QR code to join room ${code}` })).toBeVisible();
 	await ben.getByRole('button', { name: 'Laugh' }).click();
 	// Everyone sees it, on both copies of the server.
 	await Promise.all([host, pages[3], tv, ben].map((p) => expect(floats(p).first()).toBeAttached()));
 	await shot(ben, 'x-react');
 	await shot(tv, 'x-tv-react');
 	await expect(floats(tv)).toHaveCount(0);
+
+	// A thumbs down stays on when the page reloads, and lands on the list.
+	await ben.getByRole('button', { name: 'See the results' }).click();
+	const question = (await ben.locator('.asked').textContent())!;
+	await ben.getByRole('button', { name: 'Not a good question?' }).click();
+	const thanks = ben.getByRole('button', { name: /Thanks, we'll look at this question/ });
+	await expect(thanks).toBeVisible();
+	await shot(ben, 'x-thumb');
+	await ben.reload();
+	await ben.getByRole('button', { name: 'See the results' }).click();
+	await expect(thanks).toBeVisible();
+	const list = await ben.context().newPage();
+	await list.goto('/thumbs-down');
+	await expect(list.getByText(question)).toBeVisible();
+	await shot(list, 'x-thumbs-list');
+	await list.close();
 
 	await host.getByRole('button', { name: 'Menu' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();

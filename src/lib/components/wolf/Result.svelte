@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { WolfSettings } from '#lib/game/settings.ts';
+	import ThumbsDown from '../ThumbsDown.svelte';
 	import Logo from '../Logo.svelte';
 	import Outcome from './Outcome.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 
-	let { view, game, isHost, live, act, who, onmore }: WolfProps = $props();
+	let { view, link, game, isHost, live, act, who, onmore }: WolfProps = $props();
 	const result = $derived(game.result!);
 	const reveal = $derived(game.reveal!);
 	const scored = $derived(!live || (view.settings as WolfSettings).keepScore);
@@ -28,6 +29,7 @@
 		The word was
 		<strong>{result.word}</strong>
 	</div>
+	<ThumbsDown {link} what="word" was={!!view.disliked} />
 	{#if tally.length}
 		<div class="card list">
 			<h2>Votes</h2>

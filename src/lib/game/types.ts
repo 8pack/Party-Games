@@ -341,6 +341,8 @@ export interface RoomView {
 	notices: Notice[];
 	hostChange: HostChange | null;
 	movedFrom: GameId | null;
+	/** Whether you gave this question or word a thumbs down. Null where nobody can. */
+	disliked: boolean | null;
 	/** How many of each reaction this screen has had. Null where nobody can react. */
 	reactions: number[] | null;
 	/** True once someone has earned an award. */

@@ -62,16 +62,16 @@
 	{:else if view.phase === 'answer'}
 		<Answer {view} {link} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'match'}
-		<Match {view} {game} {isHost} {act} {who} />
+		<Match {view} {link} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'vote'}
 		<Vote {view} {link} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'live'}
-		<Live {view} {game} {isHost} {act} {who} />
+		<Live {view} {link} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'results'}
-		<Results {view} {game} {isHost} {act} {who} />
+		<Results {view} {link} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'tie'}
-		<Tie {view} {game} {isHost} {act} {who} />
+		<Tie {view} {link} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'over'}
-		<Over {view} {game} {isHost} {act} {onmore} />
+		<Over {view} {link} {game} {isHost} {act} {onmore} />
 	{/if}
 {/key}

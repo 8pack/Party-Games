@@ -4,7 +4,7 @@
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import {
 		GAMES,
-		packName,
+		packNames,
 		startProblem,
 		timeText,
 		waitingFor,
@@ -79,7 +79,7 @@
 				hint: 'gets a hint'
 			}[wolf.sees];
 			return [
-				packName(wolf.pack),
+				packNames(wolf.packs),
 				`${wolf.wolves} ${wolf.wolves > 1 ? 'wolves' : 'wolf'}`,
 				sees,
 				`${wolf.rounds} clue ${wolf.rounds > 1 ? 'rounds' : 'round'}`,
@@ -95,7 +95,7 @@
 		}
 		const s = view.settings as SheepleSettings;
 		const time = s.answerTime ? `${timeText(s.answerTime)} to answer` : 'no time limit';
-		return `${packName(s.pack)} · First to ${s.goal} wool · ${live ? 'answers on paper' : time}`;
+		return `${packNames(s.packs)} · First to ${s.goal} wool · ${live ? 'answers on paper' : time}`;
 	});
 
 	// Only in `npm run dev`: pretend players who play by themselves.

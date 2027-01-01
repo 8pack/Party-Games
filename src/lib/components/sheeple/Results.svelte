@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import ThumbsDown from '../ThumbsDown.svelte';
 	import BlackSheep from './BlackSheep.svelte';
 	import { hostName, memberList, plural, type RoundProps } from './props.ts';
 
-	let { view, game, isHost, act, who }: RoundProps = $props();
+	let { view, link, game, isHost, act, who }: RoundProps = $props();
 	const result = $derived(game.result!);
 	const winners = $derived(result.groups.find((g) => g.key === result.won));
 	const loner = $derived(result.loner);
@@ -82,6 +83,7 @@
 					</div>
 				{/each}
 			</div>
+			<ThumbsDown {link} what="question" was={!!view.disliked} />
 			<div class="dock">
 				{#if isHost}
 					<button type="button" class="btn ink" onclick={() => act('next')}>{next}</button>

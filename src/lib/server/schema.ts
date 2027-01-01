@@ -57,6 +57,13 @@ const SCHEMA = [
 		hint TEXT NOT NULL, -- no longer used: a hint is now one of wolf_words
 		wolf_words TEXT NOT NULL
 	)`,
+	// Kept after a room closes. The voter is that room's random player id, so each person counts once.
+	`CREATE TABLE IF NOT EXISTS thumbs_down (
+		game TEXT NOT NULL,
+		text TEXT NOT NULL,
+		voter TEXT NOT NULL,
+		PRIMARY KEY (game, text, voter)
+	)`,
 	`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`
 ];
 

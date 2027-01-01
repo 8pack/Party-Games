@@ -1,6 +1,7 @@
 // Rooms in the database. Every write is safe when several server copies act at once.
 import { randomInt, randomUUID } from 'node:crypto';
 import type { InStatement, Row } from '@libsql/client';
+import { DISLIKE, dislikable } from '../game/dislike.ts';
 import { addNotice, advance, applyHostAction, needsDraw, readSubmission } from '../game/engine.ts';
 import { CODE_LETTERS, colourTaken, freeColour, sameName } from '../game/names.ts';
 import { isReaction } from '../game/reactions.ts';
@@ -30,6 +31,8 @@ const withDefaults = (game: GameId, state: Room['state']): Room['state'] => ({
 	settings: {
 		...defaultsFor(game),
 		...state.settings,
+		// Rooms used to have a single pack.
+		...('pack' in state.settings && !('packs' in state.settings) ? { packs: [(state.settings as { pack: unknown }).pack] } : {}),
 		// Hints used to be vague, with words as a separate choice.
 		...((state.settings as { sees?: string }).sees === 'word' && { sees: 'hint' })
 	} as Room['state']['settings']
@@ -388,7 +391,8 @@ export async function submit(
 	const sent = readSubmission(snap.room, snap.players, snap.subs, player, body);
 	if (!sent) return null;
 	if ('error' in sent) return sent.error;
-	// Both only happen if the room is still in the phase the player saw.
+	const disliked = sent.item === DISLIKE ? dislikable(snap.room) : null;
+	// These only happen if the room is still in the phase the player saw.
 	await (
 		await db()
 	).batch(
@@ -406,37 +410,54 @@ export async function submit(
 						args: [player, sent.item, JSON.stringify(sent.value), code, phaseId]
 					},
 			{
-				// Reactions leave the version alone, so a burst of them never gets in the host's way.
+				// These leave the version alone, so a burst of them never gets in the host's way.
 				sql: `UPDATE rooms SET version = version + ?, last_action_at = ?
 					WHERE code = ? AND phase_id = ?`,
-				args: [isReaction(sent.item) ? 0 : 1, now, code, phaseId]
-			}
+				args: [isReaction(sent.item) || sent.item === DISLIKE ? 0 : 1, now, code, phaseId]
+			},
+			...(disliked
+				? [
+						{
+							sql: sent.value
+								? `INSERT OR IGNORE INTO thumbs_down (game, text, voter)
+									SELECT ?, ?, ? FROM rooms WHERE code = ? AND phase_id = ?`
+								: `DELETE FROM thumbs_down WHERE game = ? AND text = ? AND voter = ?
+									AND EXISTS (SELECT 1 FROM rooms WHERE code = ? AND phase_id = ?)`,
+							args: [disliked.game, disliked.text, player, code, phaseId]
+						}
+					]
+				: [])
 		],
 		'write'
 	);
 	return null;
 }
 
-/** A random question or word from the room's pack that it hasn't had. Once all have been used, they start over. */
+/**
+ * A random question or word that the room hasn't had. Each of its packs is as likely as the others, however big it is.
+ * Once all have been used, they start over.
+ */
 async function pick({ game, state: { used = [], settings } }: Room): Promise<Draw> {
 	const client = await db();
 	const [table, column] = game === 'wolf' ? ['words', 'word'] : ['questions', 'text'];
-	const pack = JSON.stringify(PACK_LISTS[settings.pack][game]);
+	const lists = settings.packs.map((id) => ({ list: PACK_LISTS[id][game], at: randomInt(2 ** 40) }));
+	const all = lists.flatMap((l) => l.list);
 	const inPack = `${column} IN (SELECT value FROM json_each(?))`;
-	const find = async (skip: number[]) => {
+	const find = async (list: string[], skip: number[]) => {
 		const { rows } = await client.execute({
 			sql: `SELECT * FROM ${table} WHERE id = (SELECT id FROM ${table}
 				WHERE ${inPack} AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY random() LIMIT 1)`,
-			args: [pack, JSON.stringify(skip)]
+			args: [JSON.stringify(list), JSON.stringify(skip)]
 		});
 		return rows[0];
 	};
-	const fresh = await find(used);
-	const row = fresh ?? (await find(used.slice(-1)));
+	let fresh: Row | undefined;
+	for (const { list } of lists.sort((x, y) => x.at - y.at)) if ((fresh = await find(list, used))) break;
+	const row = fresh ?? (await find(all, used.slice(-1)));
 	if (!row) throw new Error(`There are no ${table}. Run npm run db:setup`);
 	const forget = fresh
 		? []
-		: (await client.execute({ sql: `SELECT id FROM ${table} WHERE ${inPack}`, args: [pack] })).rows.map((r) => Number(r.id));
+		: (await client.execute({ sql: `SELECT id FROM ${table} WHERE ${inPack}`, args: [JSON.stringify(all)] })).rows.map((r) => Number(r.id));
 	const about = { id: Number(row.id), forget };
 	if (game === 'sheeple') return { ...about, text: String(row.text) };
 	const roll = () => randomInt(2 ** 40);

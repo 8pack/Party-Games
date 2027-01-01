@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db.ts';
+import { mostDisliked } from './dislikes.ts';
 import { PACK_LISTS } from './packs.ts';
 import { QUESTIONS, setUp, WORDS } from './schema.ts';
 import { addTestPlayers, runTestPlayers } from './testPlayers.ts';
@@ -19,6 +20,7 @@ import {
 	touch,
 	wakeRoom
 } from './rooms.ts';
+import { viewFor } from '../game/engine.ts';
 import { COLOURS } from '../game/names.ts';
 import { PACKS, type GameId } from '../game/settings.ts';
 
@@ -256,7 +258,7 @@ describe('theme packs', () => {
 	it.each(PACKS)('$name has plenty for both games, all in the database', async ({ id }) => {
 		for (const [game, table, column] of [['sheeple', 'questions', 'text'], ['wolf', 'words', 'word']] as const) {
 			const list = PACK_LISTS[id][game];
-			expect(list.length).toBeGreaterThanOrEqual(50);
+			expect(list.length).toBeGreaterThanOrEqual(250);
 			expect(new Set(list).size).toBe(list.length);
 			const { rows } = await (await db()).execute({
 				sql: `SELECT count(*) AS n FROM ${table} WHERE ${column} IN (SELECT value FROM json_each(?))`,
@@ -272,7 +274,7 @@ describe('theme packs', () => {
 		await hostAction(code, host.id, { type: 'start' }, NOW);
 		const [before] = (await stateOf()).used!;
 		await hostAction(code, host.id, { type: 'end' }, NOW);
-		expect(await hostAction(code, host.id, { type: 'settings', changes: { pack: 'caribbean' } }, NOW)).toBeNull();
+		expect(await hostAction(code, host.id, { type: 'settings', changes: { packs: ['caribbean'] } }, NOW)).toBeNull();
 		await hostAction(code, host.id, { type: 'again' }, NOW);
 		await hostAction(code, host.id, { type: 'start' }, NOW);
 		const list = PACK_LISTS.caribbean.sheeple;
@@ -291,8 +293,53 @@ describe('theme packs', () => {
 		await hostAction(code, host.id, { type: 'switch' }, NOW);
 		await hostAction(code, host.id, { type: 'start' }, NOW);
 		expect(PACK_LISTS.caribbean.wolf).toContain((await stateOf()).wolf!.word);
-		expect(await hostAction(code, host.id, { type: 'settings', changes: { pack: 'nope' } }, NOW)).toBeTruthy();
+		for (const packs of [['nope'], [], ['food', 'food'], 'food', null])
+			expect(await hostAction(code, host.id, { type: 'settings', changes: { packs } }, NOW)).toBeTruthy();
 	}, 30_000);
+	it('take equal turns when mixed, however big they are, and use every one before starting over', async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		const question = async () => (await loadRoom(code))!.room.state.sheeple!.question;
+		await hostAction(code, host.id, { type: 'settings', changes: { packs: ['mixed', 'caribbean'] } }, NOW);
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		let island = 0;
+		for (let i = 0; i < 200; i++) {
+			await hostAction(code, host.id, { type: 'skip' }, NOW);
+			if (PACK_LISTS.caribbean.sheeple.includes(await question())) island++;
+		}
+		// About 100. By size alone it would be under 50.
+		expect(island).toBeGreaterThan(65);
+		expect(island).toBeLessThan(135);
+		// Once one pack is used up, the other carries on without repeats.
+		const client = await db();
+		const ids = async (list: string[]) =>
+			(
+				await client.execute({
+					sql: 'SELECT id FROM questions WHERE text IN (SELECT value FROM json_each(?)) ORDER BY id',
+					args: [JSON.stringify(list)]
+				})
+			).rows.map((r) => Number(r.id));
+		const mixed = await ids(PACK_LISTS.mixed.sheeple);
+		const used = [...(await ids(PACK_LISTS.caribbean.sheeple)), ...mixed.slice(0, -1)];
+		await client.execute({
+			sql: "UPDATE rooms SET state = json_set(state, '$.used', json(?)) WHERE code = ?",
+			args: [JSON.stringify(used), code]
+		});
+		await hostAction(code, host.id, { type: 'skip' }, NOW);
+		expect((await loadRoom(code))!.room.state.used).toEqual([...used, mixed.at(-1)]);
+		await hostAction(code, host.id, { type: 'skip' }, NOW);
+		expect((await loadRoom(code))!.room.state.used).toHaveLength(1);
+	}, 30_000);
+	it('still work in a room made when there could only be one', async () => {
+		await (await db()).execute({
+			sql: "UPDATE rooms SET state = json_set(json_remove(state, '$.settings.packs'), '$.settings.pack', 'food') WHERE code = ?",
+			args: [code]
+		});
+		const host = await seat(code, 'dev-host');
+		expect((await loadRoom(code))!.room.state.settings.packs).toEqual(['food']);
+		await hostAction(code, host.id, { type: 'settings', changes: { packs: ['screen'] } }, NOW);
+		expect((await loadRoom(code))!.room.state.settings).toMatchObject({ packs: ['screen'] });
+	});
 	it('keep what was written for one pack out of the others', () => {
 		const { mixed, family, adults, caribbean } = PACK_LISTS;
 		for (const game of ['sheeple', 'wolf'] as const)
@@ -300,6 +347,50 @@ describe('theme packs', () => {
 				expect(mixed[game]).not.toContain(text);
 				expect(family[game]).not.toContain(text);
 			}
+	});
+});
+
+describe('a thumbs down', () => {
+	const give = async (device: string, on: boolean, phaseId?: number) => {
+		const snap = (await loadRoom(code))!;
+		const { id } = await seat(code, device);
+		return submit(snap, id, { type: 'dislike', on, phaseId: phaseId ?? snap.room.phaseId }, NOW);
+	};
+	const times = async (text: string) => (await mostDisliked()).find((d) => d.text === text)?.times ?? 0;
+	it('counts once for each person, can be taken back, and outlasts the room', async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		await hostAction(code, host.id, { type: 'settings', changes: { mode: 'live', packs: ['caribbean'] } }, NOW);
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		const { room } = (await loadRoom(code))!;
+		const { question } = room.state.sheeple!;
+		await give('dev-1', true);
+		await give('dev-1', true);
+		await give('dev-2', true);
+		expect(await times(question)).toBe(2);
+		const snap = (await loadRoom(code))!;
+		expect(snap.room.version).toBe(room.version); // so it never gets in the host's way
+		const seen = async (device: string) => viewFor(snap.room, snap.players, snap.subs, { player: (await seat(code, device)).id }, NOW).disliked;
+		expect([await seen('dev-1'), await seen('dev-3')]).toEqual([true, false]);
+		expect(viewFor(snap.room, snap.players, snap.subs, 'tv', NOW).disliked).toBeNull();
+		await give('dev-2', false);
+		expect(await times(question)).toBe(1);
+		await hostAction(code, host.id, { type: 'skip' }, NOW);
+		await give('dev-3', true, room.phaseId); // too late
+		expect(await times((await loadRoom(code))!.room.state.sheeple!.question)).toBe(0);
+		await closeRoom(code, host.id);
+		expect(await times(question)).toBe(1);
+		expect((await mostDisliked()).find((d) => d.text === question)).toMatchObject({ game: 'sheeple', packs: ['Caribbean'] });
+	});
+	it("can't be given while the word is still secret", async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		await hostAction(code, host.id, { type: 'switch' }, NOW);
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		await give('dev-1', true);
+		const snap = (await loadRoom(code))!;
+		expect(viewFor(snap.room, snap.players, snap.subs, { player: host.id }, NOW).disliked).toBeNull();
+		expect(await times(snap.room.state.wolf!.word)).toBe(0);
 	});
 });
 

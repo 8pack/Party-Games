@@ -150,6 +150,8 @@ test('the TV follows a Wolf round without giving anything away', async ({ browse
 	await pages[wolf].getByLabel("What's the word?").fill('Teapot');
 	await pages[wolf].getByRole('button', { name: 'Lock in guess' }).click();
 	await expect(tv.getByText(`The word was ${word}`)).toBeVisible();
+	await host.getByRole('button', { name: 'Not a good word?' }).click();
+	await expect(host.getByRole('button', { name: /Thanks, we'll look at this word/ })).toBeVisible();
 	await fits(tv, 'tv-reveal');
 	await expect(tv.getByText('The points so far')).toBeVisible({ timeout: 15_000 });
 	await fits(tv, 'tv-points');

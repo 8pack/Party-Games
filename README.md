@@ -36,7 +36,9 @@ See "Going live" in PLAN.md. The app creates any missing tables and loads new qu
 
 ## Theme packs
 
-The host picks one in the settings (`PACKS` in `src/lib/game/settings.ts`), and `src/lib/server/packs.ts` says what is in each. Food and drink, Films and stories, and Family mostly pick from the main 1,000 questions and words. Caribbean and Adults only have their own, which never come up in the other packs.
+The host picks one or more in the settings, and each round is as likely to come from any of them (`PACKS` in `src/lib/game/settings.ts`), and `src/lib/server/packs.ts` says what is in each. Every pack has at least 250 questions and 250 words. Family picks from the main 1,000 of each. Food and drink, and Films and stories, do too, and add some of their own. Caribbean and Adults only are all their own. What was written for a pack never comes up in the others.
+
+Players can give a question or word a thumbs down once it has been revealed. `/thumbs-down` lists the most disliked, and anything taken out of the lists drops off it. That page isn't linked from anywhere, but anyone who has the address can open it. It only shows the questions and how many people disliked them.
 
 ## Awards and reactions
 

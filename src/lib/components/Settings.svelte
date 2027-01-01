@@ -16,6 +16,7 @@
 		suggestedWolves,
 		timeText,
 		WOLF_TIMES,
+		type PackId,
 		type SheepleSettings,
 		type WolfSettings
 	} from '#lib/game/settings.ts';
@@ -53,6 +54,12 @@
 		error = reply.ok ? '' : reply.error;
 		if (!--sending) draft = {};
 	};
+	function flipPack(id: PackId) {
+		const { packs } = settings;
+		const next = packs.includes(id) ? packs.filter((p) => p !== id) : [...packs, id];
+		if (next.length) return set('packs')(next);
+		error = 'Keep at least one pack. Pick another first, then take this one off.';
+	}
 </script>
 
 <main class="page">
@@ -79,15 +86,18 @@
 				onpick={set('mode')}
 			/>
 		{/if}
-		<div class="card" role="radiogroup" aria-labelledby="pack">
-			<div class="label" id="pack">Theme pack<small class="soft">What the {view.game === 'wolf' ? 'words' : 'questions'} are about</small></div>
+		<div class="card" role="group" aria-labelledby="pack">
+			<div class="label" id="pack">Theme packs<small class="soft">What the {view.game === 'wolf' ? 'words' : 'questions'} are about. Pick one or more, and they take equal turns.</small></div>
 			<div class="packs">
 				{#each PACKS as p (p.id)}
-					<button type="button" role="radio" aria-checked={settings.pack === p.id} onclick={() => set('pack')(p.id)}>
+					<button type="button" role="checkbox" aria-checked={settings.packs.includes(p.id)} onclick={() => flipPack(p.id)}>
 						{p.name}<small>{p.about}</small>
 					</button>
 				{/each}
 			</div>
+			{#if settings.packs.includes('family') && settings.packs.length > 1}
+				<small class="mixing">For children, pick Family on its own. The other packs aren't all meant for them.</small>
+			{/if}
 		</div>
 		<Stepper
 			label="Most players"
@@ -303,6 +313,9 @@
 	}
 	.packs small {
 		margin-top: 2px;
+	}
+	.mixing {
+		margin-top: 10px;
 	}
 	.packs [aria-checked='true'] {
 		border-color: var(--main);

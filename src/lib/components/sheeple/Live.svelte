@@ -1,8 +1,9 @@
 <script lang="ts">
+	import ThumbsDown from '../ThumbsDown.svelte';
 	import Skip from '../Skip.svelte';
 	import { hostName, sheepNow, type RoundProps } from './props.ts';
 
-	let { view, game, isHost, act, who }: RoundProps = $props();
+	let { view, link, game, isHost, act, who }: RoundProps = $props();
 	const marks = $derived(game.marks!);
 	const sheep = $derived(sheepNow(game));
 </script>
@@ -58,6 +59,7 @@
 				</li>
 			{/each}
 		</ul>
+		<ThumbsDown {link} what="question" was={!!view.disliked} />
 		<div class="dock">
 			{#if isHost}
 				<button type="button" class="btn" onclick={() => act('next')}>Next question</button>

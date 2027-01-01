@@ -1,7 +1,9 @@
+import type { RoomLink } from '#lib/client/room.svelte.ts';
 import type { RoomView, SheepleView } from '#lib/game/types.ts';
 
 export interface RoundProps {
 	view: RoomView;
+	link: RoomLink;
 	game: SheepleView;
 	isHost: boolean;
 	/** Sends an action, and shows the problem if there is one. */

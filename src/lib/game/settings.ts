@@ -8,7 +8,8 @@ export type WolfSees = 'nothing' | 'category' | 'hint';
 
 export interface SheepleSettings {
 	mode: Mode;
-	pack: PackId;
+	/** At least one. Each round takes its question or word from any of them. */
+	packs: PackId[];
 	maxPlayers: number;
 	goal: number;
 	answerTime: number;
@@ -20,7 +21,8 @@ export interface SheepleSettings {
 
 export interface WolfSettings {
 	mode: Mode;
-	pack: PackId;
+	/** At least one. Each round takes its question or word from any of them. */
+	packs: PackId[];
 	maxPlayers: number;
 	wolves: number;
 	wolvesKnow: boolean;
@@ -53,6 +55,13 @@ export const PACKS: { id: PackId; name: string; about: string }[] = [
 	{ id: 'adults', name: 'Adults only', about: 'Dating, drinks and bad decisions' }
 ];
 export const packName = (id: PackId) => PACKS.find((p) => p.id === id)!.name;
+/** "Caribbean + Family", or "3 packs" when there are too many to list. */
+export const packNames = (ids: PackId[]) =>
+	ids.length > 2
+		? `${ids.length} packs`
+		: PACKS.filter((p) => ids.includes(p.id))
+				.map((p) => p.name)
+				.join(' + ');
 
 export const otherGame = (game: GameId): GameId => (game === 'wolf' ? 'sheeple' : 'wolf');
 export const isGame = (value: unknown): value is GameId => value === 'sheeple' || value === 'wolf';
@@ -67,7 +76,7 @@ export const SEES: WolfSees[] = ['nothing', 'category', 'hint'];
 
 export const defaultSheeple = (): SheepleSettings => ({
 	mode: 'online',
-	pack: 'mixed',
+	packs: ['mixed'],
 	maxPlayers: 20,
 	goal: 8,
 	answerTime: 45,
@@ -77,7 +86,7 @@ export const defaultSheeple = (): SheepleSettings => ({
 
 export const defaultWolf = (): WolfSettings => ({
 	mode: 'online',
-	pack: 'mixed',
+	packs: ['mixed'],
 	maxPlayers: 20,
 	wolves: 1,
 	wolvesKnow: true,
@@ -110,12 +119,16 @@ const whole = (min: number, max: number) => (v: unknown) =>
 const oneOf = (list: readonly unknown[]) => (v: unknown) => list.includes(v);
 const yesNo = (v: unknown) => typeof v === 'boolean';
 const mode = oneOf(['online', 'live']);
-const pack = oneOf(PACKS.map((p) => p.id));
+const packs = (v: unknown) =>
+	Array.isArray(v) &&
+	v.length > 0 &&
+	new Set(v).size === v.length &&
+	v.every(oneOf(PACKS.map((p) => p.id)));
 
 const CHECKS: Record<GameId, Record<string, (v: unknown) => boolean>> = {
 	sheeple: {
 		mode,
-		pack,
+		packs,
 		maxPlayers: whole(GAMES.sheeple.least, MAX_PLAYERS),
 		goal: whole(GOAL.min, GOAL.max),
 		answerTime: oneOf(ANSWER_TIMES),
@@ -124,7 +137,7 @@ const CHECKS: Record<GameId, Record<string, (v: unknown) => boolean>> = {
 	},
 	wolf: {
 		mode,
-		pack,
+		packs,
 		maxPlayers: whole(GAMES.wolf.least, MAX_PLAYERS),
 		wolves: whole(1, mostWolves(MAX_PLAYERS)),
 		wolvesKnow: yesNo,
