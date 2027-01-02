@@ -290,8 +290,9 @@ test('the host can take out someone who has wandered off, and a missed turn says
 		await p.getByRole('button', { name: 'Give clue' }).click();
 	}
 	await host.getByRole('button', { name: 'Go to the vote' }).click();
-	// Tapping picks a player here, so it is always explained.
-	await expect(why).toBeVisible();
+	// Tapping picks a player here, so only pointing at it explains.
+	await expect(left[2].locator('.tiles').getByTitle(/isn't a clue/)).toBeVisible();
+	await expect(why).toHaveCount(0);
 	await shot(left[2], 'missed-vote');
 	expect(problems).toEqual([]);
 });

@@ -2,7 +2,7 @@
 	import { MISSED, MISSED_NOTE } from '#lib/game/wolf.ts';
 
 	/** A turn nobody gave a clue for. Tapping it, or pointing at it, says what that means. */
-	let { quiet = false }: { /** Inside another button, so it can't be one itself. */ quiet?: boolean } = $props();
+	let { quiet = false }: { /** Inside another button, so a tap does that instead. Pointing at it still explains. */ quiet?: boolean } = $props();
 	const id = $props.id();
 	const WIDTH = 240;
 	let button = $state<HTMLButtonElement>();
@@ -42,7 +42,7 @@
 />
 
 {#if quiet}
-	<span class="missed">{@render label()}</span>
+	<span class="missed" title={MISSED_NOTE}>{@render label()}</span>
 {:else}
 	<button
 		type="button"

@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { MISSED_NOTE } from '#lib/game/wolf.ts';
 	import Face from '../Face.svelte';
 	import Waiting from '../Waiting.svelte';
 	import ClueList from './ClueList.svelte';
 	import Head from './Head.svelte';
-	import { anyMissed, people, peopleIn, type WolfProps } from './props.ts';
+	import { people, peopleIn, type WolfProps } from './props.ts';
 	import Said from './Said.svelte';
 
 	let { view, game, link, act, who, onside }: WolfProps = $props();
@@ -104,7 +103,6 @@
 				</button>
 			{/each}
 		</div>
-		{#if anyMissed(game)}<p class="soft why">{MISSED_NOTE}</p>{/if}
 	</div>
 	<div class="b">
 		<div class="card mine"><b>Your clues</b> <Said clues={game.clues[view.you ?? '']} /></div>
@@ -196,9 +194,6 @@
 		align-items: center;
 		gap: 10px;
 		font-size: 15px;
-	}
-	.why {
-		font-size: 13px;
 	}
 	.note {
 		text-align: center;
