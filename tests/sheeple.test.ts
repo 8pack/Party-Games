@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { create, device, join, SECOND } from './helpers.ts';
+import { create, device, join, SECOND, shot } from './helpers.ts';
 
 const lockIn = async (page: Page, text: string) => {
 	await page.getByRole('textbox').fill(text);
@@ -50,6 +50,7 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await expect(host.getByText('Possible typo: Towl and Towel')).toBeVisible();
 	await expect(priya.getByText('Ava is matching')).toBeVisible();
 	await expect(priya.getByText('Possible typo')).toHaveCount(0);
+	await shot(host, 'sheep-match');
 	await host.getByRole('button', { name: 'Match them' }).click();
 	// Matching moves the cards below, so let that finish before picking one up.
 	await expect(host.getByText('Proposed: Towl → Towel')).toBeVisible();
@@ -69,6 +70,7 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await expect(marcus.getByRole('timer')).toBeVisible();
 	await host.getByRole('button', { name: 'Pause' }).click();
 	await expect(marcus.getByText('Voting is paused. Talk it over!')).toBeVisible();
+	await shot(marcus, 'sheep-vote');
 	for (const p of pages.slice(1)) {
 		await p.getByRole('button', { name: 'Same answer' }).nth(0).click();
 		await p.getByRole('button', { name: 'Same answer' }).nth(1).click();
@@ -84,6 +86,7 @@ test('a round with a typo, a drag, a vote and a Black Sheep', async ({ browser }
 	await host.getByRole('button', { name: 'See the results' }).click();
 	await expect(host.getByText('The flock says: Towel')).toBeVisible();
 	await expect(host.getByText('Theo (Black Sheep)')).toBeVisible();
+	await shot(host, 'sheep-results');
 	await host.reload();
 	await host.getByRole('button', { name: 'See the results' }).click();
 	await host.getByRole('button', { name: 'Next round' }).click();
@@ -126,12 +129,14 @@ test('a full game to 8 with 4 players, a late joiner, a tie and a winner', async
 		await finish(round < 8 ? 'Next round' : "It's a tie! Carry on");
 	}
 	await expect(marcus.getByRole('heading', { name: "It's a tie!" })).toBeVisible();
+	await shot(host, 'sheep-tie');
 	await host.getByRole('button', { name: 'Ask the tiebreaker' }).click();
 	await expect(marcus.getByText('Tiebreaker', { exact: true })).toBeVisible();
 	await answerAll(pages, ['Flock', 'odd', 'flock', 'flock']);
 	await finish('See who won');
 	await expect(marcus.getByRole('heading', { name: 'Ava wins!' })).toBeVisible();
 	await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible();
+	await shot(host, 'sheep-over');
 	await expect(host.getByText('Game over after 9 rounds')).toBeVisible();
 	await host.getByRole('button', { name: 'Play again' }).click();
 	await expect(marcus.getByText('Waiting for the host to start')).toBeVisible();
@@ -165,7 +170,7 @@ test('time running out sends what is typed, and skipping and ending work', async
 	await marcus.getByRole('textbox').fill('typed only');
 	await lockIn(priya, 'locked');
 	await expect(host.getByText('Marcus: typed only')).toBeVisible({ timeout: 25_000 });
-	await expect(host.getByText('No answer from Ava (You · Host), Jo')).toBeVisible();
+	await expect(host.locator('.blank')).toHaveText(/No answer from\s*A?\s*Ava \(You\s·\sHost\)\s*J?\s*Jo/);
 	await host.getByRole('button', { name: 'Menu' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();
@@ -202,6 +207,7 @@ test('a whole game in person', async ({ browser }) => {
 	const sheep = (name: string) => host.getByRole('button', { name: `Black Sheep: ${name}` });
 	const next = host.getByRole('button', { name: 'Next question' });
 	await sheep('Ava (You · Host)').click();
+	await shot(host, 'sheep-live');
 	await expect(marcus.getByText('0 wool, Black Sheep')).toBeVisible();
 	for (let i = 1; i <= 8; i++) {
 		await expect(host.getByText(`Round ${i} `)).toBeVisible();

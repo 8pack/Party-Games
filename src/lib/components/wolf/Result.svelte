@@ -8,7 +8,7 @@
 	import ClueList from './ClueList.svelte';
 	import Outcome from './Outcome.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
-	import Who from './Who.svelte';
+	import Who from '../Who.svelte';
 
 	let { view, link, game, isHost, live, act, who, draft, onmore }: WolfProps = $props();
 	const result = $derived(game.result!);

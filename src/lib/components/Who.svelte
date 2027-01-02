@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Face from '../Face.svelte';
-	import { named } from '../named.ts';
-	import type { WolfProps } from './props.ts';
+	import Face from './Face.svelte';
+	import { named } from './named.ts';
+	import type { RoomView } from '#lib/game/types.ts';
 
 	/** A player's name in a list, beside their own colour. */
 	let {
@@ -10,7 +10,7 @@
 		id,
 		size = 24,
 		note = ''
-	}: Pick<WolfProps, 'view' | 'who'> & { id: string; size?: number; /** Goes straight after the name. */ note?: string } = $props();
+	}: { view: RoomView; who: (id: string) => string; id: string; size?: number; /** Goes straight after the name. */ note?: string } = $props();
 	const player = $derived(view.players.find((p) => p.id === id));
 </script>
 

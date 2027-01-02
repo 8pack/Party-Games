@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { named } from '../named.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { hostName, type RoundProps } from './props.ts';
+	import Members from './Members.svelte';
 	import Timer from './Timer.svelte';
 
 	let { view, link, game, isHost, act, who }: RoundProps & { link: RoomLink } = $props();
@@ -66,11 +66,7 @@
 	<div class="b">
 		<div class="card answers first">
 			<h2>Everyone's answers</h2>
-			<dl>
-				{#each answers as a (a.player)}
-					<div><dt>{named(view, who)(a.player)}:</dt> <dd>{a.text}</dd></div>
-				{/each}
-			</dl>
+			<Members {view} {who} list={answers} columns />
 		</div>
 		<div class="dock">
 			<div class="clock">
@@ -117,24 +113,8 @@
 		margin-bottom: 6px;
 		font-size: 16px;
 	}
-	dl {
-		margin: 0;
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 4px 12px;
+	.answers {
 		font-size: 14px;
-	}
-	dl div {
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	dt {
-		display: inline;
-		font-weight: 800;
-	}
-	dd {
-		display: inline;
-		margin: 0;
 	}
 	.clock {
 		min-height: 44px;

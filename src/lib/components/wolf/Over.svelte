@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Logo from '../Logo.svelte';
 	import { hostIs, people, type WolfProps } from './props.ts';
-	import Who from './Who.svelte';
+	import Who from '../Who.svelte';
 
 	let { view, game, isHost, act, who, onmore }: WolfProps = $props();
 	const end = $derived(game.end!);

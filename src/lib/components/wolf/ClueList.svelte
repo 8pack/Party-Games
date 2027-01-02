@@ -2,7 +2,7 @@
 	import type { RoomView } from '#lib/game/types.ts';
 	import type { WolfProps } from './props.ts';
 	import Said from './Said.svelte';
-	import Who from './Who.svelte';
+	import Who from '../Who.svelte';
 
 	let {
 		view,

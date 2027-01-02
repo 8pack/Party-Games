@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { named } from '../named.ts';
+	import Who from '../Who.svelte';
 	import { hostName, plural, type RoundProps } from './props.ts';
 
 	let { view, game, isHost, act, onmore }: Omit<RoundProps, 'who'> & { onmore: () => void } = $props();
@@ -29,10 +29,8 @@
 			<ol>
 				{#each standings as p (p.id)}
 					<li>
-						<span>
-							{p.place}. {named(view, () => p.name)(p.id)}{p.id === game.blackSheep
-								? ', still the Black Sheep'
-								: ''}
+						<span class="place">
+							{p.place}. <Who {view} who={() => p.name} id={p.id} note={p.id === game.blackSheep ? ', still the Black Sheep' : ''} />
 						</span>
 						<span>{p.score}</span>
 					</li>
@@ -127,6 +125,12 @@
 		padding: 10px 0;
 		font-size: 16px;
 		font-weight: 800;
+	}
+	.place {
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
 	li + li {
 		border-top: 1px solid #d8e5cf;

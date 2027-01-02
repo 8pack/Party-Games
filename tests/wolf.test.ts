@@ -1,19 +1,8 @@
 import { expect, request, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { COLOURS } from '../src/lib/game/names.ts';
 import type { RoomView } from '../src/lib/game/types.ts';
-import { create, device, join, SECOND } from './helpers.ts';
+import { create, device, join, SECOND, shot, SHOTS } from './helpers.ts';
 
-const SHOTS = process.env.SHOTS;
-const shot = async (page: Page, name: string) => {
-	if (!SHOTS) return;
-	for (const [end, width, height] of [['', 390, 844], ['-desk', 1280, 800], ['-small', 320, 568]] as const) {
-		await page.setViewportSize({ width, height });
-		const wide = await page.evaluate(() => document.documentElement.scrollWidth);
-		expect.soft(wide, `${name} at ${width}px`).toBeLessThanOrEqual(width);
-		await page.screenshot({ path: `${SHOTS}/${name}${end}.png`, fullPage: true });
-	}
-	await page.setViewportSize({ width: 390, height: 844 });
-};
 const look = (page: Page) => page.getByRole('button', { name: /Tap to look/ }).first();
 /** Exactly what the server sends this player. */
 const viewOf = async (page: Page): Promise<RoomView> => {

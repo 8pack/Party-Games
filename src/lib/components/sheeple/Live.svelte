@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { named } from '../named.ts';
+	import Face from '../Face.svelte';
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import Skip from '../Skip.svelte';
 	import { hostName, sheepNow, type RoundProps } from './props.ts';
@@ -31,6 +32,7 @@
 				{const inRound = $derived(game.playing.includes(p.id))}
 				{const won = $derived(marks.won.includes(p.id))}
 				<li>
+					<Face name={p.name} colour={p.colour} size={28} />
 					<span>
 						{named(view, who)(p.id)}
 						<small class="soft">
@@ -138,6 +140,19 @@
 		text-align: center;
 		font-size: 15px;
 		font-weight: 800;
+	}
+	/* On the smallest phones the buttons go under the name. */
+	@media (max-width: 374px) {
+		li {
+			flex-wrap: wrap;
+			padding: 10px 12px;
+		}
+		li > span {
+			flex-basis: calc(100% - 44px);
+		}
+		li .chip {
+			flex: 1;
+		}
 	}
 	@media (min-width: 760px) {
 		.question {

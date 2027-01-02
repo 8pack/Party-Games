@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Face from '../Face.svelte';
 	import { named } from '../named.ts';
 	import type { SheepleSettings } from '#lib/game/settings.ts';
 	import { hostName, type RoundProps } from './props.ts';
@@ -17,6 +18,7 @@
 	<div class="pair">
 		{#each level as id (id)}
 			<div class="player">
+				<div class="face"><Face name={view.players.find((p) => p.id === id)?.name ?? ''} colour={view.players.find((p) => p.id === id)?.colour ?? -1} size={40} /></div>
 				<strong>{named(view, who)(id)}</strong>
 				<b>{score(id)}</b>
 				<span>balls of wool</span>
@@ -46,6 +48,11 @@
 		font-weight: 800;
 		overflow-wrap: anywhere;
 	}
+	.face {
+		margin-bottom: 8px;
+		display: flex;
+		justify-content: center;
+	}
 	strong {
 		display: block;
 		font: 700 26px/1.2 var(--title);
@@ -53,5 +60,10 @@
 	b {
 		display: block;
 		font: 700 60px/1.1 var(--title);
+	}
+	@media (max-width: 374px) {
+		strong {
+			font-size: 19px;
+		}
 	}
 </style>

@@ -1,5 +1,5 @@
 import { createClient } from '@libsql/client';
-import type { Browser, Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
 export const SECOND = 'http://localhost:4302';
 
@@ -36,3 +36,16 @@ export async function sql(statement: string, args: (string | number)[] = []) {
 	await db.execute({ sql: statement, args });
 	db.close();
 }
+
+/** Set to a folder to save pictures of the screens at phone, desktop and small phone sizes. */
+export const SHOTS = process.env.SHOTS;
+export const shot = async (page: Page, name: string) => {
+	if (!SHOTS) return;
+	for (const [end, width, height] of [['', 390, 844], ['-desk', 1280, 800], ['-small', 320, 568]] as const) {
+		await page.setViewportSize({ width, height });
+		const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+		expect.soft(wide, `${name} at ${width}px`).toBeLessThanOrEqual(width);
+		await page.screenshot({ path: `${SHOTS}/${name}${end}.png`, fullPage: true });
+	}
+	await page.setViewportSize({ width: 390, height: 844 });
+};

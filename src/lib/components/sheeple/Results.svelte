@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { named } from '../named.ts';
+	import Who from '../Who.svelte';
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import BlackSheep from './BlackSheep.svelte';
-	import { hostName, memberList, plural, type RoundProps } from './props.ts';
+	import Members from './Members.svelte';
+	import { hostName, plural, type RoundProps } from './props.ts';
 
 	let { view, link, game, isHost, act, who }: RoundProps = $props();
 	const result = $derived(game.result!);
@@ -67,7 +68,7 @@
 				{const alone = $derived(!!loner && g.members[0].player === loner)}
 				<div class={['card', 'group', { won: g.key === result.won, alone }]}>
 					<div><strong>{g.label}</strong><b>{g.key === result.won ? '+1 wool each' : alone ? 'Black Sheep' : 'No wool'}</b></div>
-					<p>{memberList(g.members, named(view, who))}</p>
+					<div class="said-by"><Members {view} {who} list={g.members} /></div>
 				</div>
 			{/each}
 			{#each result.votedDown as text (text)}
@@ -79,7 +80,7 @@
 				<h2>Scoreboard</h2>
 				{#each scores as p (p.id)}
 					<div>
-						<span>{named(view, who)(p.id)}{p.id === game.blackSheep ? ' (Black Sheep)' : ''}</span>
+						<Who {view} {who} id={p.id} note={p.id === game.blackSheep ? ' (Black Sheep)' : ''} />
 						<span>{p.score} wool</span>
 					</div>
 				{/each}
@@ -141,7 +142,7 @@
 	.group {
 		padding: 10px 14px;
 	}
-	.group > div {
+	.group > div:first-child {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
@@ -157,9 +158,9 @@
 		font-size: 13px;
 		font-weight: 800;
 	}
-	.group p {
+	.said-by {
+		margin-top: 4px;
 		font-size: 13px;
-		overflow-wrap: anywhere;
 	}
 	.won {
 		background: var(--main);
@@ -185,6 +186,7 @@
 	}
 	.scores div {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
 	}

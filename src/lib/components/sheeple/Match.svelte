@@ -1,9 +1,9 @@
 <script lang="ts">
 	// The host matches answers here. Everyone else watches the same list.
-	import { named } from '../named.ts';
 	import { onMount } from 'svelte';
 	import { matchMode, setMatchMode } from '#lib/client/device.ts';
-	import { hostName, memberList, plural, type RoundProps } from './props.ts';
+	import Members from './Members.svelte';
+	import { hostName, plural, type RoundProps } from './props.ts';
 
 	let { view, game, isHost, act, who }: RoundProps = $props();
 	const board = $derived(game.board!);
@@ -172,7 +172,7 @@
 					>
 						<span class="text">
 							<strong>{g.label}</strong>
-							<span>{memberList(g.members, named(view, who))}</span>
+							<Members {view} {who} list={g.members} />
 						</span>
 						<span class="tag">{tag(g.key, g.same)}</span>
 						{#if isHost && isDrag}
@@ -196,7 +196,7 @@
 				</div>
 			{/each}
 			{#if board.blank.length}
-				<p class="soft blank">No answer from {board.blank.map(named(view, who)).join(', ')}</p>
+				<div class="soft blank">No answer from <Members {view} {who} list={board.blank.map((player) => ({ player }))} /></div>
 			{/if}
 		</div>
 	</div>
@@ -287,6 +287,7 @@
 	}
 	strong {
 		display: block;
+		margin-bottom: 4px;
 		font: 700 19px/1.3 var(--title);
 	}
 	.tag {
@@ -336,6 +337,8 @@
 		background: transparent;
 	}
 	.blank {
+		display: grid;
+		gap: 6px;
 		font-size: 13px;
 		font-weight: 800;
 	}

@@ -7,7 +7,7 @@
 	import Head from './Head.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 	import Said from './Said.svelte';
-	import Who from './Who.svelte';
+	import Who from '../Who.svelte';
 
 	let { view, game, link, isHost, act, who, onside }: WolfProps = $props();
 	const done = $derived(view.phase === 'said');
