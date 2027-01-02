@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { advance, applyHostAction, needsDraw, readSubmission, viewFor } from './engine.ts';
 import { defaultWolf, type WolfSettings } from './settings.ts';
-import type { HostAction, PlainAction, Player, Room, Step, Submission, Word } from './types.ts';
+import type { HostAction, PlainAction, Player, Room, Step, Submission, WolfView, Word } from './types.ts';
 import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
 import { PACK_WORDS } from '../server/packs.ts';
 import { WORDS } from '../server/words.ts';
-import { alreadySaid, givesAway, letters, nearlyRight, pointsFor, whoIsOut } from './wolf.ts';
+import { alreadySaid, givesAway, letters, nearlyRight, pointsFor, toldLines, whoIsOut } from './wolf.ts';
 
 const WORD = 'Zandcastle';
 const CATEGORY = 'Beachcat';
@@ -618,9 +618,12 @@ describe('secrets', () => {
 			const sheep = !!id && !wolf;
 			expect(text, where).not.toContain('device-');
 			if (!out && !sheep) expect(text, where).not.toContain(WORD);
-			if (!sheep && !(wolf && game.sees === 'category')) expect(text, where).not.toContain(CATEGORY);
+			// What the wolves were told comes out with the word, at the end.
+			const told = phase === 'result';
+			if (!sheep && !(wolf && game.sees === 'category') && !(told && game.sees === 'category')) expect(text, where).not.toContain(CATEGORY);
 			const given = text.match(new RegExp(GIVEN, 'g')) ?? [];
-			expect(given, where).toEqual(wolf && game.sees === 'hint' ? [game.given[id]] : []);
+			if (told) expect(new Set(given), where).toEqual(new Set(Object.values(game.given)));
+			else expect(given, where).toEqual(wolf && game.sees === 'hint' ? [game.given[id]] : []);
 
 			const w = view.wolf!;
 			const ended = phase === 'reveal' || phase === 'result';
@@ -724,6 +727,17 @@ describe('sounds', () => {
 		expect(shown('bba')).toEqual(['away', 'start']);
 		expect(shown('ccb', { redemption: false })).toEqual(['sheepWin', 'start']);
 		expect(shown('')).toEqual(['end', 'start']);
+	});
+});
+
+describe('what the wolves were told', () => {
+	const lines = (told: NonNullable<WolfView['result']>['told'], wolfCount = 1) =>
+		toldLines({ result: { told }, wolfCount } as WolfView, (id) => (id === 'a' ? 'You' : 'Ben'));
+	it('is the category, a hint each, or nothing', () => {
+		expect(lines({ category: 'Beauty and style' })).toEqual(['The wolf was told: Beauty and style']);
+		expect(lines({ category: 'Fruit' }, 2)).toEqual(['The wolves were told: Fruit']);
+		expect(lines({ hints: { a: 'Comb', b: 'Beads' } })).toEqual(['Your hint was: Comb', "Ben's hint was: Beads"]);
+		expect(lines(null)).toEqual([]);
 	});
 });
 

@@ -547,6 +547,20 @@ function cardOf(game: WolfGame, me: string | null, ended: boolean): WolfCard | n
 	};
 }
 
+function toldOf({ sees, category, given }: WolfGame): NonNullable<WolfView['result']>['told'] {
+	if (sees === 'category') return { category };
+	return Object.keys(given).length ? { hints: given } : null;
+}
+/** "The wolf's clue was ...", a line for each thing the wolves were told. */
+export function toldLines({ result, wolfCount }: WolfView, who: (id: string) => string): string[] {
+	const told = result?.told;
+	if (!told) return [];
+	if ('category' in told) return [`The ${wolfCount > 1 ? 'wolves were' : 'wolf was'} told: ${told.category}`];
+	return Object.entries(told.hints).map(
+		([id, hint]) => `${who(id) === 'You' ? 'Your' : `${who(id)}'s`} hint was: ${hint}`
+	);
+}
+
 export function wolfView(
 	room: Room,
 	players: Player[],
@@ -629,7 +643,7 @@ export function wolfView(
 			: null,
 		result:
 			phase === 'result'
-				? { word: game.word, votes: game.votes, guesses: game.guesses, close: game.close ?? [], plus: game.plus }
+				? { word: game.word, told: toldOf(game), votes: game.votes, guesses: game.guesses, close: game.close ?? [], plus: game.plus }
 				: null
 	};
 }

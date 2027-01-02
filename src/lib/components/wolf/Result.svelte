@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { WolfSettings } from '#lib/game/settings.ts';
+	import { toldLines } from '#lib/game/wolf.ts';
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import Logo from '../Logo.svelte';
 	import Chat from './Chat.svelte';
@@ -40,6 +41,7 @@
 	<div class="word">
 		The word was
 		<strong>{result.word}</strong>
+		{#each toldLines(game, who) as line (line)}<p>{line}</p>{/each}
 	</div>
 	<ThumbsDown {link} what="word" was={!!view.disliked} />
 	<Chat {view} {game} {act} {who} {draft} />
@@ -91,6 +93,11 @@
 		text-align: center;
 		font-size: 14px;
 		font-weight: 800;
+	}
+	.word p {
+		margin-top: 4px;
+		overflow-wrap: anywhere;
+		font-size: 16px;
 	}
 	.word strong {
 		display: block;

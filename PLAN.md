@@ -303,7 +303,7 @@ Friends will look in the browser's network tab. The server must never send:
 | Who the other wolves are, to a wolf | Same, unless "Wolves know each other" is on |
 | Anyone's Sheeple answer | Everyone locks in or time runs out |
 | Anyone's Wolf vote (online) | Voting ends. Show only how many are in and who is missing |
-| A wolf's hint, to anyone else | Never |
+| A wolf's hint, to anyone else | With the word, on the result screen |
 
 - The host gets **no** extra information. They may be the wolf.
 - The TV sees only what everyone may see.
@@ -396,7 +396,7 @@ Rules engine first with tests, then screens. Use 20 test questions.
 
 Write original questions. Don't copy them from the published Herd Mentality game.
 - **Questions** need several plausible answers with one or two favourites: "Name something you'd find in a beach bag."
-- **Words** need a category, and at least 9 hints: different words a wolf could say (one each, and 9 is the most wolves a room can have). The category is a plain answer to "what kind of thing is it?". A hint mustn't name the answer outright. Example: Umbrella, "Things you carry", with Handle, Fold, Soaked, Forgotten and so on.
+- **Words** need a category, and at least 9 hints: different words a wolf could say (one each, and 9 is the most wolves a room can have). The category is a plain answer to "what kind of thing is it?", narrow enough to help: "Beauty and style" for Hair plaiting, never "Things to do in the Caribbean". A hint mustn't name the answer outright. Example: Umbrella, "Things you carry", with Handle, Fold, Soaked, Forgotten and so on.
 
 ### Going live
 

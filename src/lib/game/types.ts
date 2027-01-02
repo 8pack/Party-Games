@@ -321,6 +321,8 @@ export interface WolfView {
 	reveal: { wolves: string[]; out: string[]; caught: string[]; right: string[]; voted: boolean } | null;
 	result: {
 		word: string;
+		/** What helped the wolves: the category, or a hint each. Null when they had nothing. */
+		told: { category: string } | { hints: Record<string, string> } | null;
 		votes: Record<string, string[]>;
 		guesses: Record<string, string | null>;
 		close: string[];

@@ -1,6 +1,7 @@
 // What the TV shows for each moment of a game. It is built from the TV's own view of the room,
 // which only holds what everyone may see.
 import type { SheepleSettings, WolfSettings } from './settings.ts';
+import { toldLines } from './wolf.ts';
 import type { RoomView, SheepleView, WolfView } from './types.ts';
 
 export interface Scene {
@@ -311,7 +312,7 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 				if (!wolves.includes(id)) rows.push({ name: who(id), text: 'Voted out, but innocent' });
 			const reveal: Scene = {
 				kind: 'big',
-				kicker: result ? `The word was ${result.word}` : 'The wolf is out of the wool',
+				kicker: result ? [`The word was ${result.word}`, ...toldLines(game, who)].join(' · ') : 'The wolf is out of the wool',
 				title: `${names(wolves)} ${many ? 'were the wolves' : 'was the wolf'}!`,
 				rows,
 				cols: rows.length > 1 ? 2 : 1
