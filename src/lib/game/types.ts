@@ -119,6 +119,9 @@ export interface WolfGame {
 	round: number;
 	word: string;
 	category: string;
+	/** All the room's settings for this word, and for the one before it if there was one, to show what is new. */
+	settings?: WolfSettings;
+	before?: WolfSettings;
 	/** The settings this word was dealt with. */
 	sees: WolfSees;
 	know: boolean;
@@ -320,6 +323,8 @@ export interface WolfView {
 	wolfCount: number;
 	know: boolean;
 	redemption: boolean;
+	/** "Points to win: 6": what is new for this word, or after a round, for the next one. */
+	news: string[];
 	/** What kind of help the wolves get. Everyone knows this too, but not what it says. */
 	sees: WolfSees;
 	playing: string[];

@@ -502,7 +502,11 @@ test('settings changed mid-round wait, and the next clue round starts by itself'
 	await host.getByRole('button', { name: 'Skip this word' }).click();
 	await host.getByRole('button', { name: /skip/i }).last().click();
 	await expect(host.getByText('Points: 0 of 6')).toBeVisible();
-	for (const p of pages) await expect(p.getByText('New settings · Points to win: 6')).toBeVisible();
+	for (const p of pages) {
+		await expect(p.getByRole('heading', { name: 'New settings' })).toBeVisible();
+		await expect(p.getByText('Points to win: 6', { exact: true })).toBeVisible();
+		await expect(p.getByText('New settings ·')).toHaveCount(0);
+	}
 	await shot(pages[1], 'settings-news');
 	expect(problems).toEqual([]);
 });
@@ -617,6 +621,17 @@ test('everyone sees what help the wolf gets, and the wolf hears if they type the
 	await expect(pages[1].getByRole('button', { name: "Thanks, we'll look at this hint" })).toHaveAttribute('aria-pressed', 'true');
 	await expect(pages[1].getByRole('button', { name: 'Not a good category?' })).toBeVisible();
 	await expect(pages[1].getByRole('button', { name: 'Not a good word?' })).toBeVisible();
+	// What the host changes now is listed for everyone, and stays up.
+	await host.getByRole('button', { name: 'Menu' }).click();
+	await host.getByRole('button', { name: 'Settings' }).click();
+	await host.getByRole('button', { name: 'Points to win: less' }).click();
+	await host.getByRole('button', { name: 'Clue rounds: more', exact: true }).click();
+	await host.getByRole('button', { name: 'Done' }).click();
+	for (const p of pages) {
+		await expect(p.getByRole('heading', { name: 'New settings from the next word' })).toBeVisible();
+		await expect(p.getByText('Clue rounds: 2', { exact: true })).toBeVisible();
+		await expect(p.getByText('New settings ·')).toHaveCount(0);
+	}
 	await shot(pages[1], 'help-result');
 	// Still there after loading the page again.
 	await pages[1].reload();

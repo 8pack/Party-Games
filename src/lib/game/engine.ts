@@ -2,7 +2,7 @@
 import { awardsFor } from './awards.ts';
 import { dislikable, dislikeItem } from './dislike.ts';
 import { reactionsView, readReaction } from './reactions.ts';
-import { addNotice, useQueued } from './changes.ts';
+import { addNotice, applyQueued, useQueued } from './changes.ts';
 import { changeSettings, defaultsFor, GAMES, otherGame, startProblem, type GameId, type PackId } from './settings.ts';
 import { byJoined, inRoom, isConnected } from './players.ts';
 import {
@@ -53,7 +53,7 @@ const settle = (step: Step, game: GameId, players: Player[], now: number): Step 
 /** The room as its next round will have it, for picking a question or word. */
 export const forNextRound = (room: Room, players: Player[]): Room => ({
 	...room,
-	state: useQueued(room.state, room.game, inRoom(players).length, 0)
+	state: applyQueued(room.state, room.game, inRoom(players).length)
 });
 
 function setHost(state: RoomState, to: Player, why: 'left' | 'dropped' | 'given', now: number) {
@@ -160,7 +160,10 @@ function hostStep(
 				([key, value]) => JSON.stringify(value) !== JSON.stringify(old[key as keyof typeof old])
 			);
 			const state = { ...room.state, queued: queued.length ? Object.fromEntries(queued) : undefined };
-			return { state: betweenRounds(phase) ? useQueued(state, room.game, here.length, now, hostId) : state };
+			if (!betweenRounds(phase)) return { state };
+			// Wolf's result screen lists what is new by itself.
+			if (phase === 'result') return { state: applyQueued(state, room.game, here.length) };
+			return { state: useQueued(state, room.game, here.length, now, hostId) };
 		}
 		case 'makeHost': {
 			const to = here.find((p) => p.id === action.player);

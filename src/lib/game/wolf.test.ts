@@ -259,6 +259,27 @@ describe('an online round', () => {
 		expect(off.phase).toBe('said');
 		expect(off.host('goOn').game.clueRound).toBe(2);
 	});
+	it('lists new settings after the round and on the next word, without a message', () => {
+		const set = (changes: object) => ({ type: 'settings', changes }) as const;
+		const news = (t: Table, id = 'b') => t.view(id).wolf!.news;
+		const t = start(4, 'c').ready();
+		t.host(set({ goal: 6, mode: 'live' }));
+		expect([t.phase, news(t)]).toEqual(['clue', []]);
+		t.clues().toVote().vote('b', 'a', 'a', 'a');
+		expect([t.phase, news(t), news(t, 'a')]).toEqual(['result', ['Points to win: 6'], ['Points to win: 6']]);
+		t.host(set({ rounds: 3 }));
+		const both = ['Clue rounds: 3', 'Points to win: 6'];
+		expect(news(t)).toEqual(both);
+		t.host('next');
+		expect([t.phase, news(t)]).toEqual(['word', both]);
+		t.host('skip'); // maybe nobody had read it yet
+		expect([t.phase, news(t)]).toEqual(['word', both]);
+		t.ready();
+		expect(news(t)).toEqual([]);
+		t.host('skip');
+		expect([t.phase, news(t)]).toEqual(['word', []]);
+		expect(t.room.state.notices).toEqual([]);
+	});
 	it('ends a game on the old points to win, and uses new ones from the next word', () => {
 		const t = start(4, 'c').ready().host({ type: 'settings', changes: { goal: 4 } });
 		t.clues().toVote().vote('b', 'a', 'a', 'a');

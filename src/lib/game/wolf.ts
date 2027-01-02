@@ -1,10 +1,10 @@
 // The rules of Wolf in the Wool, online and in person. Plain TypeScript, like engine.ts.
 import { count, countRound } from './awards.ts';
-import { useQueued } from './changes.ts';
+import { applyQueued } from './changes.ts';
 import { messagesIn, readMessage } from './chat.ts';
 import { ANSWER_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
-import { mostWolves, startProblem, wolfGoal, wolvesFor, type WolfSettings } from './settings.ts';
+import { changedSettings, mostWolves, startProblem, wolfGoal, wolvesFor, type WolfSettings } from './settings.ts';
 import { dueAt, MAJORITY } from './sheeple.ts';
 import type {
 	HostAction,
@@ -168,7 +168,7 @@ export function newWord(
 ): Step | { error: string } {
 	const here = inRoom(players).sort(byJoined);
 	// A new word is when saved settings start.
-	const state = useQueued(room.state, 'wolf', here.length, now);
+	const state = applyQueued(room.state, 'wolf', here.length);
 	const settings = state.settings as WolfSettings;
 	const live = settings.mode === 'live';
 	// Online, people who have dropped sit out until they are back. In person, phones just lock.
@@ -177,6 +177,9 @@ export function newWord(
 	if (error) return { error: ready.length < here.length ? `${error} Some players aren't connected.` : error };
 
 	const last = kind === 'first' ? null : (state.wolf ?? null);
+	// A word skipped before anyone gave a clue may have been too quick for people to read what was new.
+	const unread = kind === 'skip' && ['word', 'spoken'].includes(room.state.phase) && last?.clueRound === 1;
+	const before = last ? ((unread && last.before) || last.settings || (room.state.settings as WolfSettings)) : undefined;
 	const first = nextInTurn(players, ready, last?.playing[0], kind === 'skip');
 	const at = ready.indexOf(first);
 	const playing = [...ready.slice(at), ...ready.slice(0, at)].map((p) => p.id);
@@ -193,6 +196,8 @@ export function newWord(
 		round: last ? last.round + (kind === 'next' ? 1 : 0) : 1,
 		word: draw.word,
 		category: draw.category,
+		settings,
+		...(before && { before }),
 		sees: settings.sees,
 		know: settings.wolvesKnow,
 		redemption: settings.redemption,
@@ -598,6 +603,18 @@ export function toldLines({ result, wolfCount }: WolfView, who: (id: string) => 
 	];
 }
 
+/** What everyone is told about changed settings, on the word screen and after a round. */
+function newsIn({ state }: Room, players: Player[]): string[] {
+	const game = state.wolf!;
+	const fresh = (before?: WolfSettings, after?: WolfSettings) =>
+		before && after ? changedSettings('wolf', before, after) : [];
+	if (state.phase === 'result')
+		return fresh(game.settings, applyQueued(state, 'wolf', inRoom(players).length).settings as WolfSettings);
+	return state.phase === 'word' || (state.phase === 'spoken' && game.clueRound === 1)
+		? fresh(game.before, game.settings)
+		: [];
+}
+
 export function wolfView(
 	room: Room,
 	players: Player[],
@@ -618,6 +635,7 @@ export function wolfView(
 		wolfCount: game.wolves.length,
 		know: game.know,
 		redemption: redeems(game),
+		news: newsIn(room, players),
 		sees: game.sees,
 		playing: game.playing,
 		gone: game.playing.filter((id) => !suspects(game, players).includes(id)),

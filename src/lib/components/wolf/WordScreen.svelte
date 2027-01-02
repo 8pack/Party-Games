@@ -4,6 +4,7 @@
 	import Waiting from '../Waiting.svelte';
 	import Card from './Card.svelte';
 	import Head from './Head.svelte';
+	import NewSettings from './NewSettings.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 
 	let { view, game, link, isHost, live, act, who, onside }: WolfProps = $props();
@@ -30,6 +31,7 @@
 		title={live ? `Clue round ${game.clueRound} of ${game.rounds}` : 'Your secret word'}
 		text="Don't let anyone see your screen."
 	/>
+	<NewSettings list={game.news} />
 	<Card {game} {who} />
 	{#if isHost}<Skip what="word" onskip={() => act('skip')} />{/if}
 </div>

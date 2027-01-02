@@ -6,6 +6,7 @@
 	import Logo from '../Logo.svelte';
 	import Chat from '../Chat.svelte';
 	import ClueList from './ClueList.svelte';
+	import NewSettings from './NewSettings.svelte';
 	import Outcome from './Outcome.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 	import Who from '../Who.svelte';
@@ -53,6 +54,7 @@
 			</div>
 		{/if}
 	</div>
+	<NewSettings title={game.won ? 'New settings for the next game' : 'New settings from the next word'} list={game.news} />
 	<div class="thumbs">
 		<ThumbsDown {link} what="word" was={!!view.disliked} />
 		{#each hintsGiven(result.told) as hint (hint)}
