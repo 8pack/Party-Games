@@ -33,7 +33,7 @@ let code: string;
 
 beforeEach(async () => {
 	const client = await db();
-	await client.batch(['DELETE FROM rooms', 'DELETE FROM players', 'DELETE FROM submissions'], 'write');
+	await client.batch(['DELETE FROM rooms', 'DELETE FROM players', 'DELETE FROM submissions', 'DELETE FROM thumbs_down'], 'write');
 	next = 0;
 	code = await createRoom('sheeple', 'dev-host', who('Ava'), NOW);
 });

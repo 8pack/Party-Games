@@ -303,6 +303,8 @@ export interface WolfView {
 	clueRound: number;
 	speaker: string | null;
 	clues: Record<string, (string | null)[]>;
+	/** How often this speaker has been baaed at. Null when nobody is speaking. */
+	baas: number | null;
 	/** Who has tapped "I'm ready". */
 	ready: string[] | null;
 	/** Null when you can't chat now, and always on a TV. */

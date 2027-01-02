@@ -265,7 +265,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 ### Online round
 
 1. **Word.** Everyone gets the same secret word and its category, except the wolves. The card starts face down; tap to look or hide. A wolf sees "You're the wolf" plus whatever the setting allows. With **Word**, each wolf gets a different word they can say. Clues begin when everyone taps "I'm ready", or when the host starts them.
-2. **Clues.** One player at a time, for the set number of rounds. Everyone sees clues as they come in. Running out of time shows as "Missed turn", which must not look like a clue. The starting player moves along one place each word. The host starts each new clue round.
+2. **Clues.** One player at a time, for the set number of rounds. Everyone sees clues as they come in. Running out of time shows as "Missed turn", which must not look like a clue. The starting player moves along one place each word. Anyone else in the round can "Baa!" at whoever is speaking, up to 15 times a turn: every phone and the TV plays it, and a sheep floats up. The host starts each new clue round.
    - Compare letters only, ignoring capitals and punctuation. A **sheep's** clue may not contain the secret word.
    - Nobody may repeat a word from an earlier clue for this word, their own included. Ignore capitals, punctuation, a plural "s" and small words like "the". Say who said it.
    - **Never show the secret word warning to a wolf.** It would reveal the word. Accept a wolf's clue as typed.

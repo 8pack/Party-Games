@@ -21,7 +21,8 @@ const sum = (subs: Submission[], item: string) =>
 /** How many of each have been sent on this screen, or null where nobody can. */
 export const reactionsView = (phase: Phase, subs: Submission[]) =>
 	canReact(phase) ? REACTIONS.map((_, i) => sum(subs, itemOf(i))) : null;
-export const isReaction = (item: string) => item.startsWith('react:');
+/** Sent in bursts and only for fun, so these don't count as a change to the room. */
+export const isReaction = (item: string) => item.startsWith('react:') || item === 'baa';
 
 export function readReaction(phase: Phase, subs: Submission[], player: string, which: unknown) {
 	if (!canReact(phase) || !Number.isInteger(which) || !REACTIONS[which as number]) return null;

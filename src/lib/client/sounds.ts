@@ -293,6 +293,8 @@ const gadum: Sound = ({ audio }, at) => {
 	}
 };
 
+const slowOne: Sound = (out, at) => baa(out, at, 215, 1.25, 1);
+
 const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 	sheeple: {
 		start: (out, at) => {
@@ -300,7 +302,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 			bell(out, at + 0.16, 0.6);
 			baa(out, at + 0.3, 380, 0.4, 0.5);
 		},
-		baa: (out, at) => baa(out, at, 215, 1.25, 1),
+		baa: slowOne,
 		hurry: (out, at) => {
 			baa(out, at, 410, 0.24, 0.8);
 			baa(out, at + 0.3, 450, 0.24, 0.8);
@@ -313,6 +315,7 @@ const SOUNDS: Record<GameId, Partial<Record<Cue, Sound>>> = {
 	},
 	wolf: {
 		turn: gadum,
+		baa: slowOne,
 		start: turnPage,
 		hurry: (out, at) => ticking(out, at, 12),
 		end: (out, at) => howl(out, at, 430, 1.9),

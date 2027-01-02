@@ -33,6 +33,8 @@ export function cueFor(before: RoomView | null, view: RoomView): Cue | null {
 	if (!before) return null;
 	const { you, phase } = view;
 	if (before.phaseId === view.phaseId) {
+		// In Wolf everyone hears it, whoever it is for.
+		if (view.wolf) return (view.wolf.baas ?? 0) > (before.wolf?.baas ?? 0) ? 'baa' : null;
 		const now = view.sheeple?.answering;
 		const nudged = !!now && now.baas > (before.sheeple?.answering?.baas ?? 0);
 		return nudged && !!you && view.sheeple!.playing.includes(you) && !now.locked.includes(you)

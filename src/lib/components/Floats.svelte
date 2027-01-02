@@ -9,21 +9,25 @@
 	const MOST_AT_ONCE = 6; // of each, when many arrive together
 	const MOST_SHOWN = 40;
 
+	const SHEEP = REACTIONS.find((r) => r.name === 'Sheep')!.emoji;
+	/** A baa sends up a sheep. */
+	const counts = ({ reactions, wolf }: RoomView) => reactions ?? (wolf?.baas ? [wolf.baas] : []);
+
 	let shown = $state.raw<{ id: number; emoji: string; left: number; delay: number }[]>([]);
 	let id = 0;
 	const timers = new Set<ReturnType<typeof setTimeout>>();
 	// The most seen on this screen so far, in case an older update arrives late.
 	let screen = untrack(() => view.phaseId);
-	let seen = untrack(() => view.reactions ?? []);
+	let seen = untrack(() => counts(view));
 	$effect(() => {
-		const now = view.reactions ?? [];
+		const now = counts(view);
 		const before = view.phaseId === screen ? seen : [];
 		screen = view.phaseId;
 		seen = now.map((n, i) => Math.max(n, before[i] ?? 0));
 		const fresh = now.flatMap((n, i) =>
 			Array.from({ length: Math.max(0, Math.min(MOST_AT_ONCE, n - (before[i] ?? 0))) }, (_, k) => ({
 				id: id++,
-				emoji: REACTIONS[i].emoji,
+				emoji: view.reactions ? REACTIONS[i].emoji : SHEEP,
 				left: 8 + Math.random() * 84,
 				delay: k * 140
 			}))

@@ -260,6 +260,9 @@ interface Vote {
 	picks: string[];
 	locked: boolean;
 }
+/** Each player can send this many during one turn. */
+const MOST_BAAS = 15;
+const baasIn = (subs: Submission[]) => own(subs, 'baa').reduce((n, s) => n + Number(s.value), 0);
 const own = (subs: Submission[], item: string) => subs.filter((s) => s.item === item);
 const votesIn = (subs: Submission[]) => own(subs, 'vote').filter((s) => (s.value as Vote).locked);
 
@@ -505,6 +508,11 @@ export function readWolfSubmission(
 			if (said) return { error: `"${said.word}" has already been said. Try another word.` };
 			return { item: 'clue', value: text };
 		}
+		case 'baa': {
+			if (phase !== 'clue' || game.speaker === player) return null;
+			const sent = baasIn(subs.filter((s) => s.player === player));
+			return sent < MOST_BAAS ? { item: 'baa', value: sent + 1 } : null;
+		}
 		case 'say': {
 			if (!canChat(room, player)) return null;
 			const text = cleanText(body.text, CHAT_MAX);
@@ -594,6 +602,7 @@ export function wolfView(
 		clueRound: game.clueRound,
 		speaker: game.speaker,
 		clues: game.clues,
+		baas: phase === 'clue' ? baasIn(subs) : null,
 		ready: phase === 'word' ? from(own(subs, 'ready')) : null,
 		chat:
 			me && canChat(room, me)

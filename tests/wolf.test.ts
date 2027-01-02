@@ -124,6 +124,16 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 					await shot(page, 'clue-mine');
 					await shot(pages[names.indexOf(names[(turn + round) % 4])], 'clue-waiting');
 				}
+				if (turn === 2) {
+					const other = pages[names.indexOf(names[(turn + round) % 4])];
+					await expect(page.getByRole('button', { name: /^Baa!/ })).toHaveCount(0);
+					await other.getByRole('button', { name: `Baa! at ${at}` }).click();
+					await expect(page.getByText('Baa! The flock is waiting for you.')).toBeVisible();
+					for (const p of [...pages, tv]) await expect(p.locator('.floats span').first()).toBeAttached();
+					await expect(box).toHaveValue(clue);
+					await shot(page, 'clue-baa');
+					await expect(other.getByRole('button', { name: 'Baa! x1' })).toBeEnabled();
+				}
 				await give.click();
 				for (const p of pages) await expect(p.getByText(clue)).toBeVisible();
 			}

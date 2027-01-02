@@ -82,6 +82,7 @@
 		wolf
 			? [
 					['turn', 'Your turn'],
+					['baa', 'Baaa!'],
 					['hurry', 'Time nearly up'],
 					['start', 'Next step'],
 					['caught', 'Wolf caught'],

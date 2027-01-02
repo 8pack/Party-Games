@@ -50,6 +50,14 @@
 		timeUp = true;
 		if (myTurn) void send();
 	}
+	const REST = 1500; // about as long as the sound lasts
+	let resting = $state(false);
+	function baa() {
+		if (resting) return;
+		resting = true;
+		setTimeout(() => (resting = false), REST);
+		void act('baa');
+	}
 	const someMissed = $derived(Object.values(game.clues).some((list) => list.includes(null)));
 	const next = $derived(
 		!last
@@ -101,6 +109,11 @@
 				<p class="note soft" role="status">Waiting for {hostIs({ view, isHost, who })} to carry on...</p>
 			{/if}
 		{:else if myTurn}
+			{#if game.baas && !timeUp}
+				{#key game.baas}
+					<div class="baa" role="status">Baa! The flock is waiting for you.</div>
+				{/key}
+			{/if}
 			<form
 				onsubmit={(e) => {
 					e.preventDefault();
@@ -131,6 +144,11 @@
 					? `${between ? `${between} more before you.` : "You're next."} Think of your clue while you listen.`
 					: `Your turn is done. ${after} ${after === 1 ? 'player' : 'players'} to go.`}
 			</div>
+			{#if me >= 0}
+				<button type="button" class="btn plain small" disabled={resting} onclick={baa}>
+					{game.baas ? `Baa! x${game.baas}` : `Baa! at ${who(game.speaker!)}`}
+				</button>
+			{/if}
 			<Waiting {view} {act} ids={[game.speaker ?? '']} all />
 		{/if}
 	</div>
@@ -197,6 +215,30 @@
 	}
 	.note {
 		text-align: center;
+	}
+	.baa {
+		padding: 10px 16px;
+		border-radius: 16px;
+		background: var(--main);
+		color: var(--main-ink);
+		text-align: center;
+		font-weight: 800;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.baa {
+			animation: wiggle 0.5s;
+		}
+	}
+	@keyframes wiggle {
+		25% {
+			transform: rotate(-2deg);
+		}
+		50% {
+			transform: rotate(2deg) scale(1.03);
+		}
+		75% {
+			transform: rotate(-1deg);
+		}
 	}
 	.bad:empty {
 		display: none;

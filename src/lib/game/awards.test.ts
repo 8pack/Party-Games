@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { awardsFor, count } from './awards.ts';
-import { applyHostAction, readSubmission, viewFor } from './engine.ts';
+import { cueFor } from '../client/cue.ts';
+import { advance, applyHostAction, readSubmission, viewFor } from './engine.ts';
 import { MOST_REACTIONS, REACTIONS } from './reactions.ts';
 import { defaultsFor, type GameId } from './settings.ts';
 import type { HostAction, Player, Room, RoomState, Submission } from './types.ts';
@@ -75,6 +76,32 @@ describe('awards', () => {
 		expect(applyHostAction(roomWith('wolf', {}), players, [], { type: 'awards' }, NOW)).toHaveProperty('error');
 		const room = play(roomWith('wolf', { tally: { b: { away: 1 } } }), { type: 'remove', player: 'b' });
 		expect(room.state.tally).toEqual({});
+	});
+});
+
+describe('baaing at whoever is giving a clue', () => {
+	it('is for the others in the round, and everyone hears it', () => {
+		const room = roomWith('wolf', { settings: { ...defaultsFor('wolf'), rounds: 1 } });
+		const started = play(room, { type: 'start' }, { type: 'goOn' });
+		const speaker = started.state.wolf!.speaker!;
+		const [other] = started.state.wolf!.playing.filter((id) => id !== speaker);
+		const send = (subs: Submission[], player: string, phaseId = started.phaseId) =>
+			readSubmission(started, players, subs, player, { type: 'baa', phaseId });
+		expect(started.state.phase).toBe('clue');
+		expect(send([], other)).toEqual({ item: 'baa', value: 1 });
+		expect(send([], speaker)).toBeNull();
+		expect(send([], 'stranger')).toBeNull();
+		expect(send([], other, started.phaseId - 1)).toBeNull();
+		expect(send([{ player: other, item: 'baa', value: 15 }], other)).toBeNull();
+		const see = (subs: Submission[], viewer: 'tv' | { player: string }) => viewFor(started, players, subs, viewer, NOW);
+		for (const viewer of ['tv' as const, ...players.map((p) => ({ player: p.id }))]) {
+			const loud = see([{ player: other, item: 'baa', value: 2 }], viewer);
+			expect(loud.wolf!.baas).toBe(2);
+			expect(cueFor(see([], viewer), loud)).toBe('baa');
+			expect(cueFor(loud, loud)).toBeNull();
+		}
+		// It never counts as a clue.
+		expect(advance(started, players, [{ player: other, item: 'baa', value: 2 }], NOW)).toBeNull();
 	});
 });
 
