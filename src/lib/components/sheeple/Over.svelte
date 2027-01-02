@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { named } from '../named.ts';
 	import { hostName, plural, type RoundProps } from './props.ts';
 
 	let { view, game, isHost, act, onmore }: Omit<RoundProps, 'who'> & { onmore: () => void } = $props();
@@ -29,7 +30,7 @@
 				{#each standings as p (p.id)}
 					<li>
 						<span>
-							{p.place}. {p.name}{p.id === view.you ? ' (You)' : ''}{p.id === game.blackSheep
+							{p.place}. {named(view, () => p.name)(p.id)}{p.id === game.blackSheep
 								? ', still the Black Sheep'
 								: ''}
 						</span>

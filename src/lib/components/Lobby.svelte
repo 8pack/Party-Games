@@ -147,7 +147,7 @@
 		{ask ? `Remove ${p.name}?` : p.name}
 		{#if ask}<small>They need the code to come back.</small>
 		{:else if isAway(p)}<small>Reconnecting...</small>
-		{:else if p.id === view.hostId}<small>{p.id === view.you ? 'Host · You' : 'Host'}</small>
+		{:else if p.id === view.hostId}<small>{p.id === view.you ? 'You · Host' : 'Host'}</small>
 		{:else if p.id === view.you}<small>You</small>{/if}
 	</span>
 {/snippet}

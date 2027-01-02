@@ -434,8 +434,8 @@ test('in person: the host runs the whole round from one phone', async ({ browser
 	await host.getByRole('button', { name: 'Start clue round 2' }).click();
 	await expect(marcus.getByText('Clue round 2 of 2')).toBeVisible();
 	await host.getByRole('button', { name: 'Start the voting round' }).click();
-	const label = wolf.page === host ? 'Ava (Host)' : wolf.name;
-	for (const p of pages) await expect(p.locator('.tiles').getByText('Ava (Host)')).toBeVisible();
+	const label = wolf.page === host ? 'Ava (You · Host)' : wolf.name;
+	for (const p of pages) await expect(p.locator('.tiles').getByText(p === host ? 'Ava (You · Host)' : 'Ava (Host)')).toBeVisible();
 	await expect(host.locator('.tiles').getByText('You', { exact: true })).toHaveCount(0);
 	const tile = host.getByRole('button', { name: `Add a vote for ${label}.` });
 	for (let i = 1; i <= 3; i++) {
@@ -488,7 +488,7 @@ test('the first to enough points wins, and a tie is shared', async ({ browser })
 		const { wolves, sheep } = await roles(pages, names);
 		for (const s of sheep) won[s.name] = (won[s.name] ?? 0) + 2;
 		await host.getByRole('button', { name: 'Start the voting round' }).click();
-		const label = wolves[0].page === host ? 'Ava (Host)' : wolves[0].name;
+		const label = wolves[0].page === host ? 'Ava (You · Host)' : wolves[0].name;
 		await host.getByRole('button', { name: `Add a vote for ${label}.` }).click();
 		await host.getByRole('button', { name: 'End voting' }).click();
 		await host.getByRole('button', { name: 'Show the word' }).click();

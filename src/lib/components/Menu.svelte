@@ -9,6 +9,7 @@
 	import { GAMES, otherGame, wolfGoal, type GameId, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
+	import { named } from './named.ts';
 	import Qr from './Qr.svelte';
 	import { sheepNow } from './sheeple/props.ts';
 
@@ -266,7 +267,7 @@
 				{#each scores as p (p.id)}
 					<div class="player score">
 						<span>
-							{p.name}{p.id === view.you ? ' (You)' : ''}
+							{named(view, () => p.name)(p.id)}
 							{#if view.sheeple && p.id === sheepNow(view.sheeple)}<small>Black Sheep</small>{/if}
 						</span>
 						<b>{p.score} {wolf ? (p.score === 1 ? 'point' : 'points') : 'wool'}</b>
