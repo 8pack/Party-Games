@@ -6,8 +6,8 @@ export interface RoundProps {
 	link: RoomLink;
 	game: SheepleView;
 	isHost: boolean;
-	/** Sends an action, and shows the problem if there is one. */
-	act: (type: string, data?: Record<string, unknown>) => Promise<void>;
+	/** Sends an action, and shows the problem if there is one. True if it worked. */
+	act: (type: string, data?: Record<string, unknown>) => Promise<boolean>;
 	who: (id: string) => string;
 }
 

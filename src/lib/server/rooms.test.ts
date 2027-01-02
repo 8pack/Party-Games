@@ -472,6 +472,34 @@ describe('the chat after the vote', () => {
 	});
 });
 
+describe('the chat after a Sheeple game', () => {
+	it('lasts through the awards, and is gone with the next game', async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		const act = (type: PlainAction) => hostAction(code, host.id, { type }, NOW);
+		const snapNow = async () => (await loadRoom(code))!;
+		const send = async (id: string, body: Record<string, unknown>) => {
+			const snap = await snapNow();
+			expect(await submit(snap, id, { ...body, phaseId: snap.room.phaseId }, NOW)).toBeNull();
+			await advanceRoom(code, NOW);
+		};
+		const said = async () => (await snapNow()).subs.filter((s) => s.item.startsWith('say:')).map((s) => s.value);
+		await act('start');
+		for (const id of (await snapNow()).room.state.sheeple!.playing) await send(id, { type: 'answer', text: 'same' });
+		await act('toVote');
+		await act('end');
+		await send(host.id, { type: 'say', text: 'one' });
+		await act('awards');
+		await act('done');
+		expect((await snapNow()).room.state.phase).toBe('over');
+		expect(await said()).toEqual(['one']);
+		await send(host.id, { type: 'say', text: 'two' });
+		expect(await said()).toEqual(['one', 'two']);
+		await act('again');
+		expect(await said()).toEqual([]);
+	});
+});
+
 describe('words', () => {
 	it('do not repeat until all have been used', async () => {
 		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);

@@ -4,7 +4,7 @@
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import { named } from '../named.ts';
 	import Logo from '../Logo.svelte';
-	import Chat from './Chat.svelte';
+	import Chat from '../Chat.svelte';
 	import ClueList from './ClueList.svelte';
 	import Outcome from './Outcome.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
@@ -46,7 +46,7 @@
 		{#each toldLines(game, who) as line (line)}<p>{line}</p>{/each}
 	</div>
 	<ThumbsDown {link} what="word" was={!!view.disliked} />
-	<Chat {view} {game} {act} {who} {draft} />
+	<Chat {view} chat={game.chat} {act} {who} {draft} />
 	{#if !live}
 		<div class="card">
 			<h2>Clues and votes</h2>

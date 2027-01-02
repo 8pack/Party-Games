@@ -359,6 +359,26 @@ describe('in person', () => {
 	});
 });
 
+describe('the chat after the game', () => {
+	const hi = { type: 'say', text: ' Well  played ' };
+	const chat = (t: Table, id: string) => viewFor(t.room, t.players, t.subs, { player: id }, t.now).sheeple!.chat;
+	it('opens once the game is over, latecomers too', () => {
+		const t = start(4).round('x', 'x', 'y', 'y');
+		expect([t.send('a', hi), chat(t, 'a')]).toEqual([null, null]);
+		t.host('end');
+		t.players.push(t.person('z', 99));
+		expect(t.send('z', hi)).toEqual({ item: 'say', value: 'Well played' });
+		expect(t.send('a', { type: 'say', text: '  ' })).toHaveProperty('error');
+		t.subs = [{ player: 'z', item: 'say:1', value: 'Well played' }];
+		expect(chat(t, 'a')).toEqual([{ id: 'say:1', player: 'z', text: 'Well played' }]);
+		expect(viewFor(t.room, t.players, t.subs, 'tv', t.now).sheeple!.chat).toBeNull();
+	});
+	it('stays shut in person', () => {
+		const t = start(4, { mode: 'live' }).host('end');
+		expect([t.phase, t.send('a', hi), chat(t, 'a')]).toEqual(['over', null, null]);
+	});
+});
+
 describe('winning', () => {
 	const at = (scores: Record<string, number>, blackSheep: string | null = null) => {
 		const t = start(4).round('x', 'x', 'y', 'y'); // nobody scores

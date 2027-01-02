@@ -1,6 +1,7 @@
 // The rules of Wolf in the Wool, online and in person. Plain TypeScript, like engine.ts.
 import { count } from './awards.ts';
-import { ANSWER_MAX, CHAT_MAX, cleanText } from './names.ts';
+import { messagesIn, readMessage } from './chat.ts';
+import { ANSWER_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
 import { mostWolves, startProblem, wolfGoal, wolvesFor, type WolfSettings } from './settings.ts';
 import { dueAt, MAJORITY } from './sheeple.ts';
@@ -534,8 +535,7 @@ export function readWolfSubmission(
 		}
 		case 'say': {
 			if (!canChat(room, player)) return null;
-			const text = cleanText(body.text, CHAT_MAX);
-			return text ? { item: 'say', value: text } : { error: `Messages can have up to ${CHAT_MAX} characters.` };
+			return readMessage(body.text);
 		}
 		case 'vote': {
 			if (phase === 'check') {
@@ -625,9 +625,7 @@ export function wolfView(
 		ready: phase === 'word' ? from(own(subs, 'ready')) : null,
 		chat:
 			me && canChat(room, me)
-				? subs
-						.filter((s) => s.item.startsWith('say:'))
-						.map((s) => ({ id: s.item, player: s.player, text: String(s.value) }))
+				? messagesIn(subs)
 				: null,
 		// Only who is in. Nobody else's vote goes out until voting ends.
 		voting:

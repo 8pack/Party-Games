@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { CHAT_MAX } from '#lib/game/names.ts';
-	import type { WolfProps } from './props.ts';
 
-	let { act, draft }: Pick<WolfProps, 'act' | 'draft'> = $props();
+	let { act, draft }: {
+		/** True if it worked. */
+		act: (type: string, data?: Record<string, unknown>) => Promise<boolean>;
+		draft: { text: string };
+	} = $props();
 	const id = $props.id();
 	let busy = $state(false);
 

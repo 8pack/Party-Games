@@ -1,5 +1,6 @@
 // The rules of Sheeple online. Plain TypeScript, like engine.ts.
 import { count } from './awards.ts';
+import { messagesIn, readMessage } from './chat.ts';
 import { ANSWER_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
 import { GAMES, type SheepleSettings } from './settings.ts';
@@ -312,6 +313,7 @@ function toEnd(room: Room, players: Player[], result: Standing, counted = true):
 		room,
 		'over',
 		{
+			chatFrom: room.phaseId + 1,
 			end: {
 				winner: who ? { id: who.id, name: who.name } : null,
 				rounds: phase === 'results' || phase === 'tie' || (phase === 'live' && counted) ? round : round - 1
@@ -456,6 +458,9 @@ export function sheepleAction(
 	}
 }
 
+/** In person, people just talk. */
+const canChat = ({ state }: Room) => state.phase === 'over' && state.settings.mode === 'online';
+
 /** Checks something a player sent in. Null means it came too late, and is ignored. */
 export function readSubmission(
 	room: Room,
@@ -464,7 +469,10 @@ export function readSubmission(
 	body: Record<string, unknown>
 ): { item: string; value: unknown } | { error: string } | null {
 	const { phase, sheeple: game, hostId } = room.state;
-	if (!game?.playing.includes(player) || body.phaseId !== room.phaseId) return null;
+	if (!game || body.phaseId !== room.phaseId) return null;
+	// Once the game is over, anyone in the room can talk about it.
+	if (body.type === 'say') return canChat(room) ? readMessage(body.text) : null;
+	if (!game.playing.includes(player)) return null;
 	if (body.type === 'answer' && phase === 'answer') {
 		const text = cleanText(body.text, ANSWER_MAX);
 		if (!text) return { error: `Your answer needs 1 to ${ANSWER_MAX} characters.` };
@@ -545,7 +553,8 @@ export function sheepleView(
 				.filter((p) => game.playing.includes(p.id) || p.id === game.blackSheep)
 				.map((p) => [p.id, p.name])
 		),
-		end: game.end
+		end: game.end,
+		chat: me && canChat(room) ? messagesIn(subs) : null
 	};
 }
 

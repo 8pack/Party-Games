@@ -136,7 +136,14 @@ test('a full game to 8 with 4 players, a late joiner, a tie and a winner', async
 	await finish('See who won');
 	await expect(marcus.getByRole('heading', { name: 'Ava wins!' })).toBeVisible();
 	await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible();
+	// Everyone can talk about it afterwards.
+	for (const [p, text] of [[marcus, 'Good game!'], [host, 'Same again?']] as const) {
+		await p.getByLabel('Say something').fill(text);
+		await p.getByRole('button', { name: 'Send' }).click();
+		for (const other of pages) await expect(other.getByRole('log').getByText(text)).toBeVisible();
+	}
 	await shot(host, 'sheep-over');
+	await shot(marcus, 'sheep-over-player');
 	await expect(host.getByText('Game over after 9 rounds')).toBeVisible();
 	await host.getByRole('button', { name: 'Play again' }).click();
 	await expect(marcus.getByText('Waiting for the host to start')).toBeVisible();

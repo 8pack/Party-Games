@@ -1,19 +1,21 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { COLOURS } from '#lib/game/names.ts';
-	import { named } from '../named.ts';
-	import type { WolfProps } from './props.ts';
+	import { named } from './named.ts';
+	import type { ChatLine, RoomView } from '#lib/game/types.ts';
 
 	let {
 		view,
-		game,
 		who,
+		chat,
 		boxed = false
-	}: Pick<WolfProps, 'view' | 'game' | 'who'> & {
+	}: {
+		view: RoomView;
+		who: (id: string) => string;
+		chat: ChatLine[];
 		/** Scrolls on its own, for screens that hold more than the chat. */
 		boxed?: boolean;
 	} = $props();
-	const chat = $derived(game.chat ?? []);
 	const colourOf = (id: string) => COLOURS[view.players.find((p) => p.id === id)?.colour ?? -1]?.hex;
 	let log: HTMLDivElement;
 

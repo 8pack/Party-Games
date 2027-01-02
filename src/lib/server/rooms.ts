@@ -74,7 +74,7 @@ export async function loadRoom(code: string): Promise<Snapshot | null> {
 			},
 			{
 				sql: `SELECT id, player_id, text FROM messages WHERE room_code = ?
-					AND phase_id >= (SELECT coalesce(json_extract(state, '$.wolf.chatFrom'), phase_id)
+					AND phase_id >= (SELECT coalesce(json_extract(state, '$.wolf.chatFrom'), json_extract(state, '$.sheeple.chatFrom'), phase_id)
 						FROM rooms WHERE code = ?) ORDER BY id DESC LIMIT ?`,
 				args: [code, code, CHAT_SHOWN]
 			}
@@ -145,7 +145,7 @@ export async function changeRoom(
 				{
 					// The chat after a vote lasts until the next word.
 					sql: 'DELETE FROM messages WHERE room_code = ? AND phase_id < ?',
-					args: [code, change.state.wolf?.chatFrom ?? change.phaseId]
+					args: [code, change.state.wolf?.chatFrom ?? change.state.sheeple?.chatFrom ?? change.phaseId]
 				}
 			);
 		const results = await (

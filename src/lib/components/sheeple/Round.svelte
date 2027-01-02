@@ -34,6 +34,7 @@
 	async function act(type: string, data: Record<string, unknown> = {}) {
 		const reply = await link.act(type, data);
 		if (!reply.ok) say(reply.error);
+		return reply.ok;
 	}
 	/** A player's name, or "You". */
 	const who = (id: string) =>
@@ -72,6 +73,6 @@
 	{:else if view.phase === 'tie'}
 		<Tie {view} {link} {game} {isHost} {act} {who} />
 	{:else if view.phase === 'over'}
-		<Over {view} {link} {game} {isHost} {act} {onmore} />
+		<Over {view} {link} {game} {isHost} {act} {who} {onmore} />
 	{/if}
 {/key}

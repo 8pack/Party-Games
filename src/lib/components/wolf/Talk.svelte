@@ -1,6 +1,6 @@
 <script lang="ts">
-	import ChatForm from './ChatForm.svelte';
-	import ChatLog from './ChatLog.svelte';
+	import ChatForm from '../ChatForm.svelte';
+	import ChatLog from '../ChatLog.svelte';
 	import ClueList from './ClueList.svelte';
 	import Head from './Head.svelte';
 	import type { WolfProps } from './props.ts';
@@ -14,7 +14,7 @@
 		<summary>See all the clues</summary>
 		<ClueList {view} {game} {who} />
 	</details>
-	<ChatLog {view} {game} {who} />
+	<ChatLog {view} chat={game.chat ?? []} {who} />
 </div>
 <div class="b">
 	<div class="dock">

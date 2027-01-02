@@ -105,6 +105,8 @@ export interface SheepleGame {
 	marks?: Marks | null;
 	result: SheepleResult | null;
 	end: { winner: { id: string; name: string } | null; rounds: number } | null;
+	/** The phase the chat after the game began in. It lasts through the awards, until the next game. */
+	chatFrom?: number;
 }
 
 export interface WolfEnd {
@@ -253,6 +255,12 @@ export interface MatchView {
 	mine: boolean | null;
 }
 
+export interface ChatLine {
+	id: string;
+	player: string;
+	text: string;
+}
+
 export interface SheepleView {
 	round: number;
 	question: string;
@@ -279,6 +287,8 @@ export interface SheepleView {
 	standing: Standing;
 	names: Record<string, string>;
 	end: SheepleGame['end'];
+	/** Once the game is over, online only. */
+	chat: ChatLine[] | null;
 }
 
 export type WolfCard =
@@ -314,7 +324,7 @@ export interface WolfView {
 	/** Who has tapped "I'm ready". */
 	ready: string[] | null;
 	/** Null when you can't chat now, and always on a TV. */
-	chat: { id: string; player: string; text: string }[] | null;
+	chat: ChatLine[] | null;
 	/** Online voting: who is in, and only your own vote. */
 	voting: { voted: string[]; mine: string[] | null } | null;
 	guessing: { caught: string[]; done: string[]; mine: string | null } | null;

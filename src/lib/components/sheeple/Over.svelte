@@ -1,9 +1,11 @@
 <script lang="ts">
+	import Chat from '../Chat.svelte';
 	import Who from '../Who.svelte';
 	import { hostName, plural, type RoundProps } from './props.ts';
 
-	let { view, game, isHost, act, onmore }: Omit<RoundProps, 'who'> & { onmore: () => void } = $props();
+	let { view, game, isHost, act, who, onmore }: RoundProps & { onmore: () => void } = $props();
 	const end = $derived(game.end!);
+	const draft = $state({ text: '' });
 	const winner = $derived(end.winner);
 	const standings = $derived.by(() => {
 		const list = view.players.filter((p) => p.score !== null).sort((a, b) => b.score! - a.score!);
@@ -14,16 +16,19 @@
 </script>
 
 <main>
-	<div class="result">
-		<p>Game over after {plural(end.rounds, 'round', 'rounds')}</p>
-		<h1>
-			{!winner ? "It's a tie!" : winner.id === view.you ? 'You win!' : `${winner.name} wins!`}
-		</h1>
-		{#if wool != null}
-			<div class="ball"><strong>{wool}</strong>{wool === 1 ? 'ball' : 'balls'} of wool</div>
-		{/if}
+	<div class="side">
+		<div class="result">
+			<p>Game over after {plural(end.rounds, 'round', 'rounds')}</p>
+			<h1>
+				{!winner ? "It's a tie!" : winner.id === view.you ? 'You win!' : `${winner.name} wins!`}
+			</h1>
+			{#if wool != null}
+				<div class="ball"><strong>{wool}</strong>{wool === 1 ? 'ball' : 'balls'} of wool</div>
+			{/if}
+		</div>
+		{#if game.chat}<div class="chat"><Chat {view} chat={game.chat} {act} {who} {draft} /></div>{/if}
 	</div>
-	<div class="rest">
+	<div class="side">
 		<div class="table">
 			<h2>Final standings</h2>
 			<ol>
@@ -96,12 +101,14 @@
 	.ball strong {
 		font: 700 68px/1 var(--title);
 	}
-	.rest {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		gap: 20px;
+	/* On phones it is one column: the standings, then the chat, then the buttons. */
+	.side {
+		display: contents;
+	}
+	.chat {
+		order: 1;
+		color: #232a22;
+		--ring: #232a22;
 	}
 	.table {
 		padding: 8px 18px;
@@ -145,7 +152,17 @@
 		color: inherit;
 		border: 2px solid currentColor;
 	}
+	.chat :global(input) {
+		height: 54px;
+		padding: 0 16px;
+		border: 2px solid #232a22;
+		border-radius: 14px;
+		background: #ffffff;
+		font: 700 17px var(--text);
+	}
 	.next {
+		order: 2;
+		margin-top: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -166,10 +183,15 @@
 			align-items: flex-start;
 			gap: 24px;
 		}
-		.result,
-		.rest {
+		.side {
 			flex: 1;
 			min-width: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 20px;
+		}
+		.next {
+			margin-top: 0;
 		}
 		.result {
 			padding: 56px 32px;

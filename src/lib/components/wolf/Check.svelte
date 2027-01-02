@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Timer from '../sheeple/Timer.svelte';
-	import Chat from './Chat.svelte';
+	import Chat from '../Chat.svelte';
 	import ClueList from './ClueList.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 
@@ -43,7 +43,7 @@
 			{/if}
 		</div>
 	{/each}
-	<Chat {view} {game} {act} {who} {draft} />
+	<Chat {view} chat={game.chat} {act} {who} {draft} />
 </div>
 <div class="b">
 	<div class="card">

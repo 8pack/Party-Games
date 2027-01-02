@@ -2,7 +2,7 @@
 	import { ANSWER_MAX } from '#lib/game/names.ts';
 	import Logo from '../Logo.svelte';
 	import Timer from '../sheeple/Timer.svelte';
-	import Chat from './Chat.svelte';
+	import Chat from '../Chat.svelte';
 	import ClueList from './ClueList.svelte';
 	import { people, peopleIn, type WolfProps } from './props.ts';
 
@@ -89,7 +89,7 @@
 		</div>
 		<Chat
 			{view}
-			{game}
+			chat={game.chat}
 			{act}
 			{who}
 			{draft}
