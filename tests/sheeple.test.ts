@@ -165,7 +165,7 @@ test('time running out sends what is typed, and skipping and ending work', async
 	await marcus.getByRole('textbox').fill('typed only');
 	await lockIn(priya, 'locked');
 	await expect(host.getByText('Marcus: typed only')).toBeVisible({ timeout: 25_000 });
-	await expect(host.getByText('No answer from You, Jo')).toBeVisible();
+	await expect(host.getByText('No answer from Ava (You), Jo')).toBeVisible();
 	await host.getByRole('button', { name: 'Menu' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();
@@ -201,13 +201,13 @@ test('a whole game in person', async ({ browser }) => {
 	const wool = (name: string) => host.getByRole('button', { name: `+1 wool for ${name}` });
 	const sheep = (name: string) => host.getByRole('button', { name: `Black Sheep: ${name}` });
 	const next = host.getByRole('button', { name: 'Next question' });
-	await sheep('You').click();
+	await sheep('Ava (You)').click();
 	await expect(marcus.getByText('0 wool, Black Sheep')).toBeVisible();
 	for (let i = 1; i <= 8; i++) {
 		await expect(host.getByText(`Round ${i} `)).toBeVisible();
-		await wool('You').click();
+		await wool('Ava (You)').click();
 		if (i > 1) await wool('Priya').click();
-		await expect(wool(i > 1 ? 'Priya' : 'You')).toHaveAttribute('aria-pressed', 'true');
+		await expect(wool(i > 1 ? 'Priya' : 'Ava (You)')).toHaveAttribute('aria-pressed', 'true');
 		await next.click();
 	}
 	// Ava has 8 but is the Black Sheep, so the game goes on.

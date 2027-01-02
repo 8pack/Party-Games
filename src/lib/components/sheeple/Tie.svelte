@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { named } from '../named.ts';
 	import type { SheepleSettings } from '#lib/game/settings.ts';
 	import { hostName, type RoundProps } from './props.ts';
 
@@ -16,7 +17,7 @@
 	<div class="pair">
 		{#each level as id (id)}
 			<div class="player">
-				<strong>{who(id)}</strong>
+				<strong>{named(view, who)(id)}</strong>
 				<b>{score(id)}</b>
 				<span>balls of wool</span>
 			</div>

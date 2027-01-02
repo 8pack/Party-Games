@@ -235,7 +235,7 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 	await play(3, true, true);
 
 	const [, marcus] = pages;
-	await marcus.getByRole('button', { name: /Your points: \d/ }).click();
+	await marcus.getByRole('button', { name: /Points: \d/ }).click();
 	await expect(marcus.getByRole('heading', { name: 'Scoreboard' })).toBeVisible();
 	await host.getByRole('button', { name: 'Menu' }).click();
 	await host.getByRole('button', { name: 'End game' }).click();
@@ -276,14 +276,22 @@ test('the host can take out someone who has wandered off, and a missed turn says
 	await expect(left[1].getByRole('heading', { name: 'Your turn' })).toBeVisible({ timeout: 15_000 });
 	const missed = left[2].getByText('Missed turn', { exact: true });
 	await expect(missed).toBeVisible();
-	await expect(missed).toHaveAttribute('title', /Not a clue/);
+	// What that means is only said when it is tapped.
+	const why = left[2].getByText('"Missed turn" isn\'t a clue.', { exact: false });
+	await expect(why).toHaveCount(0);
 	await shot(left[2], 'missed');
+	await missed.click();
+	await expect(why).toBeVisible();
+	if (SHOTS) await left[2].screenshot({ path: `${SHOTS}/missed-tip.png` });
+	await left[2].getByRole('heading', { level: 1 }).click();
+	await expect(why).toHaveCount(0);
 	for (const [i, p] of left.slice(1).entries()) {
 		await p.getByLabel('Your clue').fill(['hello', 'sunny', 'round'][i]);
 		await p.getByRole('button', { name: 'Give clue' }).click();
 	}
 	await host.getByRole('button', { name: 'Go to the vote' }).click();
-	await expect(left[2].getByText('"Missed turn" isn\'t a clue.', { exact: false })).toBeVisible();
+	// Tapping picks a player here, so it is always explained.
+	await expect(why).toBeVisible();
 	await shot(left[2], 'missed-vote');
 	expect(problems).toEqual([]);
 });
@@ -476,7 +484,7 @@ test('the first to enough points wins, and a tie is shared', async ({ browser })
 	await host.getByRole('button', { name: 'Start game' }).click();
 	const won: Record<string, number> = {};
 	for (const round of [1, 2]) {
-		await expect(host.getByText(`Round ${round} · 1 wolf · Your points: ${won.Ava ?? 0} of 4`)).toBeVisible();
+		await expect(host.getByText(`Round ${round} · 1 wolf · Points: ${won.Ava ?? 0} of 4`)).toBeVisible();
 		const { wolves, sheep } = await roles(pages, names);
 		for (const s of sheep) won[s.name] = (won[s.name] ?? 0) + 2;
 		await host.getByRole('button', { name: 'Start the voting round' }).click();

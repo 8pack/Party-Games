@@ -1,5 +1,6 @@
 <script lang="ts">
 	// The host matches answers here. Everyone else watches the same list.
+	import { named } from '../named.ts';
 	import { onMount } from 'svelte';
 	import { matchMode, setMatchMode } from '#lib/client/device.ts';
 	import { hostName, memberList, plural, type RoundProps } from './props.ts';
@@ -171,7 +172,7 @@
 					>
 						<span class="text">
 							<strong>{g.label}</strong>
-							<span>{memberList(g.members, who)}</span>
+							<span>{memberList(g.members, named(view, who))}</span>
 						</span>
 						<span class="tag">{tag(g.key, g.same)}</span>
 						{#if isHost && isDrag}
@@ -195,7 +196,7 @@
 				</div>
 			{/each}
 			{#if board.blank.length}
-				<p class="soft blank">No answer from {board.blank.map(who).join(', ')}</p>
+				<p class="soft blank">No answer from {board.blank.map(named(view, who)).join(', ')}</p>
 			{/if}
 		</div>
 	</div>

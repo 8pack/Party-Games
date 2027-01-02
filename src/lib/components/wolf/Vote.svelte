@@ -68,7 +68,7 @@
 	<div class="b">
 		<div class="card">
 			<h2>The clues</h2>
-			<ClueList {game} {who} note={(id) => (voting.mine?.includes(id) ? 'You voted for them' : '')} />
+			<ClueList {view} {game} {who} note={(id) => (voting.mine?.includes(id) ? 'You voted for them' : '')} />
 		</div>
 	</div>
 {:else}
@@ -95,7 +95,7 @@
 					<Face name={p.name} colour={p.colour} size={38} />
 					<span class="who">
 						<strong>{p.name}</strong>
-						<Said clues={game.clues[p.id]} />
+						<Said clues={game.clues[p.id]} quiet />
 					</span>
 					<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
 						<circle cx="14" cy="14" r="12" />

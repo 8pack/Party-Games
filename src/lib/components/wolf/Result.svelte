@@ -2,6 +2,7 @@
 	import type { WolfSettings } from '#lib/game/settings.ts';
 	import { toldLines } from '#lib/game/wolf.ts';
 	import ThumbsDown from '../ThumbsDown.svelte';
+	import { named } from '../named.ts';
 	import Logo from '../Logo.svelte';
 	import Chat from './Chat.svelte';
 	import ClueList from './ClueList.svelte';
@@ -19,7 +20,7 @@
 			for (const id of picks) (from[id] ??= []).push(voter);
 		return from;
 	});
-	const people = (ids: string[]) => ids.map(who).join(', ');
+	const people = (ids: string[]) => ids.map(named(view, who)).join(', ');
 	const votesFor = (id: string) =>
 		[
 			reveal.wolves.includes(id) ? (many ? 'A wolf' : 'The wolf') : '',
@@ -48,7 +49,7 @@
 	{#if !live}
 		<div class="card">
 			<h2>Clues and votes</h2>
-			<ClueList {game} {who} note={votesFor} />
+			<ClueList {view} {game} {who} note={votesFor} />
 		</div>
 	{/if}
 </div>
@@ -58,7 +59,7 @@
 			<h2>Points</h2>
 			{#each points as p (p.id)}
 				<div>
-					<b>{who(p.id)}{reveal.wolves.includes(p.id) ? ' (wolf)' : ''}</b>
+					<b>{named(view, who)(p.id)}{reveal.wolves.includes(p.id) ? ' (wolf)' : ''}</b>
 					<b class="score">{p.score}{result.plus[p.id] ? ` (+${result.plus[p.id]})` : ''}</b>
 				</div>
 			{/each}

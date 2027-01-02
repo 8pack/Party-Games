@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { named } from '../named.ts';
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import BlackSheep from './BlackSheep.svelte';
 	import { hostName, memberList, plural, type RoundProps } from './props.ts';
@@ -66,7 +67,7 @@
 				{const alone = $derived(!!loner && g.members[0].player === loner)}
 				<div class={['card', 'group', { won: g.key === result.won, alone }]}>
 					<div><strong>{g.label}</strong><b>{g.key === result.won ? '+1 wool each' : alone ? 'Black Sheep' : 'No wool'}</b></div>
-					<p>{memberList(g.members, who)}</p>
+					<p>{memberList(g.members, named(view, who))}</p>
 				</div>
 			{/each}
 			{#each result.votedDown as text (text)}
@@ -78,7 +79,7 @@
 				<h2>Scoreboard</h2>
 				{#each scores as p (p.id)}
 					<div>
-						<span>{who(p.id)}{p.id === game.blackSheep ? ' (Black Sheep)' : ''}</span>
+						<span>{named(view, who)(p.id)}{p.id === game.blackSheep ? ' (Black Sheep)' : ''}</span>
 						<span>{p.score} wool</span>
 					</div>
 				{/each}

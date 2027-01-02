@@ -4,6 +4,7 @@
 	import { ANSWER_MAX } from '#lib/game/names.ts';
 	import Face from '../Face.svelte';
 	import Skip from '../Skip.svelte';
+	import { named } from '../named.ts';
 	import Waiting from '../Waiting.svelte';
 	import type { RoundProps } from './props.ts';
 	import Timer from './Timer.svelte';
@@ -105,7 +106,7 @@
 			{#each people as p (p.id)}
 				<li>
 					<Face name={p.name} colour={p.colour} size={26} />
-					<span>{who(p.id)}<small>{note(p)}</small></span>
+					<span>{named(view, who)(p.id)}<small>{note(p)}</small></span>
 				</li>
 			{/each}
 		</ul>

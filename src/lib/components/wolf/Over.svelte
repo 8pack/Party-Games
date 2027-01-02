@@ -1,12 +1,13 @@
 <script lang="ts">
 	import Logo from '../Logo.svelte';
+	import { named } from '../named.ts';
 	import { hostIs, people, type WolfProps } from './props.ts';
 
 	let { view, game, isHost, act, who, onmore }: WolfProps = $props();
 	const end = $derived(game.end!);
-	const named = (id: string) => (id === view.you ? 'You' : (end.winners.find((w) => w.id === id)?.name ?? who(id)));
+	const winner = (id: string) => (id === view.you ? 'You' : (end.winners.find((w) => w.id === id)?.name ?? who(id)));
 	const ids = $derived(end.winners.map((w) => w.id));
-	const winners = $derived(people(ids, named));
+	const winners = $derived(people(ids, winner));
 	const one = $derived(ids.length === 1 && ids[0] !== view.you);
 	const standings = $derived.by(() => {
 		const list = view.players.filter((p) => p.score !== null).sort((a, b) => b.score! - a.score!);
@@ -29,7 +30,7 @@
 		<ol>
 			{#each standings as p (p.id)}
 				<li class={{ won: ids.includes(p.id) }}>
-					<span>{p.place}. {who(p.id)}</span>
+					<span>{p.place}. {named(view, who)(p.id)}</span>
 					<span>{p.score}</span>
 				</li>
 			{/each}

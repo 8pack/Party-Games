@@ -126,7 +126,7 @@
 	const toWin = $derived(wolf ? wolfGoal(view.settings as WolfSettings) : 0);
 	const label = $derived.by(() => {
 		if (view.wolf) {
-			const points = !scored || me?.score == null ? '' : ` · Your points: ${me.score}${toWin ? ` of ${toWin}` : ''}`;
+			const points = !scored || me?.score == null ? '' : ` · Points: ${me.score}${toWin ? ` of ${toWin}` : ''}`;
 			if (!playing) return '';
 			return `Round ${view.wolf.round} · ${wolfCountText(view.wolf.wolfCount)}${points}`;
 		}
@@ -266,7 +266,7 @@
 				{#each scores as p (p.id)}
 					<div class="player score">
 						<span>
-							{p.id === view.you ? 'You' : p.name}
+							{p.name}{p.id === view.you ? ' (You)' : ''}
 							{#if view.sheeple && p.id === sheepNow(view.sheeple)}<small>Black Sheep</small>{/if}
 						</span>
 						<b>{p.score} {wolf ? (p.score === 1 ? 'point' : 'points') : 'wool'}</b>

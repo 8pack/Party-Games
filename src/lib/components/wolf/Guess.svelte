@@ -44,7 +44,7 @@
 		</div>
 		<div class="card clues">
 			<h2>The clues</h2>
-			<ClueList {game} {who} />
+			<ClueList {view} {game} {who} />
 		</div>
 	</div>
 	<div class="b">
@@ -99,7 +99,7 @@
 	<div class="b">
 		<div class="card">
 			<h2>The clues</h2>
-			<ClueList {game} {who} note={(id) => (caught.includes(id) ? 'Caught' : '')} />
+			<ClueList {view} {game} {who} note={(id) => (caught.includes(id) ? 'Caught' : '')} />
 		</div>
 	</div>
 {/if}

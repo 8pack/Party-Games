@@ -29,7 +29,7 @@
 				{#each standings as p (p.id)}
 					<li>
 						<span>
-							{p.place}. {p.id === view.you ? 'You' : p.name}{p.id === game.blackSheep
+							{p.place}. {p.name}{p.id === view.you ? ' (You)' : ''}{p.id === game.blackSheep
 								? ', still the Black Sheep'
 								: ''}
 						</span>

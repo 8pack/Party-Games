@@ -7,7 +7,7 @@
 	const people = $derived(view.players.filter((p) => game.playing.includes(p.id)));
 	// Read out loud, "You" could be anyone, so the host gets their name here too.
 	const named = (p: { id: string; name: string }) =>
-		p.id === view.hostId ? `${p.name} (Host)` : p.id === view.you ? 'You' : p.name;
+		p.id === view.hostId ? `${p.name} (Host)` : p.id === view.you ? `${p.name} (You)` : p.name;
 	const full = $derived(counts.total >= counts.most);
 	const many = $derived(game.wolfCount > 1);
 </script>

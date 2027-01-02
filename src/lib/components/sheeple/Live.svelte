@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { named } from '../named.ts';
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import Skip from '../Skip.svelte';
 	import { hostName, sheepNow, type RoundProps } from './props.ts';
@@ -31,7 +32,7 @@
 				{const won = $derived(marks.won.includes(p.id))}
 				<li>
 					<span>
-						{who(p.id)}
+						{named(view, who)(p.id)}
 						<small class="soft">
 							{!inRound
 								? 'Joins from the next question'
@@ -43,14 +44,14 @@
 							type="button"
 							class={['chip', { won }]}
 							aria-pressed={won}
-							aria-label="+1 wool for {who(p.id)}"
+							aria-label="+1 wool for {named(view, who)(p.id)}"
 							onclick={() => act('wool', { player: p.id, on: !won })}>+1 wool</button
 						>
 						<button
 							type="button"
 							class={['chip', { dark: p.id === sheep }]}
 							aria-pressed={p.id === sheep}
-							aria-label="Black Sheep: {who(p.id)}"
+							aria-label="Black Sheep: {named(view, who)(p.id)}"
 							onclick={() => act('sheep', { player: p.id, on: p.id !== sheep })}>Black Sheep</button
 						>
 					{:else if won}

@@ -48,7 +48,7 @@
 <div class="b">
 	<div class="card">
 		<h2>The clues</h2>
-		<ClueList {game} {who} />
+		<ClueList {view} {game} {who} />
 	</div>
 	<div class="dock">
 		<div class="clock">

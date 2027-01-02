@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { COLOURS } from '#lib/game/names.ts';
+	import { named } from '../named.ts';
 	import type { WolfProps } from './props.ts';
 
 	let {
@@ -39,7 +40,7 @@
 			class={{ mine: m.player === view.you, coloured: colourOf(m.player) }}
 			style:background={colourOf(m.player)}
 		>
-			<span>{who(m.player)}</span>{m.text}
+			<span>{named(view, who)(m.player)}</span>{m.text}
 		</div>
 	{:else}
 		<p class="soft">Nobody has said anything yet.</p>

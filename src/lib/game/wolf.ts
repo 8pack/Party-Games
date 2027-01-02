@@ -21,7 +21,6 @@ import type {
 export const wolfCountText = (n: number) => `${n} ${n === 1 ? 'wolf' : 'wolves'}`;
 /** What to show in place of a clue nobody gave. */
 export const MISSED = 'Missed turn';
-export const MISSED_WHY = "Not a clue: they ran out of time, or weren't there.";
 export const MISSED_NOTE = '"Missed turn" isn\'t a clue. They ran out of time, or weren\'t there.';
 export const GUESS_TIME = 30;
 /** Seconds to vote on each guess that looks like a typo. */

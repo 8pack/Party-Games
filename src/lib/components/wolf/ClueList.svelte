@@ -1,15 +1,17 @@
 <script lang="ts">
-	import type { WolfView } from '#lib/game/types.ts';
-	import { MISSED_NOTE } from '#lib/game/wolf.ts';
-	import { anyMissed, type WolfProps } from './props.ts';
+	import type { RoomView } from '#lib/game/types.ts';
+	import { named } from '../named.ts';
+	import type { WolfProps } from './props.ts';
 	import Said from './Said.svelte';
 
 	let {
+		view,
 		game,
 		who,
 		note
 	}: {
-		game: WolfView;
+		view: RoomView;
+		game: WolfProps['game'];
 		who: WolfProps['who'];
 		/** Something to add under a player's clues. */
 		note?: (id: string) => string;
@@ -21,12 +23,11 @@
 		{const left = $derived(game.gone.includes(id))}
 		{const more = $derived([note?.(id), left ? 'Left the game' : ''].filter(Boolean).join(' · '))}
 		<div>
-			<dt>{who(id)}</dt>
+			<dt>{named(view, who)(id)}</dt>
 			<dd>{#if !left || game.clues[id]?.length}<Said clues={game.clues[id]} />{/if}{#if more}<small>{more}</small>{/if}</dd>
 		</div>
 	{/each}
 </dl>
-{#if anyMissed(game)}<p class="soft">{MISSED_NOTE}</p>{/if}
 
 <style>
 	dl {
@@ -56,9 +57,5 @@
 		overflow-wrap: anywhere;
 		font-size: 14px;
 		font-weight: 800;
-	}
-	p {
-		margin-top: 8px;
-		font-size: 13px;
 	}
 </style>

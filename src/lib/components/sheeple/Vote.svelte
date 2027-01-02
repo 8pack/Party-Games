@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { named } from '../named.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { hostName, type RoundProps } from './props.ts';
 	import Timer from './Timer.svelte';
@@ -67,7 +68,7 @@
 			<h2>Everyone's answers</h2>
 			<dl>
 				{#each answers as a (a.player)}
-					<div><dt>{who(a.player)}:</dt> <dd>{a.text}</dd></div>
+					<div><dt>{named(view, who)(a.player)}:</dt> <dd>{a.text}</dd></div>
 				{/each}
 			</dl>
 		</div>

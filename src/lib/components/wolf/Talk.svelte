@@ -12,7 +12,7 @@
 	<Head {view} {link} {onside} title="Talk it over" text="Whose clues sounded like guesses?" />
 	<details class="card phone">
 		<summary>See all the clues</summary>
-		<ClueList {game} {who} />
+		<ClueList {view} {game} {who} />
 	</details>
 	<ChatLog {view} {game} {who} />
 </div>
@@ -25,7 +25,7 @@
 	</div>
 	<div class="card desk">
 		<h2>Clues</h2>
-		<ClueList {game} {who} />
+		<ClueList {view} {game} {who} />
 	</div>
 </div>
 

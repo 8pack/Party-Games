@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { ANSWER_MAX } from '#lib/game/names.ts';
-	import { alreadySaid, givesAway, MISSED_NOTE } from '#lib/game/wolf.ts';
+	import { alreadySaid, givesAway } from '#lib/game/wolf.ts';
 	import type { WolfSettings } from '#lib/game/settings.ts';
 	import Waiting from '../Waiting.svelte';
+	import { named } from '../named.ts';
 	import Head from './Head.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 	import Said from './Said.svelte';
@@ -58,7 +59,6 @@
 		setTimeout(() => (resting = false), REST);
 		void act('baa');
 	}
-	const someMissed = $derived(Object.values(game.clues).some((list) => list.includes(null)));
 	const next = $derived(
 		!last
 			? `Start clue round ${game.clueRound + 1}`
@@ -85,7 +85,7 @@
 	<ul bind:this={list} class={{ crowded: game.playing.length > 8 }}>
 		{#each game.playing as id (id)}
 			<li class={{ now: id === game.speaker, none: !game.clues[id]?.length }}>
-				<span>{who(id)}</span>
+				<span>{named(view, who)(id)}</span>
 				<b>
 					{#if game.clues[id]?.length}<Said clues={game.clues[id]} />{/if}
 					{#if id === game.speaker}Thinking...{:else if game.gone.includes(id)}Left{:else if !game.clues[id]?.length}Waiting{/if}
@@ -93,7 +93,6 @@
 			</li>
 		{/each}
 	</ul>
-	{#if someMissed}<p class="soft why">{MISSED_NOTE}</p>{/if}
 </div>
 <div class="b">
 	<div class="dock">
@@ -177,9 +176,6 @@
 	li span {
 		min-width: 25%;
 		overflow-wrap: anywhere;
-	}
-	.why {
-		font-size: 13px;
 	}
 	li b {
 		min-width: 0;
