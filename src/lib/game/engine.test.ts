@@ -8,7 +8,7 @@ import {
 	longestRound,
 	mostWolves,
 	startProblem,
-	suggestedWolves
+	wolvesFor
 } from './settings.ts';
 import type { Player, Room } from './types.ts';
 
@@ -127,18 +127,18 @@ describe('settings', () => {
 			expect(changeSettings('sheeple', s, bad)).toBeNull();
 		expect(changeSettings('sheeple', s, JSON.parse('{"__proto__":{"goal":5}}'))).toBeNull();
 	});
-	it('suggests wolves as the plan lists', () => {
-		const groups = [[3, 6, 1], [7, 10, 2], [11, 14, 3], [15, 18, 4], [19, 20, 5]];
+	it('allows at most 1 wolf for every 5 players, and always one', () => {
+		const groups = [[3, 9, 1], [10, 14, 2], [15, 19, 3], [20, 20, 4]];
 		for (const [from, to, wolves] of groups)
-			for (let n = from; n <= to; n++) expect(suggestedWolves(n)).toBe(wolves);
+			for (let n = from; n <= to; n++) expect(mostWolves(n)).toBe(wolves);
+		expect([1, 2, 4].map((n) => wolvesFor(n, 10))).toEqual([1, 2, 2]);
+		expect(changeSettings('wolf', defaultWolf(), { wolves: 5 })).toBeNull();
 	});
-	it('blocks a start with too few players or too many wolves', () => {
-		expect(startProblem('sheeple', defaultSheeple(), 3)).toMatch('at least 4');
-		expect(startProblem('sheeple', defaultSheeple(), 4)).toBeNull();
-		expect(startProblem('wolf', { ...defaultWolf(), wolves: 3 }, 5)).toBe(
-			'Too many wolves for 5 players. The most is 2.'
-		);
-		expect([3, 4, 5, 20].map(mostWolves)).toEqual([1, 1, 2, 9]);
+	it('blocks a start with too few players', () => {
+		expect(startProblem('sheeple', 3)).toMatch('at least 4');
+		expect(startProblem('sheeple', 4)).toBeNull();
+		expect(startProblem('wolf', 2)).toMatch('at least 3');
+		expect(startProblem('wolf', 3)).toBeNull();
 	});
 	it('works out the longest round', () => {
 		expect(longestRound(defaultWolf(), 6)).toBe(9);

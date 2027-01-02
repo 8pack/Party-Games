@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { ANSWER_MAX } from '#lib/game/names.ts';
-	import { alreadySaid, givesAway } from '#lib/game/wolf.ts';
+	import { alreadySaid, givesAway, MISSED_NOTE } from '#lib/game/wolf.ts';
 	import type { WolfSettings } from '#lib/game/settings.ts';
+	import Waiting from '../Waiting.svelte';
 	import Head from './Head.svelte';
-	import { clueText, hostIs, type WolfProps } from './props.ts';
+	import { hostIs, type WolfProps } from './props.ts';
+	import Said from './Said.svelte';
 
 	let { view, game, link, isHost, act, who, onside }: WolfProps = $props();
 	const done = $derived(view.phase === 'said');
@@ -48,11 +50,7 @@
 		timeUp = true;
 		if (myTurn) void send();
 	}
-	const line = (id: string) => {
-		const said = clueText(game.clues[id]);
-		if (id !== game.speaker) return said || 'Waiting';
-		return said ? `${said}, thinking...` : 'Thinking...';
-	};
+	const someMissed = $derived(Object.values(game.clues).some((list) => list.includes(null)));
 	const next = $derived(
 		!last
 			? `Start clue round ${game.clueRound + 1}`
@@ -79,10 +77,15 @@
 	<ul bind:this={list} class={{ crowded: game.playing.length > 8 }}>
 		{#each game.playing as id (id)}
 			<li class={{ now: id === game.speaker, none: !game.clues[id]?.length }}>
-				<span>{who(id)}</span><b>{line(id)}</b>
+				<span>{who(id)}</span>
+				<b>
+					{#if game.clues[id]?.length}<Said clues={game.clues[id]} />{/if}
+					{#if id === game.speaker}Thinking...{:else if game.gone.includes(id)}Left{:else if !game.clues[id]?.length}Waiting{/if}
+				</b>
 			</li>
 		{/each}
 	</ul>
+	{#if someMissed}<p class="soft why">{MISSED_NOTE}</p>{/if}
 </div>
 <div class="b">
 	<div class="dock">
@@ -128,6 +131,7 @@
 					? `${between ? `${between} more before you.` : "You're next."} Think of your clue while you listen.`
 					: `Your turn is done. ${after} ${after === 1 ? 'player' : 'players'} to go.`}
 			</div>
+			<Waiting {view} {act} ids={[game.speaker ?? '']} all />
 		{/if}
 	</div>
 </div>
@@ -156,8 +160,16 @@
 		min-width: 25%;
 		overflow-wrap: anywhere;
 	}
+	.why {
+		font-size: 13px;
+	}
 	li b {
 		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 6px 10px;
 		overflow-wrap: anywhere;
 		text-align: right;
 		font: 600 17px/1.25 var(--title);

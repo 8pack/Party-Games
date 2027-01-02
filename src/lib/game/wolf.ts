@@ -2,7 +2,7 @@
 import { count } from './awards.ts';
 import { ANSWER_MAX, CHAT_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
-import { startProblem, type WolfSettings } from './settings.ts';
+import { mostWolves, startProblem, wolvesFor, type WolfSettings } from './settings.ts';
 import { dueAt, MAJORITY } from './sheeple.ts';
 import type {
 	HostAction,
@@ -18,6 +18,11 @@ import type {
 	Word
 } from './types.ts';
 
+export const wolfCountText = (n: number) => `${n} ${n === 1 ? 'wolf' : 'wolves'}`;
+/** What to show in place of a clue nobody gave. */
+export const MISSED = 'Missed turn';
+export const MISSED_WHY = "Not a clue: they ran out of time, or weren't there.";
+export const MISSED_NOTE = '"Missed turn" isn\'t a clue. They ran out of time, or weren\'t there.';
 export const GUESS_TIME = 30;
 /** Seconds to vote on each guess that looks like a typo. */
 export const CHECK_TIME = 10;
@@ -175,7 +180,7 @@ export function newWord(
 	const here = inRoom(players).sort(byJoined);
 	// Online, people who have dropped sit out until they are back. In person, phones just lock.
 	const ready = here.filter((p) => live || isConnected(p, now));
-	const error = startProblem('wolf', settings, ready.length);
+	const error = startProblem('wolf', ready.length);
 	if (error) return { error: ready.length < here.length ? `${error} Some players aren't connected.` : error };
 
 	const last = kind === 'first' ? null : (state.wolf ?? null);
@@ -185,7 +190,7 @@ export function newWord(
 	const wolves = ready
 		.map((p, i) => ({ id: p.id, roll: draw.dice[i] }))
 		.sort((a, b) => a.roll - b.roll)
-		.slice(0, settings.wolves)
+		.slice(0, wolvesFor(settings.wolves, ready.length))
 		.map((w) => w.id);
 	const game: WolfGame = {
 		deal: room.phaseId + 1,
@@ -229,11 +234,16 @@ export function newWord(
 }
 
 const BEFORE_VOTES_COUNT: Phase[] = ['word', 'clue', 'said', 'talk', 'vote', 'spoken', 'point'];
-/** True when a wolf has left or been removed mid-round, so everyone needs a new word. */
-export const wolfGone = ({ state }: Room, players: Player[]) =>
-	!!state.wolf &&
-	BEFORE_VOTES_COUNT.includes(state.phase) &&
-	state.wolf.wolves.some((id) => !inRoom(players).some((p) => p.id === id));
+/** Why everyone needs a new word mid-round, because of who has left or been removed. Null when they don't. */
+export function redealWhy({ state }: Room, players: Player[]): string | null {
+	const game = state.wolf;
+	if (!game || !BEFORE_VOTES_COUNT.includes(state.phase)) return null;
+	const here = suspects(game, players);
+	if (game.wolves.some((id) => !here.includes(id))) return 'A wolf left';
+	return game.wolves.length > mostWolves(here.length)
+		? `There were too many wolves for ${here.length} players`
+		: null;
+}
 
 /** The next person to give a clue, passing over anyone who has left. */
 function toTurn(room: Room, players: Player[], game: WolfGame, from: number, now: number): Step {
@@ -258,7 +268,7 @@ function afterVote(room: Room, players: Player[], subs: Submission[], now: numbe
 	const votes = Object.fromEntries(own(subs, 'vote').map((s) => [s.player, (s.value as Vote).picks]));
 	const out = whoIsOut(Object.values(votes).flat(), game.wolves.length);
 	const caught = out.filter((id) => game.wolves.includes(id));
-	const next = { ...game, votes, out, caught };
+	const next = { ...game, votes, out, caught, chatFrom: room.phaseId + 1 };
 	if (!caught.length || !redeems(game)) return toResult(room, players, next, true);
 	return goTo(room, 'guess', next, endsAt(now, GUESS_TIME));
 }
@@ -459,6 +469,14 @@ export const forgetInWolf = (game: WolfGame | null | undefined, id: string) =>
 
 // ---- What players send in ----
 
+/** Whether this player can chat now. Wolves can't while any of them is guessing, as the sheep may say the word. */
+function canChat({ state }: Room, player: string): boolean {
+	const { phase, settings, wolf: game } = state;
+	if (!game || settings.mode === 'live') return false;
+	if (phase === 'guess') return !game.wolves.includes(player);
+	return ['talk', 'check', 'result'].includes(phase);
+}
+
 /** Checks something a player sent in. Null means it came too late, and is ignored. */
 export function readWolfSubmission(
 	room: Room,
@@ -468,7 +486,9 @@ export function readWolfSubmission(
 	body: Record<string, unknown>
 ): { item: string; value: unknown } | { error: string } | null {
 	const { phase, wolf: game } = room.state;
-	if (!game?.playing.includes(player) || body.phaseId !== room.phaseId) return null;
+	if (!game || body.phaseId !== room.phaseId) return null;
+	// Once the round is over, anyone in the room can talk about it.
+	if (!game.playing.includes(player) && !(phase === 'result' && body.type === 'say')) return null;
 	const already = (item: string) => own(subs, item).some((s) => s.player === player);
 	switch (body.type) {
 		case 'ready':
@@ -486,7 +506,7 @@ export function readWolfSubmission(
 			return { item: 'clue', value: text };
 		}
 		case 'say': {
-			if (phase !== 'talk') return null;
+			if (!canChat(room, player)) return null;
 			const text = cleanText(body.text, CHAT_MAX);
 			return text ? { item: 'say', value: text } : { error: `Messages can have up to ${CHAT_MAX} characters.` };
 		}
@@ -528,11 +548,12 @@ function cardOf(game: WolfGame, me: string | null, ended: boolean): WolfCard | n
 }
 
 export function wolfView(
-	{ state }: Room,
+	room: Room,
 	players: Player[],
 	subs: Submission[],
 	viewer: Viewer
 ): WolfView | null {
+	const { state } = room;
 	const { phase, wolf: game } = state;
 	if (!game || phase === 'lobby') return null;
 	const me = viewer === 'tv' ? null : viewer.player;
@@ -547,6 +568,7 @@ export function wolfView(
 		know: game.know,
 		redemption: redeems(game),
 		playing: game.playing,
+		gone: game.playing.filter((id) => !suspects(game, players).includes(id)),
 		names: {
 			...game.names,
 			...Object.fromEntries(
@@ -560,7 +582,7 @@ export function wolfView(
 		clues: game.clues,
 		ready: phase === 'word' ? from(own(subs, 'ready')) : null,
 		chat:
-			phase === 'talk'
+			me && canChat(room, me)
 				? subs
 						.filter((s) => s.item.startsWith('say:'))
 						.map((s) => ({ id: s.item, player: s.player, text: String(s.value) }))

@@ -7,6 +7,7 @@
 	import { stayLit } from '#lib/client/lit.ts';
 	import { GAMES } from '#lib/game/settings.ts';
 	import { scenesOf } from '#lib/game/tv.ts';
+	import { MISSED, wolfCountText } from '#lib/game/wolf.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Floats from './Floats.svelte';
 	import Logo from './Logo.svelte';
@@ -61,7 +62,7 @@
 		do {
 			box.style.setProperty('--fit', String(size));
 			size -= 0.05;
-		} while (box.scrollHeight > box.clientHeight + 1 && size > 0.35);
+		} while (box.scrollHeight > box.clientHeight + 1 && size > 0.25);
 	}
 	$effect(() => {
 		void scene;
@@ -90,7 +91,9 @@
 
 <div class={['theme', 'tv', view.game]}>
 	<header>
-		<div class="brand"><Logo game={view.game} width={72} />{GAMES[view.game].name}</div>
+		<div class="brand"><Logo game={view.game} width={72} />{GAMES[view.game].name}
+			{#if view.wolf}<span class="pack">{wolfCountText(view.wolf.wolfCount)}</span>{/if}
+		</div>
 		{#if scene}
 			<div class="side">
 				{#if view.phaseEndsAt !== null}
@@ -134,7 +137,15 @@
 			{#if scene.rows.length}
 				<ul class={{ crowded: scene.rows.length > 12 }} style:--cols={cols}>
 					{#each scene.rows as row, i (i)}
-						<li class={row.mark}><span>{row.name}</span><b class={{ short: row.text.length < 15 }}>{row.text}</b></li>
+						<li class={[row.mark, { clued: row.clues }]}>
+							<span>{row.name}</span>
+							{#if row.clues?.length}
+								<div class="clues">
+									{#each row.clues as clue, n (n)}<i class={{ missed: clue === null }}>{clue ?? MISSED}</i>{/each}
+								</div>
+							{/if}
+							{#if row.text || !row.clues}<b class={{ short: row.text.length < 15 }}>{row.text}</b>{/if}
+						</li>
 					{/each}
 				</ul>
 			{/if}
@@ -186,6 +197,14 @@
 	.brand :global(svg) {
 		width: calc(72 * var(--u));
 		height: auto;
+	}
+	.pack {
+		padding: calc(4 * var(--u)) calc(18 * var(--u));
+		border-radius: 999px;
+		background: var(--row);
+		color: var(--accent);
+		white-space: nowrap;
+		font-size: calc(28 * var(--u));
 	}
 	.side b {
 		color: var(--accent);
@@ -284,7 +303,7 @@
 		gap: calc(16 * var(--u));
 		font: 600 calc(28 * var(--u)) / 1.25 var(--title);
 	}
-	li > * {
+	li > :not(.clues) {
 		min-width: 0;
 		overflow-wrap: anywhere;
 		display: -webkit-box;
@@ -295,6 +314,33 @@
 	}
 	li span {
 		min-width: 44%;
+	}
+	.clued span {
+		min-width: 24%;
+		max-width: 40%;
+	}
+	.clues {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: calc(8 * var(--u));
+	}
+	.clues i {
+		min-width: 0;
+		padding: calc(4 * var(--u)) calc(14 * var(--u));
+		border: calc(2 * var(--u)) solid transparent;
+		border-radius: calc(12 * var(--u));
+		background: color-mix(in srgb, currentColor 14%, transparent);
+		overflow-wrap: anywhere;
+		font-style: normal;
+	}
+	.clues .missed {
+		border: calc(2 * var(--u)) dashed currentColor;
+		background: none;
+		opacity: 0.75;
+		font-size: 0.8em;
+		font-style: italic;
 	}
 	li .short {
 		flex-shrink: 0;
@@ -312,6 +358,28 @@
 		border-radius: calc(14 * var(--u));
 		gap: calc(10 * var(--u));
 		font-size: calc(20 * var(--u));
+	}
+	/* A full room says a lot, so names go on top and clues run on like text. */
+	.crowded .clued {
+		flex-wrap: wrap;
+		gap: calc(4 * var(--u)) calc(10 * var(--u));
+	}
+	.crowded .clued span {
+		flex: 1;
+		max-width: none;
+	}
+	.crowded .clues {
+		order: 1;
+		flex: 1 0 100%;
+		display: block;
+		line-height: 1.45;
+	}
+	.crowded .clues i {
+		padding: 0 calc(7 * var(--u));
+		border-width: calc(1 * var(--u));
+		border-radius: calc(6 * var(--u));
+		-webkit-box-decoration-break: clone;
+		box-decoration-break: clone;
 	}
 	li.main {
 		background: var(--accent);

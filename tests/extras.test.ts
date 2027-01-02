@@ -65,6 +65,7 @@ test('the lobby offers a QR code, sound and theme packs', async ({ browser }) =>
 });
 
 test('a themed game with reactions, ending with the awards', async ({ browser }) => {
+	test.setTimeout(120_000);
 	const names = ['Ava', 'Ben', 'Cleo', 'Dan'];
 	const pages = await Promise.all(names.map((_, i) => device(browser, i % 2 ? SECOND : undefined)));
 	const [host, ben] = pages;
@@ -102,7 +103,10 @@ test('a themed game with reactions, ending with the awards', async ({ browser })
 	expect(PACK_LISTS.adults.sheeple).toContain(await title.textContent());
 	await expect(host.getByRole('group', { name: 'Send a reaction' })).toHaveCount(0);
 
+	const second = (await title.textContent())!;
 	for (const [i, p] of pages.entries()) {
+		// Those on the other copy of the server get the new question a moment later.
+		await expect(p.getByRole('heading', { level: 1 })).toHaveText(second);
 		await p.getByRole('textbox').fill(i < 3 ? 'Wine' : 'Milk');
 		await p.getByRole('button', { name: 'Lock it in' }).click();
 	}

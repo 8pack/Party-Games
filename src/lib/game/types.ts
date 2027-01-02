@@ -145,6 +145,8 @@ export interface WolfGame {
 	paused?: { left: number | null } | null;
 	/** Points won with this word. */
 	plus: Record<string, number>;
+	/** The phase the chat after the vote began in. It carries on until the next word. */
+	chatFrom?: number;
 }
 
 /** Something that happened, shown briefly to everyone. `n` only ever goes up. */
@@ -292,6 +294,8 @@ export interface WolfView {
 	know: boolean;
 	redemption: boolean;
 	playing: string[];
+	/** Who of them has left since. */
+	gone: string[];
 	names: Record<string, string>;
 	/** Your own card. Null when you aren't in this round, or the host has hidden it. */
 	card: WolfCard | null;
@@ -301,6 +305,7 @@ export interface WolfView {
 	clues: Record<string, (string | null)[]>;
 	/** Who has tapped "I'm ready". */
 	ready: string[] | null;
+	/** Null when you can't chat now, and always on a TV. */
 	chat: { id: string; player: string; text: string }[] | null;
 	/** Online voting: who is in, and only your own vote. */
 	voting: { voted: string[]; mine: string[] | null } | null;

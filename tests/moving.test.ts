@@ -153,6 +153,9 @@ test('the TV follows a Wolf round without giving anything away', async ({ browse
 	await host.getByRole('button', { name: 'Not a good word?' }).click();
 	await expect(host.getByRole('button', { name: /Thanks, we'll look at this word/ })).toBeVisible();
 	await fits(tv, 'tv-reveal');
+	// What everyone said comes first. Each screen lasts 12 seconds.
+	await expect(tv.getByText('What everyone said')).toBeVisible({ timeout: 15_000 });
+	await fits(tv, 'tv-said');
 	await expect(tv.getByText('The points so far')).toBeVisible({ timeout: 15_000 });
 	await fits(tv, 'tv-points');
 	await expect(host.getByRole('button', { name: 'Change game' })).toBeVisible();

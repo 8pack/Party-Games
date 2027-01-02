@@ -2,19 +2,31 @@
 	import type { WolfSettings } from '#lib/game/settings.ts';
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import Logo from '../Logo.svelte';
+	import Chat from './Chat.svelte';
+	import ClueList from './ClueList.svelte';
 	import Outcome from './Outcome.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 
-	let { view, link, game, isHost, live, act, who, onmore }: WolfProps = $props();
+	let { view, link, game, isHost, live, act, who, draft, onmore }: WolfProps = $props();
 	const result = $derived(game.result!);
 	const reveal = $derived(game.reveal!);
+	const many = $derived(reveal.wolves.length > 1);
 	const scored = $derived(!live || (view.settings as WolfSettings).keepScore);
 	const tally = $derived.by(() => {
 		const from: Record<string, string[]> = {};
 		for (const [voter, picks] of Object.entries(result.votes))
 			for (const id of picks) (from[id] ??= []).push(voter);
-		return Object.entries(from).sort((a, b) => b[1].length - a[1].length);
+		return from;
 	});
+	const people = (ids: string[]) => ids.map(who).join(', ');
+	const votesFor = (id: string) =>
+		[
+			reveal.wolves.includes(id) ? (many ? 'A wolf' : 'The wolf') : '',
+			tally[id] ? `${tally[id].length} ${tally[id].length > 1 ? 'votes' : 'vote'}: ${people(tally[id])}` : '',
+			reveal.out.includes(id) ? 'Voted out' : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
 	const points = $derived(
 		view.players.filter((p) => p.score !== null).sort((a, b) => b.score! - a.score!)
 	);
@@ -30,15 +42,11 @@
 		<strong>{result.word}</strong>
 	</div>
 	<ThumbsDown {link} what="word" was={!!view.disliked} />
-	{#if tally.length}
-		<div class="card list">
-			<h2>Votes</h2>
-			{#each tally as [id, voters] (id)}
-				<div>
-					<b>{who(id)}{reveal.out.includes(id) ? ' (out)' : ''}: {voters.length}</b>
-					<span>{voters.map(who).join(', ')}</span>
-				</div>
-			{/each}
+	<Chat {view} {game} {act} {who} {draft} />
+	{#if !live}
+		<div class="card">
+			<h2>Clues and votes</h2>
+			<ClueList {game} {who} note={votesFor} />
 		</div>
 	{/if}
 </div>
@@ -104,11 +112,6 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 		font-weight: 800;
-	}
-	.list span {
-		min-width: 0;
-		text-align: right;
-		overflow-wrap: anywhere;
 	}
 	.list .score {
 		flex-shrink: 0;

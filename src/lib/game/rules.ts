@@ -8,7 +8,7 @@ export const RULES: Record<GameId, string[]> = {
 		'First to the wool goal wins.'
 	],
 	wolf: [
-		'Everyone sees the same secret word, except the wolf. Bigger groups can have more than one.',
+		'Everyone sees the same secret word, except the wolf. There is at most 1 wolf for every 5 players.',
 		"Take turns giving a short clue, for as many clue rounds as the host sets. Prove you know the word, but don't help the wolf work it out. You can't repeat a word someone has already said.",
 		"Talk it over, then vote for who you think the wolf is. If there's more than one, everyone picks that many people, and that many are voted out.",
 		'Each wolf you catch wins every sheep 1 point. A wolf that gets away wins 2. Anyone tied for the last place out stays in.',

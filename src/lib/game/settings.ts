@@ -109,9 +109,10 @@ export const defaultWolf = (): WolfSettings => ({
 
 export const defaultsFor = (game: GameId) => (game === 'wolf' ? defaultWolf() : defaultSheeple());
 
-export const mostWolves = (players: number) => Math.max(1, Math.floor((players - 1) / 2));
-export const suggestedWolves = (players: number) =>
-	Math.min(5, Math.max(1, Math.ceil((players - 2) / 4)));
+/** At most 1 wolf for every 5 players, but always one. */
+export const mostWolves = (players: number) => Math.max(1, Math.floor(players / 5));
+/** How many wolves a round gets: what the host picked, or fewer in a small room. */
+export const wolvesFor = (wolves: number, players: number) => Math.min(wolves, mostWolves(players));
 
 /** Longest a Wolf round can take, in minutes, or null when a timer it depends on is off. */
 export function longestRound(s: WolfSettings, players: number): number | null {
@@ -182,12 +183,8 @@ export function waitingFor(game: GameId, players: number): string | null {
 /** Why the game can't start yet, or null when it can. */
 export function startProblem(
 	game: GameId,
-	settings: SheepleSettings | WolfSettings,
 	players: number
 ): string | null {
 	const { name, least } = GAMES[game];
-	if (players < least) return `${name} needs at least ${least} players.`;
-	if (game === 'wolf' && (settings as WolfSettings).wolves > mostWolves(players))
-		return `Too many wolves for ${players} players. The most is ${mostWolves(players)}.`;
-	return null;
+	return players < least ? `${name} needs at least ${least} players.` : null;
 }

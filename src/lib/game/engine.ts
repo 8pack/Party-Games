@@ -16,8 +16,8 @@ import {
 	forgetInWolf,
 	newWord,
 	readWolfSubmission,
+	redealWhy,
 	wolfAction,
-	wolfGone,
 	wolfView
 } from './wolf.ts';
 import type {
@@ -66,7 +66,7 @@ export function advance(
 
 /** True when the room is due a new word that no one asked for. */
 export const needsDraw = (room: Room, players: Player[]) =>
-	room.game === 'wolf' && wolfGone(room, players);
+	room.game === 'wolf' && redealWhy(room, players) !== null;
 
 const backToLobby = (room: Room, why: string, now: number): Step => ({
 	state: addNotice(
@@ -94,8 +94,9 @@ function advanceGame(
 	if (!needsDraw(room, players)) return advanceWolf(room, players, subs, now);
 	if (!draw) return null;
 	const step = newWord(room, players, draw as Word, now, 'skip');
-	if ('error' in step) return backToLobby(room, `A wolf left. ${step.error}`, now);
-	return { ...step, state: addNotice(step.state, 'A wolf left, so everyone gets a new word', now) };
+	const why = redealWhy(room, players);
+	if ('error' in step) return backToLobby(room, `${why}. ${step.error}`, now);
+	return { ...step, state: addNotice(step.state, `${why}, so everyone gets a new word`, now) };
 }
 
 function passHost(room: Room, players: Player[], now: number): Step | null {
@@ -197,7 +198,7 @@ export function applyHostAction(
 		}
 		case 'start': {
 			if (room.state.phase !== 'lobby') return { state: room.state };
-			const error = startProblem(room.game, room.state.settings, here.length);
+			const error = startProblem(room.game, here.length);
 			if (error) return { error };
 			room = { ...room, state: { ...room.state, movedFrom: null } };
 		}

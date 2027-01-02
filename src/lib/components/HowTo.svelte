@@ -6,7 +6,7 @@
 	import Logo from './Logo.svelte';
 
 	let { view, ondone }: { view: RoomView; ondone: () => void } = $props();
-	const steps = $derived(guideFor(view.game, view.settings));
+	const steps = $derived(guideFor(view.game, view.settings, view.players.length));
 	let want = $state(0);
 	// The host can change the settings, and so the steps, while someone reads.
 	const at = $derived(Math.min(want, steps.length - 1));

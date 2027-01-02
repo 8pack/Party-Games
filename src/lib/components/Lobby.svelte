@@ -6,6 +6,7 @@
 		GAMES,
 		packNames,
 		startProblem,
+		wolvesFor,
 		timeText,
 		waitingFor,
 		type SheepleSettings,
@@ -43,7 +44,8 @@
 	const isAway = (p: RoomView['players'][number]) => !p.connected && p.id !== view.you;
 	const wolf = $derived(view.game === 'wolf' ? (view.settings as WolfSettings) : null);
 	const live = $derived(view.settings.mode === 'live');
-	const problem = $derived(startProblem(view.game, view.settings, view.players.length));
+	const wolves = $derived(wolf ? wolvesFor(wolf.wolves, view.players.length) : 0);
+	const problem = $derived(startProblem(view.game, view.players.length));
 	const waiting = $derived(waitingFor(view.game, view.players.length));
 	async function awards() {
 		const reply = await link.act('awards');
@@ -62,8 +64,8 @@
 			? `Everyone came along from ${moved}. The code is still ${view.code}.`
 			: !wolf
 			? 'Think like the flock.'
-			: wolf.wolves > 1
-				? `${wolf.wolves} of you don't know the word.`
+			: wolves > 1
+				? `${wolves} of you don't know the word.`
 				: "Someone here doesn't know the word."
 	);
 	const modeText = $derived(
@@ -80,7 +82,7 @@
 			}[wolf.sees];
 			return [
 				packNames(wolf.packs),
-				`${wolf.wolves} ${wolf.wolves > 1 ? 'wolves' : 'wolf'}`,
+				`${wolves} ${wolves > 1 ? 'wolves' : 'wolf'}`,
 				sees,
 				`${wolf.rounds} clue ${wolf.rounds > 1 ? 'rounds' : 'round'}`,
 				`redemption ${wolf.redemption ? 'on' : 'off'}`,

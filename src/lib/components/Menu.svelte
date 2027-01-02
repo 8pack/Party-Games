@@ -5,6 +5,7 @@
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
 	import { RULES } from '#lib/game/rules.ts';
 	import { betweenRounds } from '#lib/game/engine.ts';
+	import { wolfCountText } from '#lib/game/wolf.ts';
 	import { GAMES, otherGame, type GameId, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
@@ -124,7 +125,7 @@
 	const label = $derived.by(() => {
 		if (view.wolf) {
 			const points = !scored || me?.score == null ? '' : ` · Your points: ${me.score}`;
-			return `Round ${view.wolf.round}${points}`;
+			return `Round ${view.wolf.round} · ${wolfCountText(view.wolf.wolfCount)}${points}`;
 		}
 		const game = view.sheeple;
 		if (!game || !playing) return '';

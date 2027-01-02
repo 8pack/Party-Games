@@ -13,7 +13,7 @@
 		MAX_PLAYERS,
 		mostWolves,
 		PACKS,
-		suggestedWolves,
+		wolvesFor,
 		tapPack,
 		timeText,
 		WOLF_TIMES,
@@ -39,7 +39,8 @@
 	const open = $derived(betweenRounds(view.phase));
 	const live = $derived(settings.mode === 'live');
 	const count = $derived(view.players.length);
-	const suggested = $derived(suggestedWolves(count));
+	const suggested = $derived(mostWolves(count));
+	const wolves = $derived(wolvesFor(wolf.wolves, count));
 	const least = $derived(GAMES[view.game].least);
 	const minutes = $derived(longestRound(wolf, count));
 
@@ -159,12 +160,14 @@
 	{:else}
 		<Stepper
 			label="Wolves"
-			note="Suggested for {players(count)}: {suggested}"
+			note={wolves < wolf.wolves
+				? `At most 1 for every 5 players, so with ${players(count)} there will be ${wolves}`
+				: `At most 1 for every 5 players. Suggested for ${players(count)}: ${suggested}`}
 			value={wolf.wolves}
 			values={range(1, mostWolves(settings.maxPlayers))}
 			onpick={set('wolves')}
 		/>
-		{#if wolf.wolves !== suggested}
+		{#if wolves !== suggested}
 			<button type="button" class="btn plain small" onclick={() => set('wolves')(suggested)}>
 				Use the suggested number
 			</button>

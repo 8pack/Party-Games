@@ -4,6 +4,7 @@
 	import { ANSWER_MAX } from '#lib/game/names.ts';
 	import Face from '../Face.svelte';
 	import Skip from '../Skip.svelte';
+	import Waiting from '../Waiting.svelte';
 	import type { RoundProps } from './props.ts';
 	import Timer from './Timer.svelte';
 
@@ -108,6 +109,7 @@
 				</li>
 			{/each}
 		</ul>
+		<Waiting {view} {act} ids={missing.map((p) => p.id)} all={locked} />
 		{#if locked && missing.length}
 			<div class="dock">
 				<button type="button" class="btn plain small" onclick={() => act('baa')}>

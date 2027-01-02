@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Skip from '../Skip.svelte';
+	import Waiting from '../Waiting.svelte';
 	import Card from './Card.svelte';
 	import Head from './Head.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
@@ -60,6 +61,7 @@
 					? `. Waiting for ${missing.map((p) => who(p.id)).join(', ')}`
 					: ''}
 			</p>
+			<Waiting {view} {act} ids={missing.map((p) => p.id)} all={mine} />
 			{#if !mine}
 				<button type="button" class="btn" disabled={busy} onclick={() => send('ready')}>I'm ready</button>
 			{:else if isHost}

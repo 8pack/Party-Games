@@ -23,6 +23,7 @@ import {
 import { viewFor } from '../game/engine.ts';
 import { COLOURS } from '../game/names.ts';
 import { PACKS, tapPack, type GameId } from '../game/settings.ts';
+import type { PlainAction } from '../game/types.ts';
 
 const NOW = Date.now();
 let next = 0;
@@ -430,6 +431,45 @@ it('turns the old "Word" setting into "Hint"', async () => {
 	await hostAction(code, host.id, { type: 'switch' }, NOW);
 	await (await db()).execute("UPDATE rooms SET state = json_set(state, '$.settings.sees', 'word')");
 	expect((await loadRoom(code))!.room.state.settings).toMatchObject({ sees: 'hint' });
+});
+
+describe('the chat after the vote', () => {
+	it('carries on from the guess to the result, and is gone with the next word', async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		const act = (type: PlainAction) => hostAction(code, host.id, { type }, NOW);
+		const snapNow = async () => (await loadRoom(code))!;
+		const send = async (id: string, body: Record<string, unknown>) => {
+			const snap = await snapNow();
+			expect(await submit(snap, id, { ...body, phaseId: snap.room.phaseId }, NOW)).toBeNull();
+			await advanceRoom(code, NOW);
+		};
+		const chat = async () => {
+			const { room, players, subs } = await snapNow();
+			return viewFor(room, players, subs, { player: host.id }, NOW).wolf!.chat?.map((m) => m.text) ?? null;
+		};
+		await act('switch');
+		await hostAction(code, host.id, { type: 'settings', changes: { rounds: 1 } }, NOW);
+		await act('start');
+		const { playing, wolves } = (await snapNow()).room.state.wolf!;
+		await act('goOn');
+		for (const [i, id] of playing.entries()) await send(id, { type: 'clue', text: `${'vwxy'[i]}q` });
+		await act('goOn');
+		await send(host.id, { type: 'say', text: 'before' });
+		await act('toVote');
+		for (const id of playing) await send(id, { type: 'vote', picks: [id === wolves[0] ? playing.find((p) => p !== id)! : wolves[0]] });
+		expect((await snapNow()).room.state.phase).toBe('guess');
+		const sheep = playing.find((id) => id !== wolves[0])!;
+		await send(sheep, { type: 'say', text: 'one' });
+		await send(wolves[0], { type: 'guess', text: 'zzz' });
+		expect((await snapNow()).room.state.phase).toBe('result');
+		expect(await chat()).toEqual(['one']);
+		await send(wolves[0], { type: 'say', text: 'two' });
+		expect(await chat()).toEqual(['one', 'two']);
+		await act('next');
+		expect(await chat()).toBeNull();
+		expect((await snapNow()).subs).toEqual([]);
+	});
 });
 
 describe('words', () => {

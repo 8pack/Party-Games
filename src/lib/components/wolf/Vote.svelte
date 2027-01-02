@@ -1,7 +1,11 @@
 <script lang="ts">
-	import Logo from '../Logo.svelte';
+	import { MISSED_NOTE } from '#lib/game/wolf.ts';
+	import Face from '../Face.svelte';
+	import Waiting from '../Waiting.svelte';
+	import ClueList from './ClueList.svelte';
 	import Head from './Head.svelte';
-	import { clueText, people, peopleIn, type WolfProps } from './props.ts';
+	import { anyMissed, people, peopleIn, type WolfProps } from './props.ts';
+	import Said from './Said.svelte';
 
 	let { view, game, link, act, who, onside }: WolfProps = $props();
 	const others = $derived(
@@ -50,7 +54,6 @@
 			text="You voted for {peopleIn(voting.mine ?? [], who)}."
 		/>
 		<div class="card in" role="status">
-			<Logo game="wolf" width={92} />
 			<strong>{voting.voted.length} of {total} votes in</strong>
 			{#if missing.length}
 				<p>
@@ -60,8 +63,14 @@
 				</p>
 			{/if}
 		</div>
+		<Waiting {view} {act} ids={missing.map((p) => p.id)} all />
 	</div>
-	<div class="b"></div>
+	<div class="b">
+		<div class="card">
+			<h2>The clues</h2>
+			<ClueList {game} {who} note={(id) => (voting.mine?.includes(id) ? 'You voted for them' : '')} />
+		</div>
+	</div>
 {:else}
 	<div class="a">
 		<Head
@@ -83,14 +92,22 @@
 					disabled={timeUp}
 					onclick={() => pick(p.id)}
 				>
-					<strong>{p.name}</strong>
-					<span>{clueText(game.clues[p.id]) || 'No clue'}</span>
+					<Face name={p.name} colour={p.colour} size={38} />
+					<span class="who">
+						<strong>{p.name}</strong>
+						<Said clues={game.clues[p.id]} />
+					</span>
+					<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+						<circle cx="14" cy="14" r="12" />
+						{#if picks.includes(p.id)}<path d="M8.5 14.5l3.8 3.8 7.4-8" />{/if}
+					</svg>
 				</button>
 			{/each}
 		</div>
+		{#if anyMissed(game)}<p class="soft why">{MISSED_NOTE}</p>{/if}
 	</div>
 	<div class="b">
-		<div class="card mine">Your clues: {clueText(game.clues[view.you ?? '']) || 'None'}</div>
+		<div class="card mine"><b>Your clues</b> <Said clues={game.clues[view.you ?? '']} /></div>
 		<div class="dock">
 			<p class="soft note" role="status">{voting.voted.length} of {total} votes in</p>
 			<button type="button" class="btn" disabled={need > 0 || busy || timeUp} onclick={send}>
@@ -113,69 +130,84 @@
 <style>
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 		gap: 10px;
 	}
 	.tiles button {
 		min-width: 0;
-		min-height: 104px;
-		padding: 10px;
+		min-height: 76px;
+		padding: 10px 14px;
 		border: 3px solid var(--card);
 		border-radius: 18px;
 		background: var(--card);
 		display: flex;
-		flex-direction: column;
 		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		overflow-wrap: anywhere;
-		font: 800 14px/1.3 var(--text);
+		gap: 14px;
+		text-align: left;
 	}
 	.tiles button[aria-pressed='true'] {
 		border-color: #ffffff;
 		background: var(--main);
 		color: var(--main-ink);
 	}
-	.tiles span {
-		max-width: 100%;
+	.who {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
 	}
 	.tiles strong {
-		max-width: 100%;
-		font: 700 21px/1.2 var(--title);
+		overflow-wrap: anywhere;
+		font: 700 20px/1.2 var(--title);
+	}
+	.tiles svg {
+		flex-shrink: 0;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.crowded {
+		gap: 8px;
 	}
 	.crowded button {
-		min-height: 76px;
+		min-height: 64px;
+		padding: 7px 12px;
 	}
 	.in {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 6px;
+		gap: 4px;
 		text-align: center;
 		font-size: 15px;
 	}
 	.in strong {
 		font: 700 26px var(--title);
 	}
+	h2 {
+		margin-bottom: 4px;
+		font-size: 20px;
+	}
 	.mine {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
 		font-size: 15px;
-		overflow-wrap: anywhere;
+	}
+	.why {
+		font-size: 13px;
 	}
 	.note {
 		text-align: center;
 		font-size: 14px;
 		font-weight: 800;
 	}
-	@media (max-width: 759px) {
-		.crowded {
-			grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-		}
-		.crowded strong {
-			font-size: 17px;
-		}
-		.crowded button {
-			padding: 8px 6px;
-			font-size: 13px;
+	@media (min-width: 760px) {
+		.tiles {
+			grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
 		}
 	}
 </style>

@@ -56,10 +56,12 @@
 		if (dealt !== deal) {
 			deal = dealt;
 			notes = '';
+			draft.text = '';
 		}
 		saveNotes(view.code, deal, notes);
 	});
 
+	const draft = $state({ text: '' });
 	let sheet = $state(false);
 	let box = $state<HTMLDivElement>();
 	let opener: Element | null = null;
@@ -80,7 +82,7 @@
 		untrack(() => (sheet = false));
 		window.scrollTo(0, 0);
 	});
-	const shared: WolfProps = $derived({ view, game, link, isHost, live, act, who, onside: openSide, onmore });
+	const shared: WolfProps = $derived({ view, game, link, isHost, live, act, who, onside: openSide, draft, onmore });
 </script>
 
 <svelte:window

@@ -67,7 +67,12 @@ async function keepsSecret(page: Page, word: string) {
 test('online: two rounds of cards, clues, talk, votes and a last guess', async ({ browser }) => {
 	test.setTimeout(200_000);
 	const names = ['Ava', 'Marcus', 'Priya', 'Jo'];
-	const { pages, host, problems } = await table(browser, names);
+	const { pages, host, code, problems } = await table(browser, names);
+	const tv = await device(browser);
+	tv.on('pageerror', (e) => problems.push(String(e)));
+	await tv.setViewportSize({ width: 1280, height: 720 });
+	await tv.goto(`/tv/${code}`);
+	const tvShot = (name: string) => SHOTS && tv.screenshot({ path: `${SHOTS}/tv-${name}.png` });
 	await host.getByRole('button', { name: 'Start game' }).click();
 	for (const p of pages) await expect(look(p)).toBeVisible();
 
@@ -124,6 +129,10 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 			}
 			await expect(host.getByText(`Round ${clueRound} is done`)).toBeVisible();
 			await shot(host, 'clue-done');
+			// The TV keeps the earlier clues up too.
+			for (let n = 1; n <= clueRound; n++) await expect(tv.getByText(`marcusish${n}`)).toBeVisible();
+			await tvShot('clues');
+			for (const p of [...pages, tv]) await expect(p.getByText(/\b1 wolf\b/).first()).toBeVisible();
 			if (clueRound === 1) await host.getByRole('button', { name: 'Start clue round 2' }).click();
 		}
 		await host.getByRole('button', { name: 'Talk it over' }).click();
@@ -153,13 +162,24 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 			if (i === 2) {
 				await expect(p.getByText('3 of 4 votes in')).toBeVisible();
 				await expect(p.getByText('Waiting for Jo.')).toBeVisible();
+				// Everyone's clues are still there to read.
+				for (const name of names)
+					for (const n of [1, 2]) await expect(p.getByText(`${name.toLowerCase()}ish${n}`)).toBeVisible();
+				for (const n of [1, 2]) await expect(tv.getByText(`joish${n}`)).toBeVisible();
+				await tvShot('vote');
 				await shot(p, 'vote-in');
 			}
 		}
 		if (caught) {
 			await expect(wolf.page.getByText("You've been caught!")).toBeVisible();
 			await expect(sheep[0].page.getByText(`The room caught ${wolf.name}`)).toBeVisible();
+			// The sheep can talk, even about the word, and the wolf gets none of it.
+			await sheep[0].page.getByLabel('Say something').fill(`I knew it. ${word} was easy!`);
+			await sheep[0].page.getByLabel('Say something').press('Enter');
+			await expect(sheep[1].page.getByText('I knew it.')).toBeVisible();
 			await keepsSecret(wolf.page, word);
+			expect(await tv.content()).not.toContain(word);
+			await sheep[2].page.getByLabel('Say something').fill('half typed');
 			await shot(wolf.page, 'guess-wolf');
 			await shot(sheep[0].page, 'guess-watch');
 			if (typo) {
@@ -185,6 +205,12 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 			await wolf.page.getByRole('button', { name: 'Lock in guess' }).click();
 			for (const p of pages) await expect(p.getByText('guessed "Teapot". Wrong!')).toBeVisible();
 			await expect(sheep[1].page.getByText('2 (+2)')).toHaveCount(3);
+			// The chat carries on, now with the wolf, and so does what was being typed.
+			await expect(wolf.page.getByText('I knew it.')).toBeVisible();
+			await expect(sheep[2].page.getByLabel('Say something')).toHaveValue('half typed');
+			await wolf.page.getByLabel('Say something').fill('So close...');
+			await wolf.page.getByRole('button', { name: 'Send' }).click();
+			for (const p of pages) await expect(p.getByText('So close...')).toBeVisible();
 		} else {
 			for (const p of pages) await expect(p.getByText('The wolf got away')).toBeVisible();
 			await expect(wolf.page.getByText('(+2)')).toBeVisible();
@@ -205,6 +231,50 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 	await host.getByRole('button', { name: 'End game' }).click();
 	await host.getByRole('dialog').getByRole('button', { name: 'End game' }).click();
 	await expect(marcus.getByText('Waiting for the host to start')).toBeVisible();
+	expect(problems).toEqual([]);
+});
+
+test('the host can take out someone who has wandered off, and a missed turn says so', async ({ browser }) => {
+	const names = ['Ava', 'Marcus', 'Priya', 'Jo', 'Lena'];
+	const { pages, host, problems } = await table(browser, names);
+	await settle(host, { rounds: 1, clueTime: 10, talkTime: 0 });
+	await host.getByRole('button', { name: 'Start game' }).click();
+	for (const p of pages) await expect(look(p)).toBeVisible();
+	// Jo isn't there. Nobody but the host is offered a way out.
+	for (const i of [0, 1, 2, 4]) await pages[i].getByRole('button', { name: "I'm ready" }).click();
+	await expect(pages[1].getByText('Waiting for Jo')).toBeVisible();
+	await expect(pages[1].getByRole('button', { name: 'Remove Jo' })).toHaveCount(0);
+	await shot(host, 'away');
+	await host.getByRole('button', { name: 'Remove Jo' }).click();
+	await shot(host, 'away-ask');
+	await host.getByRole('button', { name: 'Yes, remove' }).click();
+	await expect(pages[3].getByText("You're out of the room")).toBeVisible();
+	const left = pages.filter((_, i) => i !== 3);
+	// If Jo was the wolf, there is a new word to look at first.
+	await expect
+		.poll(async () => {
+			const view = await viewOf(host);
+			if (view.phase === 'word')
+				for (const p of left) {
+					const ready = p.getByRole('button', { name: "I'm ready" });
+					if (await ready.isVisible()) await ready.click();
+				}
+			return view.phase;
+		})
+		.toBe('clue');
+	// Ava, who goes first, runs out of time.
+	await expect(left[1].getByRole('heading', { name: 'Your turn' })).toBeVisible({ timeout: 15_000 });
+	const missed = left[2].getByText('Missed turn', { exact: true });
+	await expect(missed).toBeVisible();
+	await expect(missed).toHaveAttribute('title', /Not a clue/);
+	await shot(left[2], 'missed');
+	for (const [i, p] of left.slice(1).entries()) {
+		await p.getByLabel('Your clue').fill(['hello', 'sunny', 'round'][i]);
+		await p.getByRole('button', { name: 'Give clue' }).click();
+	}
+	await host.getByRole('button', { name: 'Go to the vote' }).click();
+	await expect(left[2].getByText('"Missed turn" isn\'t a clue.', { exact: false })).toBeVisible();
+	await shot(left[2], 'missed-vote');
 	expect(problems).toEqual([]);
 });
 
@@ -249,7 +319,7 @@ test('notes stay on the device, and a wolf leaving means a new word', async ({ b
 	expect(problems).toEqual([]);
 });
 
-test('online: 20 players, 5 wolves, and time running out', async ({ browser }) => {
+test('online: 20 players, 4 wolves, and time running out', async ({ browser }) => {
 	test.setTimeout(150_000);
 	const { pages, host, code, problems } = await table(browser, ['Player number 01', 'Marcus', 'Priya']);
 	const { colours } = await (await host.request.get(`/api/rooms/${code}`)).json();
@@ -271,7 +341,7 @@ test('online: 20 players, 5 wolves, and time running out', async ({ browser }) =
 	};
 	const send = (bot: APIRequestContext, phaseId: number, data: Record<string, unknown>) =>
 		bot.post(`/api/rooms/${code}/action`, { data: { phaseId, ...data } });
-	await settle(host, { wolves: 5, rounds: 1, sees: 'hint', clueTime: 10, voteTime: 10 });
+	await settle(host, { wolves: 4, rounds: 1, sees: 'hint', clueTime: 10, voteTime: 10 });
 	await expect(host.getByText('20 of 20 players')).toBeVisible();
 	await host.getByRole('button', { name: 'Start game' }).click();
 	await expect(look(host)).toBeVisible();
@@ -281,8 +351,8 @@ test('online: 20 players, 5 wolves, and time running out', async ({ browser }) =
 		...(await Promise.all(bots.map(state)))
 	].map((v) => v.wolf!.card!);
 	const wolves = cards.filter((c) => c.role === 'wolf');
-	expect(wolves).toHaveLength(5);
-	expect(new Set(wolves.map((c) => (c.role === 'wolf' ? c.hint : ''))).size).toBe(5);
+	expect(wolves).toHaveLength(4);
+	expect(new Set(wolves.map((c) => (c.role === 'wolf' ? c.hint : ''))).size).toBe(4);
 	await look(host).click();
 	await shot(host, 'big-word');
 
@@ -305,9 +375,10 @@ test('online: 20 players, 5 wolves, and time running out', async ({ browser }) =
 	await shot(host, 'big-clues');
 	await host.getByRole('button', { name: 'Talk it over' }).click();
 	await host.getByRole('button', { name: 'Go to the vote' }).click();
-	await expect(host.getByText('Pick 5 wolves')).toBeVisible();
+	await expect(host.getByText('Pick 4 wolves')).toBeVisible();
+	await expect(host.getByRole('navigation').getByText(/4 wolves/)).toBeVisible();
 	for (let i = 0; i < 3; i++) await host.locator('.tiles button').nth(i).click();
-	await expect(host.getByRole('button', { name: 'Pick 2 more' })).toBeDisabled();
+	await expect(host.getByRole('button', { name: 'Pick 1 more' })).toBeDisabled();
 	await shot(host, 'big-vote');
 	// Only the host picked anyone. Those three have one vote each, so all three are out.
 	await expect(host.getByText(/The wolves got away|The room caught/)).toBeVisible({ timeout: 15_000 });

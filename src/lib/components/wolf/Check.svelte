@@ -1,9 +1,11 @@
 <script lang="ts">
 	import Timer from '../sheeple/Timer.svelte';
+	import Chat from './Chat.svelte';
+	import ClueList from './ClueList.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 
 	// The room decides whether a caught wolf's guess was only a typo.
-	let { view, game, link, isHost, act, who }: WolfProps = $props();
+	let { view, game, link, isHost, act, who, draft }: WolfProps = $props();
 	const checking = $derived(game.checking!);
 	const paused = $derived(checking.paused);
 	const clock = (ms: number) => {
@@ -41,8 +43,13 @@
 			{/if}
 		</div>
 	{/each}
+	<Chat {view} {game} {act} {who} {draft} />
 </div>
 <div class="b">
+	<div class="card">
+		<h2>The clues</h2>
+		<ClueList {game} {who} />
+	</div>
 	<div class="dock">
 		<div class="clock">
 			{#if paused}

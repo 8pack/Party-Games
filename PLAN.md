@@ -183,7 +183,7 @@ The Vercel allowance (360 GB-hours of memory, 4 hours of active CPU and 1 millio
 **The game never pauses.** Timers keep running, and a missing player simply times out like anyone who ran out of time. Phones locking for a moment should go unnoticed.
 
 - A connected stream updates `last_seen` every 15 seconds. A player counts as dropped after 40 seconds. Show "Reconnecting..." by their name.
-- **When a timer runs out for them:** in Sheeple, their answer is blank. In Wolf, they give "No clue", only a vote they had already locked in counts, and a missed last guess counts as wrong. A dropped wolf is still the wolf and can still be voted out.
+- **When a timer runs out for them:** in Sheeple, their answer is blank. In Wolf, they miss their turn, only a vote they had already locked in counts, and a missed last guess counts as wrong. A dropped wolf is still the wolf and can still be voted out.
 - **When there is no timer** (it's set to Off, or everyone is tapping "I'm ready"), don't wait for dropped players. Move on once everyone still connected has acted.
 - **In online games, from the next round,** players who are still dropped sit out, so nobody waits for them again. They aren't given a turn or picked as a wolf. They keep their score, and rejoin at the start of the next round after they return.
 - **If a wolf chooses to leave or is removed** mid-round, everyone gets a new word and nobody scores.
@@ -247,7 +247,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 |---|---|---|
 | Mode | Online | Online, In person |
 | Most players | 20 | 3 to 20 |
-| Wolves | 1 | 1 up to `floor((players - 1) / 2)` |
+| Wolves | 1 | 1 up to `floor(players / 5)`, and always at least 1 |
 | Wolves know each other | **On** | On, Off |
 | What the wolf sees | Category | Nothing, Category, Hint. A hint is a word the wolf can say as a clue |
 | Clue rounds | 2 | 1 to 5 |
@@ -256,24 +256,24 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 | Time to vote (online) | 60s | Same list |
 | Keep score (in person) | On | On, Off |
 
-- **Suggested wolves is only advice.** The host decides the number, and the game never changes it for them. Next to the control, show "Suggested for 8 players: 2", with a **Use the suggested number** button when the two differ. Update the suggestion as people join.
-  - Formula: `min(5, max(1, ceil((players - 2) / 4)))`. That gives 1 for up to 6 players, 2 for 7 to 10, 3 for 11 to 14, 4 for 15 to 18 and 5 for 19 or 20. Count the players in the room.
-  - If the host's number is too high for the players present, don't lower it silently. Block the start and say "Too many wolves for 5 players. The most is 2."
+- **At most 1 wolf for every 5 players** (changed by Shakib after playing, 2 January 2027). That gives 1 for up to 9 players, 2 for 10 to 14, 3 for 15 to 19 and 4 for 20. The host picks a number up to that, and the suggestion is the most allowed.
+  - If the host's number is too high for the players present, the round gets fewer, and the settings say so. The host's number is kept for when there are enough players again.
+  - If people leave before the votes are counted and there are too many wolves for who is left, everyone gets a new word with fewer wolves.
 - **"Wolves know each other" isn't in the mockup.** Add it under Wolves and show it only with 2 or more. When on, each wolf's card names the others. When off, it says there's more than one wolf but not who.
 - Show the longest a round could take, in minutes: `ceil((players × rounds × clue + talk + vote + 30) / 60)`. If the clue or vote timer is off, say there's no limit.
 
 ### Online round
 
 1. **Word.** Everyone gets the same secret word and its category, except the wolves. The card starts face down; tap to look or hide. A wolf sees "You're the wolf" plus whatever the setting allows. With **Word**, each wolf gets a different word they can say. Clues begin when everyone taps "I'm ready", or when the host starts them.
-2. **Clues.** One player at a time, for the set number of rounds. Everyone sees clues as they come in. Running out of time means "No clue". The starting player moves along one place each word. The host starts each new clue round.
+2. **Clues.** One player at a time, for the set number of rounds. Everyone sees clues as they come in. Running out of time shows as "Missed turn", which must not look like a clue. The starting player moves along one place each word. The host starts each new clue round.
    - Compare letters only, ignoring capitals and punctuation. A **sheep's** clue may not contain the secret word.
    - Nobody may repeat a word from an earlier clue for this word, their own included. Ignore capitals, punctuation, a plural "s" and small words like "the". Say who said it.
    - **Never show the secret word warning to a wolf.** It would reveal the word. Accept a wolf's clue as typed.
 3. **Talk.** A timed chat with all clues in view. The host can go to the vote early.
 4. **Vote.** Everyone picks as many people as there are wolves, not themselves. Votes stay hidden until everyone is in. At zero, whatever is picked counts.
 5. **Who's out.** The same number of people as there are wolves, by most votes. **Anyone level with the next person down stays in.** So with one wolf, a tie lets the wolf get away.
-6. **Last guess (only with "Wolf redemption" on, the default).** Each caught wolf has 30 seconds and one guess, compared by letters only. Everyone else watches a waiting screen. Skip this if no wolf was caught. A wrong guess that looks like a typo, a plural or the word with extras goes to a vote: everyone but the wolf who made it says whether it counts, with the word on show. It needs more than half of the votes cast, runs for 10 seconds a guess, and ends early once 75% agree. The host can pause or close it.
-7. **Result.** Show the wolves, the word, all votes and the points.
+6. **Last guess (only with "Wolf redemption" on, the default).** Each caught wolf has 30 seconds and one guess, compared by letters only. Everyone else sees the clues and can chat. No wolf gets those messages until every guess is in, because they may hold the word. Skip this if no wolf was caught. A wrong guess that looks like a typo, a plural or the word with extras goes to a vote: everyone but the wolf who made it says whether it counts, with the word on show. It needs more than half of the votes cast, runs for 10 seconds a guess, and ends early once 75% agree. The host can pause or close it.
+7. **Result.** Show the wolves, the word, all clues and votes, and the points. Everyone in the room can chat until the next word.
 
 **Points:**
 - Each sheep: 1 for every wolf caught. With Wolf redemption on, 1 more for every caught wolf who guesses wrong or runs out of time.
@@ -377,7 +377,7 @@ Rules engine first with tests, then screens. Use 20 test questions.
 - [ ] Tests cover: suggested and maximum wolves, ties for the last place out, points with 1 and several wolves, right and wrong guesses, a dropped wolf timing out, and a wolf leaving.
 - [ ] A test plays a full round as every role and checks each response against section 7.
 - [ ] A wolf typing the secret word as a clue gets no warning.
-- [ ] Full games work with 3 players, and with 20 players and 5 wolves.
+- [ ] Full games work with 3 players, and with 20 players and 4 wolves.
 
 **4. In-person modes** for both games.
 - [ ] Phones locking and unlocking never pause or disturb the game.
@@ -409,7 +409,7 @@ Write original questions. Don't copy them from the published Herd Mentality game
 
 All confirmed by Shakib, except where noted.
 
-1. **Wolves:** the host picks the number. The suggestion only helps them decide.
+1. **Wolves:** the host picks the number, up to 1 for every 5 players.
 2. **Devices:** the game remembers each player's device. Using the same name on a new device moves the seat and score there. *(The "Is that you?" check and the notice to the room were added while writing this plan.)*
 3. **Dropping out:** online games never pause. A missing player times out. *(Sitting out from the next round until they return was added while writing this plan.)*
 4. **Blank Sheeple answers** can't make you the Black Sheep.

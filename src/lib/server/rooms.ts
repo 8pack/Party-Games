@@ -74,7 +74,8 @@ export async function loadRoom(code: string): Promise<Snapshot | null> {
 			},
 			{
 				sql: `SELECT id, player_id, text FROM messages WHERE room_code = ?
-					AND phase_id = (SELECT phase_id FROM rooms WHERE code = ?) ORDER BY id DESC LIMIT ?`,
+					AND phase_id >= (SELECT coalesce(json_extract(state, '$.wolf.chatFrom'), phase_id)
+						FROM rooms WHERE code = ?) ORDER BY id DESC LIMIT ?`,
 				args: [code, code, CHAT_SHOWN]
 			}
 		],
@@ -139,8 +140,14 @@ export async function changeRoom(
 		const { rev, version, phaseId, phaseEndsAt, lastActionAt } = snap.room;
 		const also = [...(change.also ?? [])];
 		if (change.phaseId)
-			for (const table of ['submissions', 'messages'])
-				also.push({ sql: `DELETE FROM ${table} WHERE room_code = ?`, args: [code] });
+			also.push(
+				{ sql: 'DELETE FROM submissions WHERE room_code = ?', args: [code] },
+				{
+					// The chat after a vote lasts until the next word.
+					sql: 'DELETE FROM messages WHERE room_code = ? AND phase_id < ?',
+					args: [code, change.state.wolf?.chatFrom ?? change.phaseId]
+				}
+			);
 		const results = await (
 			await db()
 		).batch(

@@ -120,8 +120,10 @@ test('host controls: settings, handing over, removing and closing', async ({ bro
 	await more.click();
 	await more.click();
 	await expect(host.getByText('Wolves know each other')).toBeVisible();
+	await expect(host.getByText('so with 3 players there will be 1')).toBeVisible();
 	await host.getByRole('button', { name: 'Done' }).click();
-	await expect(host.getByText('Too many wolves for 3 players. The most is 1.')).toBeVisible();
+	// Never more than 1 for every 5 players, whatever the host picks.
+	await expect(host.getByText('1 wolf ·', { exact: false })).toBeVisible();
 
 	await host.getByRole('button', { name: 'Menu', exact: true }).click();
 	await host.getByRole('button', { name: 'Players', exact: true }).click();

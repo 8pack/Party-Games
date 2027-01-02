@@ -1,5 +1,5 @@
 // The step-by-step guide in the lobby. It follows the room's own settings.
-import type { GameId, SheepleSettings, WolfSettings } from './settings.ts';
+import { MAX_PLAYERS, wolvesFor, type GameId, type SheepleSettings, type WolfSettings } from './settings.ts';
 
 export interface GuideStep {
 	title: string;
@@ -8,8 +8,15 @@ export interface GuideStep {
 	play?: { ask: string; choices: { name: string; reply: string }[] };
 }
 
-export const guideFor = (game: GameId, settings: SheepleSettings | WolfSettings): GuideStep[] =>
-	game === 'wolf' ? wolfGuide(settings as WolfSettings) : sheepleGuide(settings as SheepleSettings);
+export function guideFor(
+	game: GameId,
+	settings: SheepleSettings | WolfSettings,
+	players = MAX_PLAYERS
+): GuideStep[] {
+	if (game === 'sheeple') return sheepleGuide(settings as SheepleSettings);
+	const wolf = settings as WolfSettings;
+	return wolfGuide({ ...wolf, wolves: wolvesFor(wolf.wolves, players) });
+}
 
 const sheepleGuide = ({ mode, goal }: SheepleSettings): GuideStep[] => [
 	{

@@ -13,6 +13,8 @@ export interface WolfProps {
 	who: (id: string) => string;
 	/** Opens your card and notes, on phones. */
 	onside: () => void;
+	/** What you are typing in the chat. It is kept when the screen changes. */
+	draft: { text: string };
 	/** Opens "More games" in the menu. */
 	onmore: () => void;
 }
@@ -30,7 +32,8 @@ export const peopleIn = (ids: string[], who: WolfProps['who']) =>
 /** Picks the word that goes with these people: "you were", "Ava was", "Ava and Jo were". */
 export const was = (ids: string[], who: WolfProps['who']) =>
 	ids.length > 1 || who(ids[0]) === 'You' ? 'were' : 'was';
-export const clueText = (clues: (string | null)[] | undefined) =>
-	(clues ?? []).map((c) => c ?? 'No clue').join(', ');
+/** Whether to explain "Missed turn". */
+export const anyMissed = ({ playing, clues, gone }: WolfView) =>
+	playing.some((id) => (clues[id]?.length ? clues[id].includes(null) : !gone.includes(id)));
 export const hostIs = ({ view, isHost, who }: Pick<WolfProps, 'view' | 'isHost' | 'who'>) =>
 	isHost ? 'You' : who(view.hostId);

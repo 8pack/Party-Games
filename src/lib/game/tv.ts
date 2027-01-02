@@ -14,6 +14,8 @@ export interface Scene {
 export interface TvRow {
 	name: string;
 	text: string;
+	/** Every clue a player has given. Null is a turn they missed. */
+	clues?: (string | null)[];
 	mark?: 'main' | 'white';
 }
 
@@ -185,7 +187,8 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 	const clues = (): TvRow[] =>
 		game.playing.map((id) => ({
 			name: who(id),
-			text: (game.clues[id] ?? []).map((c) => c ?? 'No clue').join(', ') || 'No clue'
+			text: game.gone.includes(id) ? 'Left' : '',
+			clues: game.clues[id]?.length ? game.clues[id] : game.gone.includes(id) ? [] : [null]
 		}));
 
 	switch (view.phase) {
@@ -206,11 +209,12 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 					kicker: clueRound,
 					title: game.speaker ? `${who(game.speaker)}'s turn` : `Round ${game.clueRound} is done`,
 					rows: game.playing.map((id) => {
-						const clue = game.clues[id]?.[game.clueRound - 1];
+						const given = game.clues[id] ?? [];
 						const speaking = id === game.speaker;
 						return {
 							name: who(id),
-							text: clue ?? (speaking ? 'Thinking...' : clue === null ? 'No clue' : 'Waiting'),
+							text: speaking ? 'Thinking...' : game.gone.includes(id) ? 'Left' : given.length ? '' : 'Waiting',
+							clues: given,
 							mark: speaking ? 'main' : undefined
 						};
 					})
@@ -226,7 +230,12 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 					kind: 'list',
 					kicker: `${game.voting!.voted.length} of ${new Set([...here, ...game.voting!.voted]).size} votes in`,
 					title: many ? `Who are the ${game.wolfCount} wolves?` : "Who's the wolf?",
-					rows: done(game.voting!.voted, 'Voted', 'Thinking...')
+					rows: clues()
+						.map((row, i) => ({ ...row, id: game.playing[i] }))
+						.filter(({ id }) => here.includes(id))
+						.map(({ id, ...row }) =>
+							game.voting!.voted.includes(id) ? { ...row, text: 'Voted', mark: 'main' as const } : row
+						)
 				}
 			];
 		case 'guess':
@@ -308,9 +317,13 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 				cols: rows.length > 1 ? 2 : 1
 			};
 			if (!result || (live && !(view.settings as WolfSettings).keepScore)) return [reveal];
+			const said: Scene[] = live
+				? []
+				: [{ kind: 'list', kicker: `The word was ${result.word}`, title: 'What everyone said', rows: clues() }];
 			const points = scoreRows(view, (id) => (result.plus[id] ? ` (+${result.plus[id]})` : ''));
 			return [
 				reveal,
+				...said,
 				{ kind: 'list', kicker: `After ${plural(game.round, 'round', 'rounds')}`, title: 'The points so far', rows: points }
 			];
 		}
