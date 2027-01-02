@@ -34,11 +34,13 @@
 	let match = $state<'tap' | 'drag'>('drag');
 	onMount(() => (match = matchMode()));
 
-	const settings = $derived({ ...view.settings, ...draft });
+	const settings = $derived({ ...view.settings, ...view.queued, ...draft });
 	const sheeple = $derived(settings as SheepleSettings);
 	const wolf = $derived(settings as WolfSettings);
 	const open = $derived(betweenRounds(view.phase));
-	const live = $derived(settings.mode === 'live');
+	/** The mode to show settings for. A change of mode waits for the lobby. */
+	const live = $derived((view.phase === 'lobby' ? settings : view.settings).mode === 'live');
+	const waiting = $derived(Object.keys(view.queued ?? {}).some((key) => key !== 'mode'));
 	const count = $derived(view.players.length);
 	const suggested = $derived(mostWolves(count));
 	const wolves = $derived(wolvesFor(wolf.wolves, count));
@@ -62,7 +64,7 @@
 	<div>
 		<h1>Game settings</h1>
 		<p class="soft">
-			{#if !open}You can change the rest once this round is over.
+			{#if !open}{waiting ? 'Saved. Your changes start when this round ends.' : 'A round is going on, so changes start when it ends.'}
 			{:else if view.game === 'wolf' && !live}
 				{minutes === null
 					? 'No limit on round length while a timer is off.'
@@ -70,78 +72,75 @@
 			{:else}These apply to everyone in the room.{/if}
 		</p>
 	</div>
-	{#if open}
-		{#if view.phase === 'lobby'}
-			<Segments
-				label="How you're playing"
-				options={[
-					{ id: 'online', name: 'Online' },
-					{ id: 'live', name: 'In person' }
-				]}
-				value={settings.mode}
-				onpick={set('mode')}
-			/>
-		{/if}
-		<div class="card" role="group" aria-labelledby="pack">
-			<div class="label" id="pack">Theme packs<small class="soft">What the {view.game === 'wolf' ? 'words' : 'questions'} are about. Pick more than one, and they take equal turns.</small></div>
-			<div class="packs">
-				{#each PACKS as p (p.id)}
-					<button type="button" role="checkbox" aria-checked={settings.packs.includes(p.id)} onclick={() => set('packs')(tapPack(settings.packs, p.id))}>
-						{p.name}<small>{p.about}</small>
-					</button>
-				{/each}
-			</div>
-			{#if settings.packs.includes('family') && settings.packs.length > 1}
-				<small class="mixing">For children, pick Family on its own. The other packs aren't all meant for them.</small>
-			{/if}
-		</div>
-		<Stepper
-			label="Most players"
-			note="{least} to {MAX_PLAYERS} people"
-			value={settings.maxPlayers}
-			values={range(least, MAX_PLAYERS)}
-			onpick={set('maxPlayers')}
+	<div>
+		<Segments
+			label="How you're playing"
+			options={[
+				{ id: 'online', name: 'Online' },
+				{ id: 'live', name: 'In person' }
+			]}
+			value={settings.mode}
+			onpick={set('mode')}
 		/>
-	{/if}
-	{#if view.game === 'sheeple'}
-		{#if open}
-			<Stepper
-				label="Wool to win"
-				note="A tie plays on until someone leads"
-				value={sheeple.goal}
-				values={range(GOAL.min, GOAL.max)}
-				onpick={set('goal')}
-			/>
+		{#if view.phase !== 'lobby' && settings.mode !== view.settings.mode}
+			<p class="soft" role="status">You'll switch to {settings.mode === 'live' ? 'in person' : 'online'} once you're back in the lobby.</p>
 		{/if}
+	</div>
+	<div class="card" role="group" aria-labelledby="pack">
+		<div class="label" id="pack">Theme packs<small class="soft">What the {view.game === 'wolf' ? 'words' : 'questions'} are about. Pick more than one, and they take equal turns.</small></div>
+		<div class="packs">
+			{#each PACKS as p (p.id)}
+				<button type="button" role="checkbox" aria-checked={settings.packs.includes(p.id)} onclick={() => set('packs')(tapPack(settings.packs, p.id))}>
+					{p.name}<small>{p.about}</small>
+				</button>
+			{/each}
+		</div>
+		{#if settings.packs.includes('family') && settings.packs.length > 1}
+			<small class="mixing">For children, pick Family on its own. The other packs aren't all meant for them.</small>
+		{/if}
+	</div>
+	<Stepper
+		label="Most players"
+		note="{least} to {MAX_PLAYERS} people"
+		value={settings.maxPlayers}
+		values={range(least, MAX_PLAYERS)}
+		onpick={set('maxPlayers')}
+	/>
+	{#if view.game === 'sheeple'}
+		<Stepper
+			label="Wool to win"
+			note="A tie plays on until someone leads"
+			value={sheeple.goal}
+			values={range(GOAL.min, GOAL.max)}
+			onpick={set('goal')}
+		/>
 		{#if !live}
-			{#if open}
-				<Stepper
-					label="Time to answer"
-					note="Off gives everyone as long as they like"
-					value={sheeple.answerTime}
-					values={ANSWER_TIMES}
-					text={timeText}
-					onpick={set('answerTime')}
+			<Stepper
+				label="Time to answer"
+				note="Off gives everyone as long as they like"
+				value={sheeple.answerTime}
+				values={ANSWER_TIMES}
+				text={timeText}
+				onpick={set('answerTime')}
+			/>
+			<Stepper
+				label="Time to vote"
+				note="For each match. Off waits for the host"
+				value={sheeple.matchTime}
+				values={MATCH_TIMES}
+				text={timeText}
+				onpick={set('matchTime')}
+			/>
+			<label class="card check">
+				<input
+					type="checkbox"
+					checked={sheeple.matchMajority}
+					onchange={(e) => set('matchMajority')(e.currentTarget.checked)}
 				/>
-				<Stepper
-					label="Time to vote"
-					note="For each match. Off waits for the host"
-					value={sheeple.matchTime}
-					values={MATCH_TIMES}
-					text={timeText}
-					onpick={set('matchTime')}
-				/>
-				<label class="card check">
-					<input
-						type="checkbox"
-						checked={sheeple.matchMajority}
-						onchange={(e) => set('matchMajority')(e.currentTarget.checked)}
-					/>
-					<span class="label">
-						End the vote at 75%<small class="soft">Once 75% of voters agree on every match</small>
-					</span>
-				</label>
-			{/if}
+				<span class="label">
+					End the vote at 75%<small class="soft">Once 75% of voters agree on every match</small>
+				</span>
+			</label>
 			<div class="card">
 				<div class="label">
 					How you match answers<small class="soft">This one only changes your own screen</small>

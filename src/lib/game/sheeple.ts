@@ -153,7 +153,7 @@ function voteSettled(room: Room, players: Player[], subs: Submission[], now: num
 export const dueAt = ({ game, phaseEndsAt, state: { phase } }: Room) => {
 	if (phaseEndsAt === null) return null;
 	// Sheeple votes, votes on a guess and chat messages are sent at the tap. Everything else is sent at zero.
-	const quick = phase === 'talk' || phase === 'check' || (phase === 'vote' && game === 'sheeple');
+	const quick = phase === 'said' || phase === 'talk' || phase === 'check' || (phase === 'vote' && game === 'sheeple');
 	return phaseEndsAt + (quick ? QUICK_GRACE : GRACE);
 };
 

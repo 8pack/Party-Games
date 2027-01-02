@@ -26,6 +26,8 @@ export const MISSED_NOTE = '"Missed turn" isn\'t a clue. They ran out of time, o
 export const GUESS_TIME = 30;
 /** Seconds to vote on each guess that looks like a typo. */
 export const CHECK_TIME = 10;
+/** Seconds before the next clue round starts by itself. */
+export const ROUND_BREAK = 10;
 
 /** Only the letters, for comparing clues and guesses with the word. */
 export const letters = (text: string) =>
@@ -264,9 +266,16 @@ export function redealWhy({ state }: Room, players: Player[]): string | null {
 function toTurn(room: Room, players: Player[], game: WolfGame, from: number, now: number): Step {
 	const here = inRoom(players).map((p) => p.id);
 	const speaker = game.playing.slice(from).find((id) => here.includes(id));
-	if (!speaker) return goTo(room, 'said', { ...game, speaker: null });
+	if (!speaker) {
+		// After the last one, the host decides when to talk.
+		const more = game.clueRound < game.rounds;
+		return goTo(room, 'said', { ...game, speaker: null }, more ? now + ROUND_BREAK * 1000 : null);
+	}
 	return goTo(room, 'clue', { ...game, speaker }, endsAt(now, settingsOf(room).clueTime));
 }
+
+const nextClues = (room: Room, players: Player[], game: WolfGame, now: number) =>
+	toTurn(room, players, { ...game, clueRound: game.clueRound + 1 }, 0, now);
 
 const toVote = (room: Room, now: number) =>
 	goTo(room, 'vote', {}, endsAt(now, settingsOf(room).voteTime));
@@ -368,6 +377,8 @@ export function advanceWolf(
 			const next = { ...game, clues: { ...game.clues, [id]: mine } };
 			return toTurn(room, players, next, game.playing.indexOf(id) + 1, now);
 		}
+		case 'said':
+			return timeUp ? nextClues(room, players, game, now) : null;
 		case 'talk':
 			return timeUp ? toVote(room, now) : null;
 		case 'vote': {
@@ -417,7 +428,7 @@ export function wolfAction(
 			const more = clueRound <= game.rounds;
 			if (phase === 'word') return toTurn(room, players, game, 0, now);
 			if (phase === 'said') {
-				if (more) return toTurn(room, players, { ...game, clueRound }, 0, now);
+				if (more) return nextClues(room, players, game, now);
 				const { talkTime } = settingsOf(room);
 				return talkTime ? goTo(room, 'talk', {}, endsAt(now, talkTime)) : toVote(room, now);
 			}

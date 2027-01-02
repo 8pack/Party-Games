@@ -510,14 +510,44 @@ describe('running a round', () => {
 		expect(t.game.question).not.toBe(before);
 		expect(t.room.state.used).toHaveLength(2);
 	});
-	it('only changes settings between questions', () => {
-		const goal = { type: 'settings', changes: { goal: 5 } } as const;
-		const t = start(4).host(goal);
-		expect(t.error).toMatch('once this round is over');
-		t.round('x', 'x', 'y', 'y').host(goal);
+	const set = (changes: Partial<SheepleSettings>) => ({ type: 'settings', changes }) as const;
+	const queued = (t: Table, id = 'a') => t.view(id).queued;
+	it('saves settings changed during a question until it is over', () => {
+		const t = start(4).host(set({ goal: 5 })).host(set({ answerTime: 15, packs: ['food'] }));
 		expect(t.error).toBe('');
-		t.host({ type: 'settings', changes: { mode: 'live' } });
-		expect(t.error).toMatch('End this game');
+		expect(t.room.state.settings).toMatchObject({ goal: 8, answerTime: 45, packs: ['mixed'] });
+		expect([queued(t), queued(t, 'b')]).toEqual([{ goal: 5, answerTime: 15, packs: ['food'] }, null]);
+		// Putting one back takes it out of the queue.
+		t.host(set({ packs: ['mixed'] }));
+		expect(queued(t)).toEqual({ goal: 5, answerTime: 15 });
+		t.round('x', 'x', 'y', 'y');
+		expect([t.phase, queued(t)]).toEqual(['results', null]);
+		expect(t.room.state.settings).toMatchObject({ goal: 5, answerTime: 15 });
+		t.host(set({ goal: 6 }));
+		expect(t.room.state.settings).toMatchObject({ goal: 6 });
+	});
+	it('uses saved settings at once when the question is skipped', () => {
+		const t = start(4).host(set({ answerTime: 15 })).host('skip');
+		expect([t.phase, t.room.phaseEndsAt, queued(t)]).toEqual(['answer', t.now + 15_000, null]);
+	});
+	it('changes how you play once back in the lobby', () => {
+		const t = start(4).host(set({ mode: 'live', goal: 5 })).round('x', 'x', 'y', 'y');
+		expect(t.room.state.settings).toMatchObject({ mode: 'online', goal: 5 });
+		expect(queued(t)).toEqual({ mode: 'live' });
+		t.host('next').host('end').host('again');
+		expect([t.phase, t.room.state.settings.mode, queued(t)]).toEqual(['lobby', 'live', null]);
+	});
+	it('never makes the room smaller than the people in it', () => {
+		const t = start(4).host(set({ maxPlayers: 4 }));
+		t.players.push(t.person('z', 99));
+		t.round('x', 'x', 'y', 'y');
+		expect(t.room.state.settings.maxPlayers).toBe(5);
+		expect(t.host(set({ maxPlayers: 4 })).error).toMatch('already 5');
+	});
+	it('drops saved settings when the room moves to the other game, except the packs', () => {
+		const t = start(4).host(set({ mode: 'live', goal: 5, packs: ['food'] })).host('switch');
+		expect(t.room.state.settings).toMatchObject({ mode: 'online', packs: ['food'] });
+		expect(t.room.state.queued).toBeUndefined();
 	});
 	it('forgets a removed player, their answer and their matches', () => {
 		const t = start(5).answer('x', 'x', 'y', 'zebra', 'x').host({ type: 'match', a: 'y', b: 'zebra' });

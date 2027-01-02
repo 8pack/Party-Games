@@ -130,6 +130,17 @@
 		phase = view.phaseId;
 		if (['answer', 'live', 'word', 'spoken', 'awards'].includes(view.phase)) screen = 'room';
 	});
+	// Settings can be open during a round, so give way when the game needs the host.
+	const needed = $derived(
+		!!view?.wolf &&
+			(view.wolf.speaker === view.you ||
+				view.phase === 'vote' ||
+				view.phase === 'check' ||
+				(view.phase === 'guess' && view.wolf.card?.role === 'wolf'))
+	);
+	$effect(() => {
+		if (needed && untrack(() => screen) === 'settings') screen = 'room';
+	});
 	// Moving to the other game does too.
 	$effect(() => {
 		void game;

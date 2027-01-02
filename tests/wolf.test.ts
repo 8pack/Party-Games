@@ -455,6 +455,54 @@ test('in person: the host runs the whole round from one phone', async ({ browser
 	expect(problems).toEqual([]);
 });
 
+test('settings changed mid-round wait, and the next clue round starts by itself', async ({ browser }) => {
+	const { pages, host, problems } = await table(browser, ['Ava', 'Marcus', 'Priya', 'Jo']);
+	await host.getByRole('button', { name: 'Start game' }).click();
+	for (const p of pages) await look(p).click();
+	const settings = async () => {
+		await host.getByRole('button', { name: 'Menu' }).click();
+		await host.getByRole('button', { name: 'Settings' }).click();
+	};
+	await settings();
+	await expect(host.getByText('A round is going on')).toBeVisible();
+	await host.getByRole('button', { name: 'Points to win: less' }).click();
+	await expect(host.getByText('Saved. Your changes start when this round ends.')).toBeVisible();
+	await host.getByRole('radio', { name: 'In person' }).or(host.getByRole('button', { name: 'In person' })).first().click();
+	await expect(host.getByText("You'll switch to in person")).toBeVisible();
+	await shot(host, 'settings-queued');
+	await host.getByRole('button', { name: 'Done' }).click();
+	await expect(host.getByText('Points: 0 of 8')).toBeVisible();
+
+	for (const p of pages) await p.getByRole('button', { name: "I'm ready" }).click();
+	for (let turn = 0; turn < 4; turn++) {
+		const mine = (p: Page) => p.getByRole('heading', { name: 'Your turn' });
+		await expect.poll(async () => (await Promise.all(pages.map((p) => mine(p).isVisible()))).filter(Boolean).length).toBe(1);
+		for (const p of pages)
+			if (await mine(p).isVisible()) {
+				await p.getByLabel('Your clue').fill(`${'vwxy'[turn]}q`);
+				await p.getByRole('button', { name: 'Give clue' }).click();
+				await expect(mine(p)).toHaveCount(0);
+				break;
+			}
+	}
+	await expect(pages[1].getByText('Round 1 is done')).toBeVisible();
+	await expect(pages[1].getByText('It starts by itself')).toBeVisible();
+	await shot(pages[1], 'clue-auto');
+	// Nobody taps anything. The host is brought back from settings when it is their turn.
+	await settings();
+	await expect(pages[1].getByText('Clue round 2 of 2')).toBeVisible({ timeout: 15_000 });
+	await pages[1].waitForTimeout(500);
+	if (await host.getByRole('heading', { name: 'Game settings' }).isVisible())
+		await host.getByRole('button', { name: 'Done' }).click();
+
+	// A new word starts a new round, so the saved settings start too. How you play still waits.
+	await host.getByRole('button', { name: 'Menu' }).click();
+	await host.getByRole('button', { name: 'Skip this word' }).click();
+	await host.getByRole('button', { name: /skip/i }).last().click();
+	await expect(host.getByText('Points: 0 of 6')).toBeVisible();
+	expect(problems).toEqual([]);
+});
+
 test('the first to enough points wins, and a tie is shared', async ({ browser }) => {
 	test.setTimeout(120_000);
 	const names = ['Ava', 'Marcus', 'Priya', 'Jo'];

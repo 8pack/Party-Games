@@ -206,6 +206,18 @@ describe('points', () => {
 });
 
 describe('an online round', () => {
+	it('starts the next clue round by itself after 10 seconds, but not the talking', () => {
+		const t = start(4, 'c').ready().clues();
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['said', t.now + 10_000]);
+		t.wait(10_000);
+		expect(t.phase).toBe('said');
+		t.wait(600);
+		expect([t.phase, t.game.clueRound, t.game.speaker]).toEqual(['clue', 2, 'a']);
+		t.clues('more');
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['said', null]);
+		t.wait(60_000);
+		expect(t.phase).toBe('said');
+	});
 	it('plays through: clues in turn, talk, vote, a wrong guess and points', () => {
 		const t = start(4, 'c');
 		expect([t.phase, t.room.phaseEndsAt]).toEqual(['word', null]);

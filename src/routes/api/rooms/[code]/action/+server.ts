@@ -90,7 +90,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 				break;
 			}
 			// Late taps from an earlier phase are ignored; the fresh view below puts the screen right.
-			const anyTime = action.type === 'makeHost' || action.type === 'remove';
+			const anyTime = ['makeHost', 'remove', 'settings'].includes(action.type);
 			const seen = anyTime ? undefined : Number(body.phaseId);
 			failed = await hostAction(code, seat.id, action, now, seen);
 		}

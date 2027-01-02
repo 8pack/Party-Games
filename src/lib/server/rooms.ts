@@ -2,7 +2,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { InStatement, Row } from '@libsql/client';
 import { DISLIKE, dislikable } from '../game/dislike.ts';
-import { addNotice, advance, applyHostAction, needsDraw, readSubmission } from '../game/engine.ts';
+import { addNotice, advance, applyHostAction, forNextRound, needsDraw, readSubmission } from '../game/engine.ts';
 import { CODE_LETTERS, colourTaken, freeColour, sameName } from '../game/names.ts';
 import { isReaction } from '../game/reactions.ts';
 import { inRoom, isConnected } from '../game/players.ts';
@@ -370,7 +370,7 @@ export async function wakeRoom(snap: Snapshot, now: number) {
 /** Applies anything that is due. Safe for several server copies to call at once. */
 export async function advanceRoom(code: string, now: number) {
 	const first = await loadRoom(code);
-	const draw = first && needsDraw(first.room, first.players) ? await pick(first.room) : undefined;
+	const draw = first && needsDraw(first.room, first.players) ? await pick(forNextRound(first.room, first.players)) : undefined;
 	return changeRoom(code, now, ({ room, players, subs }) => {
 		const step = advance(room, players, subs, now, draw);
 		return step && { ...step, byPlayer: false };
@@ -546,7 +546,7 @@ export async function hostAction(
 ): Promise<string | null> {
 	let problem: string | null = null;
 	const before = ['start', 'next', 'skip'].includes(action.type) ? await loadRoom(code) : null;
-	const draw = before ? await pick(before.room) : undefined;
+	const draw = before ? await pick(forNextRound(before.room, before.players)) : undefined;
 	await changeRoom(code, now, ({ room, players, subs }) => {
 		problem = null;
 		// Checked on every try: hosting may have passed on since the button was drawn.

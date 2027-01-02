@@ -193,6 +193,8 @@ export interface RoomState {
 	settings: SheepleSettings | WolfSettings;
 	hostId: string;
 	scores: Record<string, number>;
+	/** Settings the host changed during a round. They start once it is safe. */
+	queued?: Record<string, unknown>;
 	notices: Notice[];
 	hostChange: HostChange | null;
 	/** When someone last came back to a room nobody was connected to. */
@@ -363,6 +365,8 @@ export interface RoomView {
 	now: number;
 	phaseEndsAt: number | null;
 	settings: SheepleSettings | WolfSettings;
+	/** Host only: changes that are waiting for the round, or the game, to end. */
+	queued: Record<string, unknown> | null;
 	you: string | null;
 	hostId: string;
 	players: { id: string; name: string; colour: number; connected: boolean; score: number | null }[];

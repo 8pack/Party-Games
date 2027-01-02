@@ -100,11 +100,11 @@
 			<div class="card">
 				{missed ? 'You ran out of time, so you missed your turn. ' : ''}{last
 					? 'That was the last clue round.'
-					: 'Everyone gives another clue in the next round.'}
+					: 'Everyone gives another clue in the next round. It starts by itself when the time runs out.'}
 			</div>
 			{#if isHost}
 				<button type="button" class="btn" onclick={() => act('goOn')}>{next}</button>
-			{:else}
+			{:else if last}
 				<p class="note soft" role="status">Waiting for {hostIs({ view, isHost, who })} to carry on...</p>
 			{/if}
 		{:else if myTurn}
