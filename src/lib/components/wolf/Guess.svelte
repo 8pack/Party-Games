@@ -38,7 +38,7 @@
 		<div class="row">
 			<div>
 				<h1>You've been caught!</h1>
-				<p class="help soft">You get one guess. If you're right, you win 1 point. If not, every sheep wins 1 more.</p>
+				<p class="help soft">You get one guess. If it isn't exactly right, the others vote on whether it's close enough. If it counts, you win 1 point. If not, every sheep wins 1 more.</p>
 			</div>
 			{@render clock()}
 		</div>

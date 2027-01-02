@@ -24,7 +24,7 @@ export const wolfCountText = (n: number) => `${n} ${n === 1 ? 'wolf' : 'wolves'}
 export const MISSED = 'Missed turn';
 export const MISSED_NOTE = '"Missed turn" isn\'t a clue. They ran out of time, or weren\'t there.';
 export const GUESS_TIME = 30;
-/** Seconds to vote on each guess that looks like a typo. */
+/** Seconds to vote on each guess that isn't exactly the word. */
 export const CHECK_TIME = 10;
 /** Seconds before the next clue round starts by itself. */
 export const ROUND_BREAK = 10;
@@ -38,33 +38,6 @@ export const letters = (text: string) =>
 		.toLowerCase()
 		.replace(/[^\p{L}]/gu, '');
 export const givesAway = (clue: string, word: string) => letters(clue).includes(letters(word));
-
-/** How many letters must be added, dropped, changed or swapped with the next to turn a into b. */
-function editsApart(a: string[], b: string[]): number {
-	const rows = [b.map((_, j) => j + 1)];
-	rows[0].unshift(0);
-	for (let i = 1; i <= a.length; i++) {
-		const row = [i];
-		for (let j = 1; j <= b.length; j++) {
-			const same = a[i - 1] === b[j - 1];
-			row[j] = Math.min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + (same ? 0 : 1));
-			if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
-				row[j] = Math.min(row[j], rows[i - 2][j - 2] + 1);
-		}
-		rows.push(row);
-	}
-	return rows[a.length][b.length];
-}
-/** True for a guess that isn't the word, but might be meant as it: a typo, a plural, or extra words. */
-export function nearlyRight(guess: string, word: string): boolean {
-	const [a, b] = [[...letters(guess)], [...letters(word)]];
-	const [short, long] = [Math.min(a.length, b.length), Math.max(a.length, b.length)];
-	if (short < 3 || a.join('') === b.join('')) return false;
-	if (a.join('').includes(b.join(''))) return true;
-	if (b.join('').includes(a.join('')) && short * 2 >= long) return true;
-	const most = long < 4 ? 0 : long < 6 ? 1 : long < 9 ? 2 : 3;
-	return long - short <= most && editsApart(a, b) <= most;
-}
 
 const SMALL = new Set(
 	('a an the and or but of in on at to for from with by as up out if than then there is are was were be ' +
@@ -320,7 +293,8 @@ function afterGuess(room: Room, players: Player[], subs: Submission[], now: numb
 		})
 	);
 	const right = game.caught.filter((id) => letters(guesses[id] ?? '') === letters(game.word));
-	const close = game.caught.filter((id) => nearlyRight(guesses[id] ?? '', game.word));
+	// The room decides whether anything else is close enough.
+	const close = game.caught.filter((id) => guesses[id] && !right.includes(id));
 	const next = { ...game, guesses, right, close, paused: null };
 	if (!close.length) return toResult(room, players, next, true);
 	return goTo(room, 'check', next, endsAt(now, CHECK_TIME * close.length));

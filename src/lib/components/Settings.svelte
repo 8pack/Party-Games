@@ -259,7 +259,7 @@
 			/>
 			<span class="label">
 				Wolf redemption<small class="soft">
-					A caught wolf gets one guess at the word. If they're right, they win 1 point. The room votes if it looks like a typo. If they're wrong,
+					A caught wolf gets one guess at the word. If they're right, they win 1 point. If it isn't exact, the room votes on whether it's close enough. If they're wrong,
 					every sheep wins 1 more. Off ends the round at the vote.
 				</small>
 			</span>

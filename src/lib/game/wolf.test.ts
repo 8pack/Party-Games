@@ -6,7 +6,7 @@ import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
 import { PACK_WORDS } from '../server/packs.ts';
 import { WORDS } from '../server/words.ts';
-import { alreadySaid, givesAway, letters, nearlyRight, pointsFor, toldLines, whoIsOut } from './wolf.ts';
+import { alreadySaid, givesAway, letters, pointsFor, toldLines, whoIsOut } from './wolf.ts';
 
 const WORD = 'Zandcastle';
 const CATEGORY = 'Beachcat';
@@ -117,6 +117,12 @@ class Table {
 	};
 	view = (id: string) => viewFor(this.room, this.players, this.subs, { player: id }, this.now);
 }
+/** These players say whether c's guess counts. */
+const say = (t: Table, ids: string, same: boolean) => {
+	for (const player of ids) t.send(player, { type: 'vote', id: 'c', same });
+	t.wait();
+	return t;
+};
 const start = (size: number, wolves: string, settings?: Partial<WolfSettings>) =>
 	new Table(size, wolves, settings).host('start');
 
@@ -139,7 +145,7 @@ describe('winning the game', () => {
 	/** One round where c, the wolf, is caught and guesses wrong: 2 points for every sheep. */
 	const caught = (t: Table) => {
 		t.room.state.wolfRuns = {}; // so c can be the wolf every time
-		return t.toVote().vote('c', 'c', 'a', 'c').guess('c', 'Bucket');
+		return t.toVote().vote('c', 'c', 'a', 'c').guess('c', 'Bucket').host('closeVote');
 	};
 	it('takes 8 points, so at least 4 rounds, and people level at the top share it', () => {
 		const t = start(4, 'c');
@@ -263,6 +269,7 @@ describe('an online round', () => {
 		expect([t.phase, t.game.caught, t.room.phaseEndsAt]).toEqual(['guess', ['c'], t.now + 30_000]);
 		expect(t.send('a', { type: 'guess', text: WORD })).toBeNull();
 		t.guess('c', 'Bucket');
+		say(t, 'abd', false);
 		expect(t.phase).toBe('result');
 		expect(t.scores).toEqual({ a: 2, b: 2, c: 0, d: 2 });
 		t.host('next');
@@ -272,29 +279,20 @@ describe('an online round', () => {
 		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'c').guess('c', '  zand-CASTLE! ');
 		expect(t.scores).toEqual({ a: 1, b: 1, c: 1, d: 1 });
 	});
-	it.each([
-		['Piza', 'Pizza', true],
-		['Spagetti', 'Spaghetti', true],
-		['Resturaunt', 'Restaurant', true],
-		['brigde', 'Bridge', true],
-		['a pizza', 'Pizza', true],
-		['cats', 'Cat', true],
-		['bat', 'Cat', false],
-		['PIZZA!', 'Pizza', false],
-		['Umbrella', 'Pizza', false],
-		['pin', 'Pineapple', false],
-		['', 'Pizza', false]
-	])('"%s" for "%s" goes to a vote: %s', (guess, word, close) => {
-		expect(nearlyRight(guess, word)).toBe(close);
+	it.each(['Bucket', 'Zandcastel', '🏰'])('lets the room decide on "%s", whatever it is', (guess) => {
+		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'c').guess('c', guess);
+		expect([t.phase, t.view('a').wolf!.checking!.guesses[0].text]).toEqual(['check', guess]);
+		say(t, 'abd', true);
+		expect([t.phase, t.game.right, t.scores.c]).toEqual(['result', ['c'], 1]);
+	});
+	it('has nothing to vote on when the wolf runs out of time', () => {
+		const t = start(4, 'c').toVote().vote('c', 'c', 'a', 'c');
+		t.wait(32_000);
+		expect([t.phase, t.game.close, t.scores.a]).toEqual(['result', [], 2]);
 	});
 	const typo = (size = 5) => {
 		const t = start(size, 'c').toVote();
 		return t.vote(...t.players.map((p) => (p.id === 'c' ? 'a' : 'c'))).guess('c', 'Zandcastel');
-	};
-	const say = (t: Table, ids: string, same: boolean) => {
-		for (const player of ids) t.send(player, { type: 'vote', id: 'c', same });
-		t.wait();
-		return t;
 	};
 	it('lets the room vote on a typo, which counts once 3 in 4 agree', () => {
 		const t = typo();
@@ -347,7 +345,7 @@ describe('an online round', () => {
 		expect(t.game.caught.sort()).toEqual(['b', 'c']);
 		t.guess('b', WORD);
 		expect(t.phase).toBe('guess');
-		t.guess('c', 'nope');
+		t.guess('c', 'nope').host('closeVote');
 		expect(t.scores).toEqual({ a: 3, b: 1, c: 0, d: 3, e: 3, f: 3, g: 3, h: 3, i: 3, j: 3 });
 	});
 	it('tells a wolf who types the exact word, and only for the exact word', () => {
@@ -418,7 +416,7 @@ describe('an online round', () => {
 		const t = start(4, 'c').toVote();
 		t.players.push({ ...t.find('a'), id: 'z', name: 'Late', joinedAt: 99 });
 		expect(t.view('z').wolf!.card).toBeNull();
-		t.vote('c', 'c', 'a', 'c').guess('c', 'x').host('next');
+		t.vote('c', 'c', 'a', 'c').guess('c', 'x').host('closeVote').host('next');
 		expect(t.scores.z).toBe(0);
 		expect(t.game.playing).toContain('z');
 	});
@@ -519,7 +517,7 @@ describe('dropping out online', () => {
 				expect(start(size, 'bcde', { mode }).game.wolves).toHaveLength(most);
 	});
 	it('counts only who is connected when it deals the next word', () => {
-		const t = start(10, 'bc').toVote().vote('bc', 'ac', 'ab', 'bc', 'bc', 'bc', 'bc', 'bc', 'bc', 'bc').guess('b', 'x').guess('c', 'x');
+		const t = start(10, 'bc').toVote().vote('bc', 'ac', 'ab', 'bc', 'bc', 'bc', 'bc', 'bc', 'bc', 'bc').guess('b', 'x').guess('c', 'x').host('closeVote');
 		t.wait(41_000, 'j');
 		t.host('next');
 		expect([t.phase, t.game.wolves]).toEqual(['word', ['b']]);
@@ -575,7 +573,7 @@ describe('the TV', () => {
 		}
 		t.vote('c', 'c', 'a', 'c');
 		expect(rows()[0].clues).toEqual(['first', 'cluea2']);
-		t.guess('c', 'x');
+		t.guess('c', 'x').host('closeVote');
 		expect(rows().filter((r) => r.clues)).toHaveLength(4);
 	});
 });
@@ -792,10 +790,13 @@ describe('sounds', () => {
 		// One of three caught: most of them got away.
 		const pack = start(15, 'bce', { redemption: false }).toVote();
 		expect(heard(pack, () => pack.vote('bdf', 'adf', 'adb', 'bag', 'bag', 'bag', 'bfa', 'bfa', 'bfa', 'bfa', 'bfa', 'bfa', 'bfa', 'bfa', 'bfa'))).toBe('wolfWins');
-		for (const [guess, cue] of [['Bucket', 'sheepWin'], [WORD, 'wolfWins']]) {
-			const t = online();
-			expect(heard(t, () => t.vote('c', 'c', 'a', 'c'))).toBe('caught');
-			expect(heard(t, () => t.guess('c', guess))).toBe(cue);
+		const t = online();
+		expect(heard(t, () => t.vote('c', 'c', 'a', 'c'))).toBe('caught');
+		expect(heard(t, () => t.guess('c', WORD))).toBe('wolfWins');
+		for (const [same, cue] of [[false, 'sheepWin'], [true, 'wolfWins']] as const) {
+			const close = online().vote('c', 'c', 'a', 'c');
+			expect(heard(close, () => close.guess('c', 'Bucket'))).toBe('start');
+			expect(heard(close, () => say(close, 'abd', same))).toBe(cue);
 		}
 		const plain = online({ redemption: false });
 		expect(heard(plain, () => plain.vote('c', 'c', 'a', 'c'))).toBe('sheepWin');

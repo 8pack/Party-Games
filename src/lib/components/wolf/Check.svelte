@@ -4,7 +4,7 @@
 	import ClueList from './ClueList.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 
-	// The room decides whether a caught wolf's guess was only a typo.
+	// The room decides whether a caught wolf's guess is close enough to the word.
 	let { view, game, link, isHost, act, who, draft }: WolfProps = $props();
 	const checking = $derived(game.checking!);
 	const paused = $derived(checking.paused);

@@ -110,7 +110,7 @@ function wolfGuide(s: WolfSettings): GuideStep[] {
 	if (s.redemption)
 		steps.push({
 			title: 'One last guess',
-			text: `A caught wolf gets one guess at the word${live ? ', out loud' : ''}. If they're right, they win 1 point. If they're wrong, every sheep wins 1 more.${live ? '' : ' If it looks like a typo, the room votes on it.'}`
+			text: `A caught wolf gets one guess at the word${live ? ', out loud' : ''}. If they're right, they win 1 point. If they're wrong, every sheep wins 1 more.${live ? '' : ' If it isn\'t exactly the word, everyone else votes on whether it\'s close enough.'}`
 		});
 	const goal = wolfGoal(s);
 	if (!live || s.keepScore) {

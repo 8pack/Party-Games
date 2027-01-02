@@ -202,7 +202,9 @@ test('online: two rounds of cards, clues, talk, votes and a last guess', async (
 			}
 			await wolf.page.getByLabel("What's the word?").fill('Teapot');
 			await wolf.page.getByRole('button', { name: 'Lock in guess' }).click();
-			for (const p of pages) await expect(p.getByText('guessed "Teapot". Wrong!')).toBeVisible();
+			// Nothing like the word, but the room still has the say.
+			for (const s of sheep) await s.page.getByRole('button', { name: "It doesn't" }).click();
+			for (const p of pages) await expect(p.getByText('guessed "Teapot". The room said that doesn\'t count')).toBeVisible();
 			await expect(sheep[1].page.getByText('2 (+2)')).toHaveCount(3);
 			// The chat carries on, now with the wolf, and so does what was being typed.
 			await expect(wolf.page.getByText('I knew it.')).toBeVisible();

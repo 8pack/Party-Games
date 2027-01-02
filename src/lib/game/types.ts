@@ -17,7 +17,7 @@ export type Phase =
 	| 'said' // a clue round is done
 	| 'talk'
 	| 'guess' // caught wolves guess the word
-	| 'check' // the room votes on guesses that look like a typo
+	| 'check' // the room votes on guesses that aren't exactly the word
 	| 'spoken' // in person: clues out loud
 	| 'point' // in person: the host counts the votes
 	| 'reveal' // in person: the wolves, but not the word yet
@@ -339,7 +339,7 @@ export interface WolfView {
 	/** Online voting: who is in, and only your own vote. */
 	voting: { voted: string[]; mine: string[] | null } | null;
 	guessing: { caught: string[]; done: string[]; mine: string | null } | null;
-	/** While voting on guesses that look like a typo. Nobody votes on their own. */
+	/** While voting on guesses that aren't exactly the word. Nobody votes on their own. */
 	checking: {
 		word: string;
 		guesses: { id: string; text: string; yes: number; no: number; mine: boolean | null }[];
