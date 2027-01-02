@@ -489,6 +489,10 @@ describe('the chat after the vote', () => {
 		const sheep = playing.find((id) => id !== wolves[0])!;
 		await send(sheep, { type: 'say', text: 'one' });
 		await send(wolves[0], { type: 'guess', text: 'zzz' });
+		// The room votes on the guess first, with the same chat.
+		expect((await snapNow()).room.state.phase).toBe('check');
+		expect(await chat()).toEqual(['one']);
+		await hostAction(code, host.id, { type: 'closeVote' }, NOW);
 		expect((await snapNow()).room.state.phase).toBe('result');
 		expect(await chat()).toEqual(['one']);
 		await send(wolves[0], { type: 'say', text: 'two' });
