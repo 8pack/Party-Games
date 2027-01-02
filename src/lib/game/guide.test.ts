@@ -20,7 +20,10 @@ describe('the guide in the lobby', () => {
 		expect(words('wolf', { ...s, talkTime: 0 })).not.toMatch('Talk it over');
 		expect(words('wolf', { ...s, mode: 'live' })).toMatch('vote out loud');
 		expect(words('wolf', { ...s, mode: 'live', keepScore: false })).not.toMatch('"Points"');
-		expect(words('wolf', s)).toMatch('First to 8 wins');
+		expect(words('wolf', s)).toMatch('First to 8 points wins');
+		expect(words('wolf', { ...s, goal: 0 })).not.toMatch('points wins');
+		expect(words('wolf', s)).toMatch('Baa at them');
+		expect(words('wolf', { ...s, mode: 'live' })).not.toMatch('Baa');
 		expect(words('wolf', { ...s, goal: 0 })).toMatch('until the host ends the game');
 		expect(new Set(SEES.map((sees) => words('wolf', { ...s, sees }))).size).toBe(3);
 	});

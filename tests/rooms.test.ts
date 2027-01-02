@@ -248,6 +248,7 @@ test('nobody can share a colour, on the join form or later', async ({ browser })
 for (const game of ['sheeple', 'wolf'] as const)
 	test(`anyone in a ${game} lobby can learn how to play`, async ({ browser }) => {
 		const names = ['Ava', 'Ben', 'Cleo', 'Dan'];
+		const steps = game === 'wolf' ? 6 : 5;
 		const pages = await Promise.all(names.map(() => device(browser)));
 		const shot = async (page: Page, name: string) => {
 			if (!process.env.SHOTS) return;
@@ -264,19 +265,21 @@ for (const game of ['sheeple', 'wolf'] as const)
 			if (!i) await shot(page, `how-${game}-lobby-host`);
 			else await shot(page, `how-${game}-lobby-player`);
 			await page.getByRole('button', { name: 'How to play' }).click();
-			await expect(page.getByText('Step 1 of 5')).toBeVisible();
+			await expect(page.getByText(`Step 1 of ${steps}`)).toBeVisible();
 			const choice = page.locator('.choice').first();
 			await choice.click();
 			await expect(choice).toHaveAttribute('aria-pressed', 'true');
 			await expect(page.locator('.reply')).not.toBeEmpty();
 			if (!i) await shot(page, `how-${game}-step`);
-			for (let step = 2; step <= 5; step++) {
+			for (let step = 2; step <= steps; step++) {
 				await page.getByRole('button', { name: 'Next' }).click();
-				await expect(page.getByText(`Step ${step} of 5`)).toBeVisible();
+				await expect(page.getByText(`Step ${step} of ${steps}`)).toBeVisible();
 				if (!i && step === 3) await shot(page, `how-${game}-step3`);
+				if (step === steps) await expect(page.getByText(/^First to 8 (wool|points) wins$/)).toBeVisible();
+				if (!i && step === steps) await shot(page, `how-${game}-last`);
 			}
 			await page.getByRole('button', { name: 'Previous' }).click();
-			await expect(page.getByText('Step 4 of 5')).toBeVisible();
+			await expect(page.getByText(`Step ${steps - 1} of ${steps}`)).toBeVisible();
 			await page.getByRole('button', { name: 'Next' }).click();
 			await page.getByRole('button', { name: 'Got it' }).click();
 			await expect(page.getByRole('button', { name: 'How to play' })).toBeVisible();
@@ -284,7 +287,7 @@ for (const game of ['sheeple', 'wolf'] as const)
 		// Someone still reading is brought along when the game starts.
 		await pages[1].getByRole('button', { name: 'How to play' }).click();
 		await pages[0].getByRole('button', { name: 'Start game' }).click();
-		await expect(pages[1].getByText('Step 1 of 5')).toHaveCount(0);
+		await expect(pages[1].getByText(`Step 1 of ${steps}`)).toHaveCount(0);
 		await expect(pages[1].getByText(/Round 1/).first()).toBeVisible();
 	});
 

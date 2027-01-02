@@ -83,7 +83,7 @@ function wolfGuide(s: WolfSettings): GuideStep[] {
 		},
 		{
 			title: 'Give a clue',
-			text: `Take turns ${live ? 'saying' : 'typing'} a short clue, for ${s.rounds} ${s.rounds > 1 ? 'rounds' : 'round'}. Show that you know the word without giving it away. ${live ? "Don't say" : "You can't use"} the word itself, or repeat a clue.`,
+			text: `Take turns ${live ? 'saying' : 'typing'} a short clue, for ${s.rounds} ${s.rounds > 1 ? 'rounds' : 'round'}. Show that you know the word without giving it away. ${live ? "Don't say" : "You can't use"} the word itself, or repeat a clue.${live ? '' : s.clueTime ? ' If someone is slow, Baa at them. Run out of time and you miss your turn.' : ' If someone is slow, Baa at them.'}`,
 			play: {
 				ask: 'Try it: the word is "Pizza". Which clue is best?',
 				choices: [
@@ -111,10 +111,17 @@ function wolfGuide(s: WolfSettings): GuideStep[] {
 			title: 'One last guess',
 			text: `A caught wolf gets one guess at the word${live ? ', out loud' : ''}. If they're right, they win 1 point. If they're wrong, every sheep wins 1 more.${live ? '' : ' If it looks like a typo, the room votes on it.'}`
 		});
-	if (!live || s.keepScore)
+	const goal = wolfGoal(s);
+	if (!live || s.keepScore) {
 		steps.push({
 			title: 'Points',
-			text: `Every sheep wins 1 point for each wolf the room catches. A wolf who gets away wins 2. Then ${live ? 'the host deals' : 'everyone gets'} a new word, and the points add up${wolfGoal(s) ? `. First to ${wolfGoal(s)} wins, and people level at the top share it` : ' until the host ends the game'}.`
+			text: `Every sheep wins 1 point for each wolf the room catches. A wolf who gets away wins 2. Then ${live ? 'the host deals' : 'everyone gets'} a new word, and the points add up${goal ? '' : ' until the host ends the game'}.`
 		});
+		if (goal)
+			steps.push({
+				title: `First to ${goal} points wins`,
+				text: `The game ends after the round where someone reaches ${goal} points. Whoever has the most wins, and if people are level at the top, they share the win.`
+			});
+	}
 	return steps;
 }
