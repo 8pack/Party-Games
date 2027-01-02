@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Face from '../Face.svelte';
 	import { named } from '../named.ts';
 	import Head from './Head.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
@@ -35,10 +36,10 @@
 					aria-label="Add a vote for {label(p)}. Votes so far: {n}"
 					onclick={() => act('addVote', { player: p.id })}
 				>
-					<span>{label(p)}</span><b>{n}</b>
+					<span class="face"><Face name={p.name} colour={p.colour} size={people.length > 8 ? 20 : 26} /></span><span>{p.name}<small>{label(p).slice(p.name.length)}</small></span><b>{n}</b>
 				</button>
 			{:else}
-				<div class={{ some: n }}><span>{label(p)}</span><b>{n}</b></div>
+				<div class={{ some: n }}><span class="face"><Face name={p.name} colour={p.colour} size={people.length > 8 ? 20 : 26} /></span><span>{p.name}<small>{label(p).slice(p.name.length)}</small></span><b>{n}</b></div>
 			{/if}
 		{/each}
 	</div>
@@ -94,6 +95,13 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	.tiles > * > span:not(.face) {
+		flex: 1;
+	}
+	/* "(You · Host)", small enough to stay in one piece. */
+	.tiles small {
+		font-size: 0.72em;
+	}
 	.tiles b {
 		font-size: 24px;
 	}
@@ -107,7 +115,7 @@
 	}
 	@media (max-width: 759px) {
 		.crowded {
-			grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+			grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
 		}
 		.crowded > * {
 			padding: 6px 10px;

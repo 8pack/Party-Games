@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Logo from '../Logo.svelte';
-	import { named } from '../named.ts';
 	import { hostIs, people, type WolfProps } from './props.ts';
+	import Who from './Who.svelte';
 
 	let { view, game, isHost, act, who, onmore }: WolfProps = $props();
 	const end = $derived(game.end!);
@@ -30,7 +30,7 @@
 		<ol>
 			{#each standings as p (p.id)}
 				<li class={{ won: ids.includes(p.id) }}>
-					<span>{p.place}. {named(view, who)(p.id)}</span>
+					<span class="place">{p.place}. <Who {view} {who} id={p.id} /></span>
 					<span>{p.score}</span>
 				</li>
 			{/each}
@@ -85,9 +85,11 @@
 		border-radius: 12px;
 		font-weight: 800;
 	}
-	li span:first-child {
+	.place {
 		min-width: 0;
-		overflow-wrap: anywhere;
+		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
 	.won {
 		background: var(--main);

@@ -8,6 +8,7 @@
 	import ClueList from './ClueList.svelte';
 	import Outcome from './Outcome.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
+	import Who from './Who.svelte';
 
 	let { view, link, game, isHost, live, act, who, draft, onmore }: WolfProps = $props();
 	const result = $derived(game.result!);
@@ -59,7 +60,7 @@
 			<h2>Points</h2>
 			{#each points as p (p.id)}
 				<div>
-					<b>{named(view, who)(p.id)}{reveal.wolves.includes(p.id) ? ' (wolf)' : ''}</b>
+					<b><Who {view} {who} id={p.id} note={reveal.wolves.includes(p.id) ? ' (wolf)' : ''} /></b>
 					<b class="score">{p.score}{result.plus[p.id] ? ` (+${result.plus[p.id]})` : ''}</b>
 				</div>
 			{/each}

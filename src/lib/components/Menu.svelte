@@ -8,6 +8,7 @@
 	import { wolfCountText } from '#lib/game/wolf.ts';
 	import { GAMES, otherGame, wolfGoal, type GameId, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
+	import Face from './Face.svelte';
 	import Logo from './Logo.svelte';
 	import { named } from './named.ts';
 	import Qr from './Qr.svelte';
@@ -266,6 +267,7 @@
 				</p>
 				{#each scores as p (p.id)}
 					<div class="player score">
+						<Face name={p.name} colour={p.colour} size={26} />
 						<span>
 							{named(view, () => p.name)(p.id)}
 							{#if view.sheeple && p.id === sheepNow(view.sheeple)}<small>Black Sheep</small>{/if}

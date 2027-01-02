@@ -8,7 +8,7 @@
 	style:width="{size}px"
 	style:height="{size}px"
 	style:font-size="{size > 30 ? 15 : 13}px"
-	style:background={COLOURS[colour]?.hex}>{firstLetter(name)}</span
+	style:background={COLOURS[colour]?.hex ?? '#b9c1e3'}>{firstLetter(name)}</span
 >
 
 <style>

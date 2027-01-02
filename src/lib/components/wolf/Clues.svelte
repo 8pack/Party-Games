@@ -4,10 +4,10 @@
 	import { alreadySaid, givesAway } from '#lib/game/wolf.ts';
 	import type { WolfSettings } from '#lib/game/settings.ts';
 	import Waiting from '../Waiting.svelte';
-	import { named } from '../named.ts';
 	import Head from './Head.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
 	import Said from './Said.svelte';
+	import Who from './Who.svelte';
 
 	let { view, game, link, isHost, act, who, onside }: WolfProps = $props();
 	const done = $derived(view.phase === 'said');
@@ -85,7 +85,7 @@
 	<ul bind:this={list} class={{ crowded: game.playing.length > 8 }}>
 		{#each game.playing as id (id)}
 			<li class={{ now: id === game.speaker, none: !game.clues[id]?.length }}>
-				<span>{named(view, who)(id)}</span>
+				<span><Who {view} {who} {id} size={game.playing.length > 8 ? 20 : 24} /></span>
 				<b>
 					{#if game.clues[id]?.length}<Said clues={game.clues[id]} />{/if}
 					{#if id === game.speaker}Thinking...{:else if game.gone.includes(id)}Left{:else if !game.clues[id]?.length}Waiting{/if}
@@ -174,8 +174,8 @@
 		font-weight: 800;
 	}
 	li span {
-		min-width: 25%;
-		overflow-wrap: anywhere;
+		flex-shrink: 0;
+		max-width: 58%;
 	}
 	li b {
 		min-width: 0;
