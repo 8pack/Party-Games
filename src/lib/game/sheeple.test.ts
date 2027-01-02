@@ -512,7 +512,8 @@ describe('running a round', () => {
 	});
 	const set = (changes: Partial<SheepleSettings>) => ({ type: 'settings', changes }) as const;
 	const queued = (t: Table, id = 'a') => t.view(id).queued;
-	it('saves settings changed during a question until it is over', () => {
+	const news = (t: Table, id: string) => t.view(id).notices.map((n) => n.text);
+	it('saves settings changed during a question until the next one, and tells everyone then', () => {
 		const t = start(4).host(set({ goal: 5 })).host(set({ answerTime: 15, packs: ['food'] }));
 		expect(t.error).toBe('');
 		expect(t.room.state.settings).toMatchObject({ goal: 8, answerTime: 45, packs: ['mixed'] });
@@ -521,26 +522,36 @@ describe('running a round', () => {
 		t.host(set({ packs: ['mixed'] }));
 		expect(queued(t)).toEqual({ goal: 5, answerTime: 15 });
 		t.round('x', 'x', 'y', 'y');
-		expect([t.phase, queued(t)]).toEqual(['results', null]);
+		expect([t.phase, t.room.state.settings]).toMatchObject(['results', { goal: 8, answerTime: 45 }]);
+		expect(news(t, 'b')).toEqual([]);
+		t.host('next');
+		expect([t.phase, t.room.phaseEndsAt, queued(t)]).toEqual(['answer', t.now + 15_000, null]);
 		expect(t.room.state.settings).toMatchObject({ goal: 5, answerTime: 15 });
-		t.host(set({ goal: 6 }));
-		expect(t.room.state.settings).toMatchObject({ goal: 6 });
+		for (const id of 'ab') expect(news(t, id)).toEqual(['New settings · Wool to win: 5 · Time to answer: 15s']);
+	});
+	it('changes them at once between questions, and tells everyone but the host', () => {
+		const t = start(4).round('x', 'x', 'y', 'y').host(set({ goal: 6 }));
+		expect([t.room.state.settings, queued(t)]).toMatchObject([{ goal: 6 }, null]);
+		expect([news(t, 'a'), news(t, 'b')]).toEqual([[], ['New settings · Wool to win: 6']]);
+		t.host(set({ goal: 6 })); // nothing new
+		t.host(set({ packs: ['food'], maxPlayers: 9, matchTime: 0, answerTime: 0, goal: 7 }));
+		expect(news(t, 'b').slice(1)).toEqual(['New settings · Theme packs: Food and drink · Most players: 9 · Wool to win: 7 · 2 more']);
 	});
 	it('uses saved settings at once when the question is skipped', () => {
 		const t = start(4).host(set({ answerTime: 15 })).host('skip');
 		expect([t.phase, t.room.phaseEndsAt, queued(t)]).toEqual(['answer', t.now + 15_000, null]);
 	});
 	it('changes how you play once back in the lobby', () => {
-		const t = start(4).host(set({ mode: 'live', goal: 5 })).round('x', 'x', 'y', 'y');
+		const t = start(4).host(set({ mode: 'live', goal: 5 })).round('x', 'x', 'y', 'y').host('next');
 		expect(t.room.state.settings).toMatchObject({ mode: 'online', goal: 5 });
 		expect(queued(t)).toEqual({ mode: 'live' });
-		t.host('next').host('end').host('again');
+		t.host('end').host('again');
 		expect([t.phase, t.room.state.settings.mode, queued(t)]).toEqual(['lobby', 'live', null]);
 	});
 	it('never makes the room smaller than the people in it', () => {
 		const t = start(4).host(set({ maxPlayers: 4 }));
 		t.players.push(t.person('z', 99));
-		t.round('x', 'x', 'y', 'y');
+		t.round('x', 'x', 'y', 'y').host('next');
 		expect(t.room.state.settings.maxPlayers).toBe(5);
 		expect(t.host(set({ maxPlayers: 4 })).error).toMatch('already 5');
 	});

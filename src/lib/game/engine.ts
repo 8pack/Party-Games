@@ -2,7 +2,8 @@
 import { awardsFor } from './awards.ts';
 import { dislikable, dislikeItem } from './dislike.ts';
 import { reactionsView, readReaction } from './reactions.ts';
-import { changeSettings, defaultsFor, GAMES, otherGame, startProblem, type GameId } from './settings.ts';
+import { addNotice, useQueued } from './changes.ts';
+import { changeSettings, defaultsFor, GAMES, otherGame, startProblem, type GameId, type PackId } from './settings.ts';
 import { byJoined, inRoom, isConnected } from './players.ts';
 import {
 	advanceSheeple,
@@ -24,7 +25,6 @@ import {
 import type {
 	Draw,
 	HostAction,
-	Notice,
 	Phase,
 	Player,
 	Question,
@@ -37,37 +37,24 @@ import type {
 	Word
 } from './types.ts';
 
+export { addNotice };
+
 export const HOST_WAIT = { online: 60_000, live: 5 * 60_000 };
 
 /** Settings can change here. In the middle of a round, changes wait. */
 export const betweenRounds = (phase: Phase) =>
 	['lobby', 'results', 'live', 'tie', 'over', 'result', 'awards'].includes(phase);
 
-/** Puts queued settings in place. How you play can only change in the lobby, so that may have to wait longer. */
-function useQueued(state: RoomState, game: GameId, here: number): RoomState {
-	const { queued, ...rest } = state;
-	if (!queued) return state;
-	const { mode, ...others } = queued;
-	const wait = mode !== undefined && state.phase !== 'lobby';
-	const settings = changeSettings(game, state.settings, wait ? others : queued) ?? state.settings;
-	// More people may have joined since.
-	const maxPlayers = Math.max(settings.maxPlayers, Math.min(here, state.settings.maxPlayers));
-	return { ...rest, settings: { ...settings, maxPlayers }, ...(wait ? { queued: { mode } } : {}) };
-}
-const settle = (step: Step, game: GameId, players: Player[]): Step =>
-	step.state.queued && betweenRounds(step.state.phase)
-		? { ...step, state: useQueued(step.state, step.game ?? game, inRoom(players).length) }
+/** Once a game is over, whatever is still waiting can start. New rounds see to it themselves. */
+const settle = (step: Step, game: GameId, players: Player[], now: number): Step =>
+	['lobby', 'over'].includes(step.state.phase)
+		? { ...step, state: useQueued(step.state, step.game ?? game, inRoom(players).length, now) }
 		: step;
-/** The room as the next round will have it, for when a new one starts in the middle of another. */
+/** The room as its next round will have it, for picking a question or word. */
 export const forNextRound = (room: Room, players: Player[]): Room => ({
 	...room,
-	state: useQueued(room.state, room.game, inRoom(players).length)
+	state: useQueued(room.state, room.game, inRoom(players).length, 0)
 });
-
-export function addNotice(state: RoomState, text: string, now: number): RoomState {
-	const n = (state.notices.at(-1)?.n ?? 0) + 1;
-	return { ...state, notices: [...state.notices, { n, text, at: now } satisfies Notice].slice(-5) };
-}
 
 function setHost(state: RoomState, to: Player, why: 'left' | 'dropped' | 'given', now: number) {
 	const hostChange = { n: (state.hostChange?.n ?? 0) + 1, to: to.id, why };
@@ -84,7 +71,7 @@ export function advance(
 	draw?: Draw
 ): Step | null {
 	const step = passHost(room, players, now) ?? advanceGame(room, players, subs, now, draw);
-	return step && settle(step, room.game, players);
+	return step && settle(step, room.game, players, now);
 }
 
 /** True when the room is due a new word that no one asked for. */
@@ -116,7 +103,7 @@ function advanceGame(
 	if (room.game === 'sheeple') return advanceSheeple(room, players, subs, now);
 	if (!needsDraw(room, players)) return advanceWolf(room, players, subs, now);
 	if (!draw) return null;
-	const step = newWord(forNextRound(room, players), players, draw as Word, now, 'skip');
+	const step = newWord(room, players, draw as Word, now, 'skip');
 	const why = redealWhy(room, players);
 	if ('error' in step) return backToLobby(room, `${why}. ${step.error}`, now);
 	return { ...step, state: addNotice(step.state, `${why}, so everyone gets a new word`, now) };
@@ -148,11 +135,8 @@ export function applyHostAction(
 	now: number,
 	draw?: Draw
 ): HostResult {
-	// These leave the round behind, so nothing has to wait for it.
-	const at = ['skip', 'switch'].includes(action.type) ? forNextRound(room, players) : room;
-	const result = hostStep(at, players, subs, action, now, draw);
-	if ('error' in result) return result;
-	return result.state === at.state ? { state: room.state } : { ...result, ...settle(result, room.game, players) };
+	const result = hostStep(room, players, subs, action, now, draw);
+	return 'error' in result ? result : { ...result, ...settle(result, room.game, players, now) };
 }
 
 function hostStep(
@@ -166,16 +150,17 @@ function hostStep(
 	const here = inRoom(players);
 	switch (action.type) {
 		case 'settings': {
-			const now = room.state.settings;
-			const settings = changeSettings(room.game, { ...now, ...room.state.queued }, action.changes);
+			const { settings: old, queued: before, phase, hostId } = room.state;
+			const settings = changeSettings(room.game, { ...old, ...before }, action.changes);
 			if (!settings) return { error: "That setting isn't allowed." };
-			if (settings.maxPlayers < now.maxPlayers && settings.maxPlayers < here.length)
+			if (settings.maxPlayers < old.maxPlayers && settings.maxPlayers < here.length)
 				return { error: `There are already ${here.length} players here.` };
-			// Everything joins the queue. Whatever is safe now leaves it again at once.
+			// Everything joins the queue. Between rounds it leaves it again at once.
 			const queued = Object.entries(settings).filter(
-				([key, value]) => JSON.stringify(value) !== JSON.stringify(now[key as keyof typeof now])
+				([key, value]) => JSON.stringify(value) !== JSON.stringify(old[key as keyof typeof old])
 			);
-			return { state: { ...room.state, queued: queued.length ? Object.fromEntries(queued) : undefined } };
+			const state = { ...room.state, queued: queued.length ? Object.fromEntries(queued) : undefined };
+			return { state: betweenRounds(phase) ? useQueued(state, room.game, here.length, now, hostId) : state };
 		}
 		case 'makeHost': {
 			const to = here.find((p) => p.id === action.player);
@@ -212,7 +197,7 @@ function hostStep(
 				state: {
 					...room.state,
 					phase: 'lobby',
-					settings: { ...defaultsFor(to), packs: room.state.settings.packs },
+					settings: { ...defaultsFor(to), packs: (room.state.queued?.packs as PackId[] | undefined) ?? room.state.settings.packs },
 					scores: {},
 					sheeple: null,
 					wolf: null,
@@ -309,7 +294,7 @@ export function viewFor(
 				connected: isConnected(p, now),
 				score: state.scores[p.id] ?? null
 			})),
-		notices: state.notices,
+		notices: state.notices.filter((n) => viewer === 'tv' || n.not !== viewer.player),
 		hostChange: state.hostChange,
 		movedFrom: (state.phase === 'lobby' && state.movedFrom) || null,
 		disliked: viewer !== 'tv' && dislikable(room) ? disliked(dislikeItem()) : null,

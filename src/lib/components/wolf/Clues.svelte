@@ -65,10 +65,11 @@
 		setTimeout(() => (resting = false), REST);
 		void act('baa');
 	}
+	const talks = $derived((view.settings as WolfSettings).talkTime > 0);
 	const next = $derived(
 		!last
 			? `Start clue round ${game.clueRound + 1}`
-			: (view.settings as WolfSettings).talkTime
+			: talks
 				? 'Talk it over'
 				: 'Go to the vote'
 	);
@@ -106,11 +107,14 @@
 			<div class="card">
 				{missed ? 'You ran out of time, so you missed your turn. ' : ''}{last
 					? 'That was the last clue round.'
-					: 'Everyone gives another clue in the next round. It starts by itself when the time runs out.'}
+					: 'Everyone gives another clue in the next round.'}
+				{#if view.phaseEndsAt !== null}
+					{last ? (talks ? 'The talk' : 'The vote') : 'It'} starts by itself when the time runs out.
+				{/if}
 			</div>
 			{#if isHost}
 				<button type="button" class="btn" onclick={() => act('goOn')}>{next}</button>
-			{:else if last}
+			{:else if view.phaseEndsAt === null}
 				<p class="note soft" role="status">Waiting for {hostIs({ view, isHost, who })} to carry on...</p>
 			{/if}
 		{:else if myTurn}

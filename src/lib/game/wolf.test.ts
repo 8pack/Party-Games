@@ -236,7 +236,7 @@ describe('who is the wolf', () => {
 });
 
 describe('an online round', () => {
-	it('starts the next clue round by itself after 10 seconds, but not the talking', () => {
+	it('starts the next clue round by itself after 10 seconds, and then the talk', () => {
 		const t = start(4, 'c').ready().clues();
 		expect([t.phase, t.room.phaseEndsAt]).toEqual(['said', t.now + 10_000]);
 		t.wait(10_000);
@@ -244,9 +244,28 @@ describe('an online round', () => {
 		t.wait(600);
 		expect([t.phase, t.game.clueRound, t.game.speaker]).toEqual(['clue', 2, 'a']);
 		t.clues('more');
-		expect([t.phase, t.room.phaseEndsAt]).toEqual(['said', null]);
-		t.wait(60_000);
-		expect(t.phase).toBe('said');
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['said', t.now + 10_000]);
+		t.wait(10_600);
+		expect([t.phase, t.room.phaseEndsAt]).toEqual(['talk', t.now + 60_000]);
+	});
+	it('uses the time the host picked, goes to the vote without a talk, and waits with it off', () => {
+		const t = start(4, 'c', { rounds: 1, breakTime: 30, talkTime: 0 }).ready().clues();
+		expect(t.room.phaseEndsAt).toBe(t.now + 30_000);
+		t.wait(30_600);
+		expect(t.phase).toBe('vote');
+		const off = start(4, 'c', { breakTime: 0 }).ready().clues();
+		expect([off.phase, off.room.phaseEndsAt]).toEqual(['said', null]);
+		off.wait(39_000);
+		expect(off.phase).toBe('said');
+		expect(off.host('goOn').game.clueRound).toBe(2);
+	});
+	it('ends a game on the old points to win, and uses new ones from the next word', () => {
+		const t = start(4, 'c').ready().host({ type: 'settings', changes: { goal: 4 } });
+		t.clues().toVote().vote('b', 'a', 'a', 'a');
+		t.room.state.scores = { a: 5, b: 0, c: 2, d: 0 };
+		expect(t.view('a').wolf!.won).toBe(false);
+		t.host('next');
+		expect([t.phase, t.room.state.settings]).toMatchObject(['word', { goal: 4 }]);
 	});
 	it('plays through: clues in turn, talk, vote, a wrong guess and points', () => {
 		const t = start(4, 'c');

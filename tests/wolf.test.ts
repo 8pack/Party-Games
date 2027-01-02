@@ -468,7 +468,7 @@ test('settings changed mid-round wait, and the next clue round starts by itself'
 	await settings();
 	await expect(host.getByText('A round is going on')).toBeVisible();
 	await host.getByRole('button', { name: 'Points to win: less' }).click();
-	await expect(host.getByText('Saved. Your changes start when this round ends.')).toBeVisible();
+	await expect(host.getByText('Saved. Your changes start with the next round.')).toBeVisible();
 	await host.getByRole('radio', { name: 'In person' }).or(host.getByRole('button', { name: 'In person' })).first().click();
 	await expect(host.getByText("You'll switch to in person")).toBeVisible();
 	await shot(host, 'settings-queued');
@@ -502,6 +502,8 @@ test('settings changed mid-round wait, and the next clue round starts by itself'
 	await host.getByRole('button', { name: 'Skip this word' }).click();
 	await host.getByRole('button', { name: /skip/i }).last().click();
 	await expect(host.getByText('Points: 0 of 6')).toBeVisible();
+	for (const p of pages) await expect(p.getByText('New settings · Points to win: 6')).toBeVisible();
+	await shot(pages[1], 'settings-news');
 	expect(problems).toEqual([]);
 });
 
@@ -567,11 +569,13 @@ test('everyone sees what help the wolf gets, and the wolf hears if they type the
 	await both.scrollIntoViewIfNeeded();
 	await shot(host, 'help-setting');
 	await host.getByRole('button', { name: 'Done' }).click();
-	await expect(pages[1].getByText('Wolf help: category + hint')).toBeVisible();
+	await expect(pages[1].getByText('Wolf help: category + hint', { exact: true })).toBeVisible();
+	await expect(pages[1].getByText('New settings · Wolf help: category + hint')).toBeVisible();
+	await expect(host.getByText('New settings')).toHaveCount(0);
 	await shot(pages[1], 'help-lobby');
-	await settle(host, { rounds: 1, talkTime: 0, redemption: false });
+	await settle(host, { rounds: 1, talkTime: 0, breakTime: 5, redemption: false });
 	await host.getByRole('button', { name: 'Start game' }).click();
-	for (const p of pages) await expect(p.getByText('Wolf help: category + hint')).toBeVisible();
+	for (const p of pages) await expect(p.getByText('Wolf help: category + hint', { exact: true })).toBeVisible();
 	const { wolves, word } = await roles(pages, names);
 	const wolf = wolves[0];
 	const card = wolf.card as { category: string; hint: string };
@@ -595,13 +599,19 @@ test('everyone sees what help the wolf gets, and the wolf hears if they type the
 		await box.fill(['hello', 'sunny', 'round', 'heavy'][i]);
 		await give.click();
 	}
-	await host.getByRole('button', { name: 'Go to the vote' }).click();
-	await expect(pages[1].locator('.tiles').getByText('Ava (Host)')).toBeVisible();
+	// Nobody taps anything: the vote starts by itself too.
+	await expect(pages[1].getByText('The vote starts by itself')).toBeVisible();
+	await shot(pages[1], 'help-last');
+	await expect(pages[1].locator('.tiles').getByText('Ava (Host)')).toBeVisible({ timeout: 10_000 });
 	await shot(pages[1], 'help-vote');
 	for (const [i, p] of pages.entries()) {
 		const pick = p === wolf.page ? names[(i + 1) % 4] : wolf.name;
 		await p.locator('.tiles button').filter({ hasText: pick }).first().click();
 		await p.getByRole('button', { name: `Vote for ${pick}` }).click();
+	}
+	for (const p of pages) {
+		await expect(p.getByText(`Category: ${card.category}`)).toBeVisible();
+		await expect(p.getByText(`Hint: you could say "${card.hint}"`)).toBeVisible();
 	}
 	await pages[1].getByRole('button', { name: 'Not a good hint?' }).click();
 	await expect(pages[1].getByRole('button', { name: "Thanks, we'll look at this hint" })).toHaveAttribute('aria-pressed', 'true');

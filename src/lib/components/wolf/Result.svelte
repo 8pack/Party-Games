@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { WolfSettings } from '#lib/game/settings.ts';
-	import { hintsGiven, toldLines } from '#lib/game/wolf.ts';
+	import { hintsGiven } from '#lib/game/wolf.ts';
 	import ThumbsDown from '../ThumbsDown.svelte';
 	import { named } from '../named.ts';
 	import Logo from '../Logo.svelte';
@@ -43,7 +43,15 @@
 	<div class="word">
 		The word was
 		<strong>{result.word}</strong>
-		{#each toldLines(game, who) as line (line)}<p>{line}</p>{/each}
+		{#if result.told}
+			<div class="told">
+				The {many ? 'wolves were' : 'wolf was'} told:
+				{#if result.told.category}<p>Category: {result.told.category}</p>{/if}
+				{#each Object.entries(result.told.hints ?? {}) as [id, hint] (id)}
+					<p>{many ? (who(id) === 'You' ? 'Your hint' : `${who(id)}'s hint`) : 'Hint'}: you could say "{hint}"</p>
+				{/each}
+			</div>
+		{/if}
 	</div>
 	<div class="thumbs">
 		<ThumbsDown {link} what="word" was={!!view.disliked} />
@@ -107,8 +115,11 @@
 		font-size: 14px;
 		font-weight: 800;
 	}
+	.told {
+		margin-top: 8px;
+	}
 	.word p {
-		margin-top: 4px;
+		margin-top: 2px;
 		overflow-wrap: anywhere;
 		font-size: 16px;
 	}

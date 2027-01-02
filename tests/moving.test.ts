@@ -152,7 +152,8 @@ test('the TV follows a Wolf round without giving anything away', async ({ browse
 	await expect(tv.getByText('Close enough to count?')).toBeVisible();
 	await host.getByRole('button', { name: 'Close voting' }).click();
 	await expect(tv.getByText(`The word was ${word}`)).toBeVisible();
-	for (const p of [...pages, tv]) await expect(p.getByText(/The wolf was told: |hint was: /)).toBeVisible();
+	for (const p of pages) await expect(p.getByText(/^Category: /)).toBeVisible();
+	await expect(tv.getByText(/The wolf was told: /)).toBeVisible();
 	await host.getByRole('button', { name: 'Not a good word?' }).click();
 	await expect(host.getByRole('button', { name: /Thanks, we'll look at this word/ })).toBeVisible();
 	await fits(tv, 'tv-reveal');

@@ -29,6 +29,8 @@ export interface WolfSettings {
 	sees: WolfSees;
 	rounds: number;
 	clueTime: number;
+	/** Seconds before the next clue round, or the talk, starts by itself. 0 waits for the host. */
+	breakTime: number;
 	talkTime: number;
 	voteTime: number;
 	keepScore: boolean;
@@ -79,6 +81,7 @@ export const isGame = (value: unknown): value is GameId => value === 'sheeple' |
 // 0 means the timer is off.
 export const ANSWER_TIMES = [0, 15, 20, 30, 45, 60, 90, 120];
 export const MATCH_TIMES = [0, 5, 10, 15, 20, 30, 45, 60];
+export const BREAK_TIMES = [0, 5, 10, 15, 20, 30, 45, 60];
 export const WOLF_TIMES = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 export const GOAL = { min: 5, max: 15 };
 export const WOLF_GOALS = [0, 4, 6, 8, 10, 12, 15, 20];
@@ -112,6 +115,7 @@ export const defaultWolf = (): WolfSettings => ({
 	sees: 'category',
 	rounds: 2,
 	clueTime: 30,
+	breakTime: 10,
 	talkTime: 60,
 	voteTime: 60,
 	keepScore: true,
@@ -131,12 +135,50 @@ export const wolvesFor = (wolves: number, players: number) => Math.min(wolves, m
 
 /** Longest a Wolf round can take, in minutes, or null when a timer it depends on is off. */
 export function longestRound(s: WolfSettings, players: number): number | null {
-	if (!s.clueTime || !s.voteTime) return null;
-	return Math.ceil((players * s.rounds * s.clueTime + s.talkTime + s.voteTime + (s.redemption ? 30 + 10 * s.wolves : 0)) / 60);
+	if (!s.clueTime || !s.voteTime || !s.breakTime) return null;
+	return Math.ceil((s.rounds * (players * s.clueTime + s.breakTime) + s.talkTime + s.voteTime + (s.redemption ? 30 + 10 * s.wolves : 0)) / 60);
 }
 
 export const timeText = (s: number) =>
 	!s ? 'Off' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** What each setting is called on the settings screen. */
+const NAMES: Record<string, string> = {
+	mode: "How you're playing",
+	packs: 'Theme packs',
+	maxPlayers: 'Most players',
+	goal: 'Points to win',
+	answerTime: 'Time to answer',
+	matchTime: 'Time to vote',
+	matchMajority: 'End the vote at 75%',
+	wolves: 'Wolves',
+	wolvesKnow: 'Wolves know each other',
+	sees: 'Wolf help',
+	rounds: 'Clue rounds',
+	clueTime: 'Time per clue',
+	breakTime: 'Time between clue rounds',
+	talkTime: 'Time to talk',
+	voteTime: 'Time to vote',
+	keepScore: 'Keep score',
+	redemption: 'Wolf redemption'
+};
+function valueText(key: string, value: unknown): string {
+	if (key === 'mode') return value === 'live' ? 'in person' : 'online';
+	if (key === 'packs') return packNames(value as PackId[]);
+	if (key === 'sees') return SEES_NAMES[value as WolfSees].toLowerCase();
+	if (key.endsWith('Time')) return timeText(value as number).toLowerCase();
+	if (typeof value === 'boolean') return value ? 'on' : 'off';
+	return value ? String(value) : 'off';
+}
+/** "Points to win: 5", for each setting that is different. */
+export const changedSettings = (
+	game: GameId,
+	before: SheepleSettings | WolfSettings,
+	after: SheepleSettings | WolfSettings
+): string[] =>
+	Object.entries(after)
+		.filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof typeof before]))
+		.map(([key, value]) => `${key === 'goal' && game === 'sheeple' ? 'Wool to win' : NAMES[key]}: ${valueText(key, value)}`);
 
 const whole = (min: number, max: number) => (v: unknown) =>
 	Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
@@ -169,6 +211,7 @@ const CHECKS: Record<GameId, Record<string, (v: unknown) => boolean>> = {
 		sees: oneOf(SEES),
 		rounds: whole(CLUE_ROUNDS.min, CLUE_ROUNDS.max),
 		clueTime: oneOf(WOLF_TIMES),
+		breakTime: oneOf(BREAK_TIMES),
 		talkTime: oneOf(WOLF_TIMES),
 		voteTime: oneOf(WOLF_TIMES),
 		keepScore: yesNo,

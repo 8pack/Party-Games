@@ -159,6 +159,8 @@ export interface WolfGame {
 
 /** Something that happened, shown briefly to everyone. `n` only ever goes up. */
 export interface Notice {
+	/** A player this isn't shown to, as it's about something they just did. */
+	not?: string;
 	n: number;
 	text: string;
 	at: number;

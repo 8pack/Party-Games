@@ -1,5 +1,6 @@
 // The rules of Sheeple online. Plain TypeScript, like engine.ts.
 import { count, countRound } from './awards.ts';
+import { useQueued } from './changes.ts';
 import { messagesIn, readMessage } from './chat.ts';
 import { ANSWER_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
@@ -245,6 +246,8 @@ function newRound(
 ): Step | { error: string } {
 	const { state } = room;
 	const here = inRoom(players).sort(byJoined);
+	// A new round is when saved settings start.
+	const next = useQueued(state, 'sheeple', here.length, now);
 	// In person, phones lock while people talk, so everyone in the room is in the round.
 	const live = state.settings.mode === 'live';
 	const ready = here.filter((p) => live || isConnected(p, now));
@@ -255,7 +258,7 @@ function newRound(
 	const last = kind === 'first' ? null : (state.sheeple ?? null);
 	const scores = levelScores(last ? state.scores : {}, here);
 	const shepherd = nextInTurn(players, ready, last?.shepherd, kind === 'skip');
-	const seconds = (state.settings as SheepleSettings).answerTime;
+	const seconds = (next.settings as SheepleSettings).answerTime;
 	const after = { ...state, scores };
 	const tied = last && standing(after, players);
 	const game: SheepleGame = {
@@ -275,7 +278,8 @@ function newRound(
 	};
 	return {
 		state: {
-			...after,
+			...next,
+			scores,
 			phase: live ? 'live' : 'answer',
 			sheeple: game,
 			used: nowUsed(state.used, question)

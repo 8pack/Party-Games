@@ -5,6 +5,7 @@
 	import { betweenRounds } from '#lib/game/engine.ts';
 	import {
 		ANSWER_TIMES,
+		BREAK_TIMES,
 		CLUE_ROUNDS,
 		GAMES,
 		GOAL,
@@ -66,7 +67,7 @@
 	<div>
 		<h1>Game settings</h1>
 		<p class="soft">
-			{#if !open}{waiting ? 'Saved. Your changes start when this round ends.' : 'A round is going on, so changes start when it ends.'}
+			{#if !open}A round is going on, so changes start with the next one.
 			{:else if view.game === 'wolf' && !live}
 				{minutes === null
 					? 'No limit on round length while a timer is off.'
@@ -215,6 +216,14 @@
 				onpick={set('clueTime')}
 			/>
 			<Stepper
+				label="Time between clue rounds"
+				note="And before the talk. Off waits for the host"
+				value={wolf.breakTime}
+				values={BREAK_TIMES}
+				text={timeText}
+				onpick={set('breakTime')}
+			/>
+			<Stepper
 				label="Time to talk"
 				note="Off skips the discussion"
 				value={wolf.talkTime}
@@ -279,6 +288,7 @@
 	{/if}
 	<div class="dock push">
 		<div class="bad" role="status">{error}</div>
+		{#if waiting}<p class="saved" role="status">Saved. Your changes start with the next round.</p>{/if}
 		<button class="btn" onclick={ondone}>Done</button>
 	</div>
 </main>
@@ -290,6 +300,11 @@
 	p {
 		margin-top: 4px;
 		font-size: 15px;
+	}
+	.saved {
+		margin: 0;
+		text-align: center;
+		font-weight: 800;
 	}
 	.label {
 		font-size: 16px;

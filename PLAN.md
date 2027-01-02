@@ -252,6 +252,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 | Wolf help | Category | None, Category, Hint, Category + hint. A hint is a word the wolf can say as a clue. Every player can see which one is on |
 | Clue rounds | 2 | 1 to 5 |
 | Time per clue (online) | 30s | Off, 10, 15, 20, 30, 45, 60, 90, 120, 180s |
+| Time between clue rounds (online) | 10s | Off, 5, 10, 15, 20, 30, 45, 60s; also runs before the talk. Off waits for the host |
 | Time to talk (online) | 60s | Same list; Off skips the discussion |
 | Time to vote (online) | 60s | Same list |
 | Keep score (in person) | On | On, Off |
@@ -266,7 +267,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 ### Online round
 
 1. **Word.** Everyone gets the same secret word and its category, except the wolves. The card starts face down; tap to look or hide. A wolf sees "You're the wolf" plus whatever the setting allows. Nobody is a wolf more than twice in a row, unless there is nobody else. With **Hint**, each wolf gets a different word they can say. Clues begin when everyone taps "I'm ready", or when the host starts them.
-2. **Clues.** One player at a time, for the set number of rounds. Everyone sees clues as they come in. Running out of time shows as "Missed turn", which must not look like a clue. The starting player moves along one place each word. Anyone else in the round can "Baa!" at whoever is speaking, up to 15 times a turn: every phone and the TV plays it, and a sheep floats up. A wolf who types the exact word is told in private, so they can pick another clue. The next clue round starts by itself after 10 seconds, or sooner if the host taps.
+2. **Clues.** One player at a time, for the set number of rounds. Everyone sees clues as they come in. Running out of time shows as "Missed turn", which must not look like a clue. The starting player moves along one place each word. Anyone else in the round can "Baa!" at whoever is speaking, up to 15 times a turn: every phone and the TV plays it, and a sheep floats up. A wolf who types the exact word is told in private, so they can pick another clue. The next clue round, or the talk after the last one, starts by itself after "Time between clue rounds" (10 seconds unless changed, or off), or sooner if the host taps.
    - Compare letters only, ignoring capitals and punctuation. A **sheep's** clue may not contain the secret word.
    - Nobody may repeat a word from an earlier clue for this word, their own included. Ignore capitals, punctuation, a plural "s" and small words like "the". Say who said it.
    - **Never show the secret word warning to a wolf.** It would reveal the word. Accept a wolf's clue as typed.
