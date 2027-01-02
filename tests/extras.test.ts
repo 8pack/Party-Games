@@ -61,7 +61,7 @@ test('the lobby offers a QR code, sound and theme packs', async ({ browser }) =>
 	await expect(pack(/Food and drink/)).toBeChecked();
 	await shot(host, 'x-packs');
 	await host.getByRole('button', { name: 'Done' }).click();
-	await expect(host.getByText(/^Food and drink \+ Caribbean · 1 wolf/)).toBeVisible();
+	await expect(host.getByText(/^Food and drink \+ Caribbean · first to 8 points · 1 wolf/)).toBeVisible();
 });
 
 test('a themed game with reactions, ending with the awards', async ({ browser }) => {
