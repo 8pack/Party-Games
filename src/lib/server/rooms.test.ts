@@ -282,6 +282,9 @@ describe('theme packs', () => {
 		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
 		const host = await seat(code, 'dev-host');
 		const stateOf = async () => (await loadRoom(code))!.room.state;
+		// A pack that shares nothing with the next one, so the first question can't come up again.
+		await hostAction(code, host.id, { type: 'settings', changes: { packs: ['adults'] } }, NOW);
+		expect(PACK_LISTS.adults.sheeple.filter((q) => PACK_LISTS.caribbean.sheeple.includes(q))).toEqual([]);
 		await hostAction(code, host.id, { type: 'start' }, NOW);
 		const [before] = (await stateOf()).used!;
 		await hostAction(code, host.id, { type: 'end' }, NOW);
@@ -372,10 +375,10 @@ describe('theme packs', () => {
 });
 
 describe('a thumbs down', () => {
-	const give = async (device: string, on: boolean, phaseId?: number) => {
+	const give = async (device: string, on: boolean, phaseId?: number, hint?: string) => {
 		const snap = (await loadRoom(code))!;
 		const { id } = await seat(code, device);
-		return submit(snap, id, { type: 'dislike', on, phaseId: phaseId ?? snap.room.phaseId }, NOW);
+		return submit(snap, id, { type: 'dislike', on, phaseId: phaseId ?? snap.room.phaseId, hint }, NOW);
 	};
 	const times = async (text: string) => (await mostDisliked()).find((d) => d.text === text)?.times ?? 0;
 	it('counts once for each person, can be taken back, and outlasts the room', async () => {
@@ -412,6 +415,30 @@ describe('a thumbs down', () => {
 		const snap = (await loadRoom(code))!;
 		expect(viewFor(snap.room, snap.players, snap.subs, { player: host.id }, NOW).disliked).toBeNull();
 		expect(await times(snap.room.state.wolf!.word)).toBe(0);
+	});
+	it("can be for the wolf's hint or category, apart from the word, once they are out", async () => {
+		for (const n of [1, 2, 3]) await joinRoom(code, `dev-${n}`, who(`P${n}`), false, NOW);
+		const host = await seat(code, 'dev-host');
+		await hostAction(code, host.id, { type: 'switch' }, NOW);
+		await hostAction(code, host.id, { type: 'settings', changes: { mode: 'live', sees: 'both', rounds: 1 } }, NOW);
+		await hostAction(code, host.id, { type: 'start' }, NOW);
+		const { word, category, given } = (await loadRoom(code))!.room.state.wolf!;
+		const [hint] = Object.values(given);
+		const about = async () => (await mostDisliked()).filter((d) => d.text === word).map((d) => [d.hint, d.times]);
+		await give('dev-1', true, undefined, hint); // still secret
+		for (const type of ['goOn', 'goOn', 'showWord'] as const) await hostAction(code, host.id, { type }, NOW);
+		expect((await loadRoom(code))!.room.state.phase).toBe('result');
+		await give('dev-1', true, undefined, 'made up');
+		expect(await about()).toEqual([]);
+		await give('dev-1', true, undefined, hint);
+		await give('dev-2', true, undefined, hint);
+		await give('dev-2', true, undefined, category);
+		expect(await about()).toEqual([[hint, 2], [category, 1]]);
+		const snap = (await loadRoom(code))!;
+		const view = viewFor(snap.room, snap.players, snap.subs, { player: (await seat(code, 'dev-2')).id }, NOW);
+		expect([view.disliked, view.dislikedHints]).toEqual([false, [category, hint]]);
+		await give('dev-2', false, undefined, category);
+		expect(await about()).toEqual([[hint, 2]]);
 	});
 });
 

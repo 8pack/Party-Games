@@ -3,7 +3,8 @@
 	const parts = $derived(
 		[
 			{ name: 'Sheeple questions', list: data.list.filter((d) => d.game === 'sheeple') },
-			{ name: 'Wolf in the Wool words', list: data.list.filter((d) => d.game === 'wolf') }
+			{ name: 'Wolf in the Wool words', list: data.list.filter((d) => d.game === 'wolf' && !d.hint) },
+			{ name: 'Wolf in the Wool hints and categories', list: data.list.filter((d) => d.hint) }
 		].filter((p) => p.list.length)
 	);
 </script>
@@ -20,9 +21,9 @@
 		{#each parts as { name, list } (name)}
 			<h2>{name}</h2>
 			<ul>
-				{#each list as d (d.text)}
+				{#each list as d (`${d.text}\n${d.hint}`)}
 					<li>
-						<span>{d.text}<small class="soft">{d.packs.join(', ')}</small></span>
+						<span>{d.hint ?? d.text}<small class="soft">{d.hint ? `For ${d.text} · ` : ''}{d.packs.join(', ')}</small></span>
 						<b>{d.times} 👎</b>
 					</li>
 				{/each}

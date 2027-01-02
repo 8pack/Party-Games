@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { ANSWER_MAX } from '#lib/game/names.ts';
 	import { alreadySaid, givesAway } from '#lib/game/wolf.ts';
-	import type { WolfSettings } from '#lib/game/settings.ts';
+	import { wolfHelp, type WolfSettings } from '#lib/game/settings.ts';
 	import Waiting from '../Waiting.svelte';
 	import Head from './Head.svelte';
 	import { hostIs, type WolfProps } from './props.ts';
@@ -29,7 +29,9 @@
 	let text = $state('');
 	let busy = $state(false);
 	let timeUp = $state(false);
-	// Only a sheep is told. Telling a wolf would give the word away.
+	/** A clue the server turned down, and why. This is how a wolf finds out they typed the word itself. */
+	let refused = $state<{ text: string; why: string } | null>(null);
+	// This screen only knows the word if you're a sheep.
 	const gives = $derived(
 		game.card?.role === 'sheep' && givesAway(text, game.card.word)
 	);
@@ -39,12 +41,16 @@
 			? "You can't use the secret word."
 			: said
 				? `${who(said.by)} already said "${said.word}". Try another word.`
-				: ''
+				: refused?.text === text
+					? refused.why
+					: ''
 	);
 	async function send() {
 		if (busy || problem || !text.trim()) return;
 		busy = true;
-		await act('clue', { text });
+		const sent = text;
+		const reply = await link.act('clue', { text: sent });
+		if (!reply.ok) refused = { text: sent, why: reply.error };
 		busy = false;
 	}
 	function zero() {
@@ -80,7 +86,7 @@
 			: myTurn
 				? 'Your turn'
 				: `${who(game.speaker!)}'s turn`}
-		text="Clue round {game.clueRound} of {game.rounds}"
+		text="Clue round {game.clueRound} of {game.rounds} · {wolfHelp(game.sees)}"
 	/>
 	<ul bind:this={list} class={{ crowded: game.playing.length > 8 }}>
 		{#each game.playing as id (id)}

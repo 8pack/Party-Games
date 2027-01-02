@@ -7,6 +7,7 @@
 		packNames,
 		startProblem,
 		wolfGoal,
+		wolfHelp,
 		wolvesFor,
 		timeText,
 		waitingFor,
@@ -79,7 +80,8 @@
 			const sees = {
 				nothing: 'no help',
 				category: 'sees category',
-				hint: 'gets a hint'
+				hint: 'gets a hint',
+				both: 'sees category + hint'
 			}[wolf.sees];
 			return [
 				packNames(wolf.packs),
@@ -190,6 +192,20 @@
 	</div>
 {/snippet}
 
+{#snippet invite()}
+	<div class="code">
+		<div>
+			<div>Friends join with this code</div>
+			<strong>{view.code}</strong>
+			<button type="button" onclick={copy}>{copied ? 'Link copied' : 'Copy invite link'}</button>
+		</div>
+		<button type="button" class="qr" title="Make it bigger" onclick={oninvite}>
+			<Qr code={view.code} />
+			<span>Or scan this</span>
+		</button>
+	</div>
+{/snippet}
+
 {#if isHost}
 	<main>
 		<div class="a">
@@ -199,17 +215,7 @@
 				<p class="soft">{tagline}</p>
 				{@render tools()}
 			</div>
-			<div class="code">
-				<div>
-					<div>Friends join with this code</div>
-					<strong>{view.code}</strong>
-					<button type="button" onclick={copy}>{copied ? 'Link copied' : 'Copy invite link'}</button>
-				</div>
-				<button type="button" class="qr" title="Make it bigger" onclick={oninvite}>
-					<Qr code={view.code} />
-					<span>Or scan this</span>
-				</button>
-			</div>
+			{@render invite()}
 		</div>
 		<div class="b">
 			<div class="heading">
@@ -252,15 +258,15 @@
 		<div class="top">
 			<Logo game={view.game} width={110} />
 			<h1 class="big">{moved ? `Now playing ${GAMES[view.game].name}` : `You're in, ${me?.name}!`}</h1>
-			<p class="soft">
-				{moved
-					? `The host changed this room from ${moved}. The code is still ${view.code}.`
-					: `Room ${view.code}`}
-			</p>
+			{#if moved}
+				<p class="soft">The host changed this room from {moved}. The code is still {view.code}.</p>
+			{/if}
 			{@render tools()}
 		</div>
 		{@render people()}
+		{#if wolf}<p class="soft note">{wolfHelp(wolf.sees)}</p>{/if}
 		<div class="card wait" role="status">{waiting ?? 'Waiting for the host to start'}...</div>
+		{@render invite()}
 		<button class="btn plain small push" onclick={onedit}>Change my name</button>
 	</main>
 {/if}

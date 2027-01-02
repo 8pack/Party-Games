@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardsFor, count } from './awards.ts';
+import { awardsFor, count, playedLines } from './awards.ts';
 import { cueFor } from '../client/cue.ts';
 import { advance, applyHostAction, readSubmission, viewFor } from './engine.ts';
 import { MOST_REACTIONS, REACTIONS } from './reactions.ts';
@@ -55,6 +55,23 @@ describe('awards', () => {
 		room = play(room, { type: 'addVote', player: 'c' }, { type: 'addVote', player: 'c' }, { type: 'goOn' }, { type: 'showWord' });
 		expect(titles(room)).toMatchObject({ 'Best liar': 'B', 'Most suspicious': 'C', 'Most sheepish': 'A' });
 		expect(awardsFor(room.state, players).find((a) => a.title === 'Most suspicious')!.why).toBe('Got 2 votes while innocent');
+	});
+	it('come with how many matches and rounds of each game were finished', () => {
+		const lines = (room: Room) => playedLines(room.state.played ?? null);
+		const wool: HostAction = { type: 'wool', player: 'a', on: true };
+		const live = { ...defaultsFor('sheeple'), mode: 'live' as const };
+		let room = play(roomWith('sheeple', { settings: live }), { type: 'start' }, { type: 'skip' }, { type: 'end' }, { type: 'again' });
+		expect(lines(room)).toEqual([]); // nothing was finished
+		room = play(room, { type: 'start' }, wool, { type: 'next' }, { type: 'skip' }, wool, { type: 'next' }, { type: 'end' }, { type: 'again' });
+		expect(lines(room)).toEqual(['Sheeple: 1 match, 2 rounds']);
+		room = play(room, { type: 'start' }, wool, { type: 'end' }, { type: 'switch' });
+		const round: HostAction[] = [{ type: 'goOn' }, { type: 'goOn' }, { type: 'showWord' }];
+		room = play(room, { settings: { ...defaultsFor('wolf'), mode: 'live', rounds: 1 } }, { type: 'start' }, ...round, { type: 'next' }, ...round);
+		const all = ['Sheeple: 2 matches, 3 rounds', 'Wolf in the Wool: 1 match, 2 rounds'];
+		expect(lines(room)).toEqual(all);
+		const see = (r: Room) => viewFor(r, players, [], 'tv', NOW).played;
+		expect(see(room)).toBeNull();
+		expect(playedLines(see(play(room, { type: 'awards' })))).toEqual(all);
 	});
 	it('are shared by up to three people, and skipped when more are level', () => {
 		const tally = (ids: string) => ({ tally: Object.fromEntries([...ids].map((id) => [id, { flock: 2 }])) });

@@ -188,11 +188,16 @@ export interface HostChange {
 }
 
 /** Saved as JSON in rooms.state. Everything needed to carry on with a game is here. */
+/** Finished rounds, and the matches they were in. A match runs from the start of a game to its winner. */
+export type Played = Partial<Record<GameId, { matches: number; rounds: number }>>;
+
 export interface RoomState {
 	phase: Phase;
 	settings: SheepleSettings | WolfSettings;
 	hostId: string;
 	scores: Record<string, number>;
+	/** How many words in a row each player has now been a wolf for. */
+	wolfRuns?: Record<string, number>;
 	/** Settings the host changed during a round. They start once it is safe. */
 	queued?: Record<string, unknown>;
 	notices: Notice[];
@@ -209,6 +214,8 @@ export interface RoomState {
 	wolf?: WolfGame | null;
 	/** By player, since the room opened. It outlasts each game. */
 	tally?: Tally;
+	/** How much of each game this room has played. Like the tally, it outlasts each game. */
+	played?: Played;
 	/** Where the awards were opened from, to go back to. */
 	before?: Phase;
 }
@@ -311,6 +318,8 @@ export interface WolfView {
 	wolfCount: number;
 	know: boolean;
 	redemption: boolean;
+	/** What kind of help the wolves get. Everyone knows this too, but not what it says. */
+	sees: WolfSees;
 	playing: string[];
 	/** Who of them has left since. */
 	gone: string[];
@@ -344,8 +353,8 @@ export interface WolfView {
 	end: WolfEnd | null;
 	result: {
 		word: string;
-		/** What helped the wolves: the category, or a hint each. Null when they had nothing. */
-		told: { category: string } | { hints: Record<string, string> } | null;
+		/** What helped the wolves: the category, a hint each, or both. Null when they had nothing. */
+		told: { category?: string; hints?: Record<string, string> } | null;
 		votes: Record<string, string[]>;
 		guesses: Record<string, string | null>;
 		close: string[];
@@ -375,11 +384,15 @@ export interface RoomView {
 	movedFrom: GameId | null;
 	/** Whether you gave this question or word a thumbs down. Null where nobody can. */
 	disliked: boolean | null;
+	/** The wolves' hints, or the category, that you gave a thumbs down. */
+	dislikedHints: string[];
 	/** How many of each reaction this screen has had. Null where nobody can react. */
 	reactions: number[] | null;
 	/** True once someone has earned an award. */
 	hasAwards: boolean;
 	awards: Award[] | null;
+	/** Goes with the awards. */
+	played: Played | null;
 	sheeple: SheepleView | null;
 	wolf: WolfView | null;
 }

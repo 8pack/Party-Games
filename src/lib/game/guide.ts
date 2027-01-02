@@ -67,12 +67,13 @@ function wolfGuide(s: WolfSettings): GuideStep[] {
 	const sees = {
 		nothing: 'No word, and no help at all.',
 		category: 'No word, only its category: "Food".',
-		hint: 'No word, only a hint you could say: "Tasty".'
+		hint: 'No word, only a hint you could say: "Tasty".',
+		both: 'No word, only its category, "Food", and a hint you could say, "Tasty".'
 	}[s.sees];
 	const steps: GuideStep[] = [
 		{
 			title: many ? 'One word, and some wolves' : 'One word, one wolf',
-			text: `Everyone gets the same secret word, except the ${many ? `${s.wolves} wolves` : 'wolf'}. Look at your card, and keep it to yourself.`,
+			text: `Everyone gets the same secret word, except the ${many ? `${s.wolves} wolves` : 'wolf'}. Look at your card, and keep it to yourself. Nobody is a wolf more than 2 times in a row.`,
 			play: {
 				ask: 'Try it: turn over a card.',
 				choices: [
@@ -83,7 +84,7 @@ function wolfGuide(s: WolfSettings): GuideStep[] {
 		},
 		{
 			title: 'Give a clue',
-			text: `Take turns ${live ? 'saying' : 'typing'} a short clue, for ${s.rounds} ${s.rounds > 1 ? 'rounds' : 'round'}. Show that you know the word without giving it away. ${live ? "Don't say" : "You can't use"} the word itself, or repeat a clue.${live ? '' : s.clueTime ? ' If someone is slow, Baa at them. Run out of time and you miss your turn.' : ' If someone is slow, Baa at them.'}`,
+			text: `Take turns ${live ? 'saying' : 'typing'} a short clue, for ${s.rounds} ${s.rounds > 1 ? 'rounds' : 'round'}. Show that you know the word without giving it away. ${live ? "Don't say" : "You can't use"} the word itself, or repeat a clue.${live ? '' : ' If a wolf types the exact word, only they are told, so they can pick something else.'}${live ? '' : s.clueTime ? ' If someone is slow, Baa at them. Run out of time and you miss your turn.' : ' If someone is slow, Baa at them.'}`,
 			play: {
 				ask: 'Try it: the word is "Pizza". Which clue is best?',
 				choices: [

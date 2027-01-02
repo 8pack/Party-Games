@@ -32,6 +32,20 @@ test('the lobby offers a QR code, sound and theme packs', async ({ browser }) =>
 	await shot(host, 'x-invite');
 	await host.keyboard.press('Escape');
 
+	// Everyone else can share the room too.
+	await sam.evaluate(() =>
+		Object.defineProperty(navigator, 'clipboard', {
+			value: { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) },
+			configurable: true
+		})
+	);
+	await sam.getByRole('button', { name: 'Copy invite link' }).click();
+	await expect(sam.getByRole('button', { name: 'Link copied' })).toBeVisible();
+	expect(await sam.evaluate(() => (window as unknown as { copied: string }).copied)).toMatch(new RegExp(`/join/${code}$`));
+	await sam.getByRole('button', { name: /Or scan this/ }).click();
+	await expect(sam.getByRole('dialog').getByRole('img', qr)).toBeVisible();
+	await sam.keyboard.press('Escape');
+
 	// Turning sound on here shows in the menu, and it is remembered.
 	await sam.getByRole('button', { name: 'Turn on sound' }).click();
 	await expect(sam.getByRole('button', { name: 'Sound is on' })).toBeVisible();
@@ -143,6 +157,7 @@ test('a themed game with reactions, ending with the awards', async ({ browser })
 	await shot(host, 'x-over');
 	await host.getByRole('button', { name: 'End-of-night awards' }).click();
 	for (const p of pages) await expect(p.getByText('Became the Black Sheep once')).toBeVisible();
+	for (const p of [...pages, tv]) await expect(p.getByText('Sheeple: 1 match, 1 round')).toBeVisible();
 	await expect(tv.getByText('Most often the Black Sheep')).toBeVisible();
 	await ben.waitForTimeout(2500); // they arrive one at a time
 	await Promise.all([shot(ben, 'x-awards'), shot(host, 'x-awards-host'), shot(tv, 'x-tv-awards')]);

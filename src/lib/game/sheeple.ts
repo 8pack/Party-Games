@@ -1,5 +1,5 @@
 // The rules of Sheeple online. Plain TypeScript, like engine.ts.
-import { count } from './awards.ts';
+import { count, countRound } from './awards.ts';
 import { messagesIn, readMessage } from './chat.ts';
 import { ANSWER_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
@@ -230,7 +230,8 @@ function toResults(room: Room, subs: Submission[]): Step {
 				...scores,
 				...Object.fromEntries(winners.map((w) => [w.player, (scores[w.player] ?? 0) + 1]))
 			},
-			tally: count(room.state.tally, gains)
+			tally: count(room.state.tally, gains),
+			played: countRound(room.state.played, 'sheeple', game.round)
 		}
 	);
 }
@@ -284,8 +285,8 @@ function newRound(
 	};
 }
 
-/** In person: adds up what the host tapped for this question. */
-function countMarks(state: RoomState): RoomState {
+/** In person: adds up what the host tapped for this question. `finished` is whether it counts as a round played. */
+function countMarks(state: RoomState, finished = true): RoomState {
 	const { marks, ...game } = state.sheeple!;
 	if (!marks) return state;
 	// Keeping the Black Sheep from the last question isn't becoming it.
@@ -293,6 +294,7 @@ function countMarks(state: RoomState): RoomState {
 	const ids = [...new Set([...marks.won, ...(black ? [black] : [])])];
 	return {
 		...state,
+		...(finished && { played: countRound(state.played, 'sheeple', game.round) }),
 		tally: count(
 			state.tally,
 			Object.fromEntries(ids.map((id) => [id, { flock: marks.won.includes(id) ? 1 : 0, black: id === black ? 1 : 0 }]))
@@ -443,8 +445,9 @@ export function sheepleAction(
 			return newRound(room, players, question!, now, 'skip');
 		case 'end': {
 			if (phase === 'lobby' || phase === 'over') return same;
-			const scored = { ...room, state: countMarks(state) };
-			return toEnd(scored, players, leaders(scored.state, players, 0), !!game.marks?.won.length);
+			const counted = !!game.marks?.won.length;
+			const scored = { ...room, state: countMarks(state, counted) };
+			return toEnd(scored, players, leaders(scored.state, players, 0), counted);
 		}
 		case 'again':
 			if (phase !== 'over') return same;

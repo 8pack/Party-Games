@@ -13,6 +13,8 @@
 		MAX_PLAYERS,
 		mostWolves,
 		PACKS,
+		SEES,
+		SEES_NAMES,
 		wolvesFor,
 		tapPack,
 		timeText,
@@ -231,22 +233,20 @@
 		{/if}
 		<div class="card">
 			<div class="label">
-				What the wolf sees<small class="soft">
+				Wolf help<small class="soft">
 					{{
-						nothing: 'Only that they are the wolf',
-						category: 'The kind of thing the word is',
-						hint: 'A word they can say as a clue'
+						nothing: 'The wolf only knows that they are the wolf',
+						category: 'The wolf sees what kind of thing the word is',
+						hint: 'The wolf gets a word they can say as a clue',
+						both: 'The wolf sees what kind of thing the word is, and a word they can say'
 					}[wolf.sees]}
 				</small>
 			</div>
 			<Segments
 				inset
-				label="What the wolf sees"
-				options={[
-					{ id: 'nothing', name: 'Nothing' },
-					{ id: 'category', name: 'Category' },
-					{ id: 'hint', name: 'Hint' }
-				]}
+				label="Wolf help"
+				columns={2}
+				options={SEES.map((id) => ({ id, name: SEES_NAMES[id] }))}
 				value={wolf.sees}
 				onpick={set('sees')}
 			/>

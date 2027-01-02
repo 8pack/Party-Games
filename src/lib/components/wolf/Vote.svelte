@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Face from '../Face.svelte';
 	import Waiting from '../Waiting.svelte';
+	import { named } from '../named.ts';
 	import ClueList from './ClueList.svelte';
 	import Head from './Head.svelte';
 	import { people, peopleIn, type WolfProps } from './props.ts';
@@ -93,7 +94,7 @@
 				>
 					<Face name={p.name} colour={p.colour} size={38} />
 					<span class="who">
-						<strong>{p.name}</strong>
+						<strong>{named(view, who)(p.id)}</strong>
 						<Said clues={game.clues[p.id]} quiet />
 					</span>
 					<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">

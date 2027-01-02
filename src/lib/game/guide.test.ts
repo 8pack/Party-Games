@@ -25,6 +25,6 @@ describe('the guide in the lobby', () => {
 		expect(words('wolf', s)).toMatch('Baa at them');
 		expect(words('wolf', { ...s, mode: 'live' })).not.toMatch('Baa');
 		expect(words('wolf', { ...s, goal: 0 })).toMatch('until the host ends the game');
-		expect(new Set(SEES.map((sees) => words('wolf', { ...s, sees }))).size).toBe(3);
+		expect(new Set(SEES.map((sees) => words('wolf', { ...s, sees }))).size).toBe(4);
 	});
 });

@@ -4,17 +4,20 @@
 		options,
 		value,
 		onpick,
-		inset = false
+		inset = false,
+		columns = options.length
 	}: {
 		label: string;
 		options: readonly { id: T; name: string }[];
 		value: T;
 		onpick: (id: T) => void;
 		inset?: boolean;
+		/** Fewer than there are options makes more rows. */
+		columns?: number;
 	} = $props();
 </script>
 
-<div role="group" aria-label={label} class={{ inset }} style:--n={options.length}>
+<div role="group" aria-label={label} class={{ inset, rows: columns < options.length }} style:--n={columns}>
 	{#each options as o (o.id)}
 		<button type="button" aria-pressed={value === o.id} onclick={() => onpick(o.id)}>{o.name}</button>
 	{/each}
@@ -29,6 +32,9 @@
 		border-radius: 999px;
 		background: var(--seg);
 		flex-shrink: 0;
+	}
+	div.rows {
+		border-radius: 26px;
 	}
 	div.inset {
 		background: var(--bg);

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { copyText } from '#lib/client/copy.ts';
 	import type { RoomLink } from '#lib/client/room.svelte.ts';
+	import { playedLines } from '#lib/game/awards.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import { hostName } from './sheeple/props.ts';
 
@@ -11,12 +12,14 @@
 		say
 	}: { view: RoomView; link: RoomLink; isHost: boolean; say: (text: string) => void } = $props();
 	const awards = $derived(view.awards!);
+	const played = $derived(playedLines(view.played));
 	const all = (names: string[]) =>
 		names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 	async function share() {
 		const text = [
 			'Our Party Games awards 🏆',
+			...played,
 			...awards.map((a) => `${a.title}: ${all(a.names)} (${a.why[0].toLowerCase()}${a.why.slice(1)})`),
 			location.origin
 		].join('\n');
@@ -37,6 +40,7 @@
 	<div class="top">
 		<p class="soft">Room {view.code}</p>
 		<h1 class="big">End-of-night awards</h1>
+		{#each played as line (line)}<p class="played">{line}</p>{/each}
 	</div>
 	<ul>
 		{#each awards as a, i (a.title)}
@@ -61,6 +65,10 @@
 	.top,
 	.end {
 		text-align: center;
+	}
+	.played {
+		margin-top: 4px;
+		font-weight: 800;
 	}
 	.end {
 		display: flex;

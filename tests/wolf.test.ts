@@ -554,6 +554,64 @@ test('the first to enough points wins, and a tie is shared', async ({ browser })
 	expect(problems).toEqual([]);
 });
 
+test('everyone sees what help the wolf gets, and the wolf hears if they type the word', async ({ browser }) => {
+	const names = ['Ava', 'Marcus', 'Priya', 'Jo'];
+	const { pages, host, problems } = await table(browser, names);
+	await expect(pages[1].getByText('Wolf help: category')).toBeVisible();
+	await host.getByRole('button', { name: /Game settings/ }).click();
+	const both = host.getByRole('button', { name: 'Category + hint' });
+	await both.click();
+	await expect(both).toHaveAttribute('aria-pressed', 'true');
+	await both.scrollIntoViewIfNeeded();
+	await shot(host, 'help-setting');
+	await host.getByRole('button', { name: 'Done' }).click();
+	await expect(pages[1].getByText('Wolf help: category + hint')).toBeVisible();
+	await shot(pages[1], 'help-lobby');
+	await settle(host, { rounds: 1, talkTime: 0, redemption: false });
+	await host.getByRole('button', { name: 'Start game' }).click();
+	for (const p of pages) await expect(p.getByText('Wolf help: category + hint')).toBeVisible();
+	const { wolves, word } = await roles(pages, names);
+	const wolf = wolves[0];
+	const card = wolf.card as { category: string; hint: string };
+	await look(wolf.page).click();
+	await expect(wolf.page.getByText(`Category: ${card.category}`)).toBeVisible();
+	await expect(wolf.page.getByText(`you could say "${card.hint}"`)).toBeVisible();
+	await shot(wolf.page, 'help-card');
+	for (const p of pages) await p.getByRole('button', { name: "I'm ready" }).click();
+	for (const [i, p] of pages.entries()) {
+		await expect(p.getByText(/Clue round 1 of 1 · Wolf help/)).toBeVisible();
+		const box = p.getByLabel('Your clue');
+		const give = p.getByRole('button', { name: 'Give clue' });
+		if (p === wolf.page) {
+			await box.fill(word.toLowerCase());
+			await give.click();
+			await expect(p.getByText("That's the secret word!")).toBeVisible();
+			await expect(give).toBeDisabled();
+			await shot(p, 'help-exact');
+			for (const other of pages) if (other !== p) await expect(other.getByText("That's the secret word!")).toHaveCount(0);
+		}
+		await box.fill(['hello', 'sunny', 'round', 'heavy'][i]);
+		await give.click();
+	}
+	await host.getByRole('button', { name: 'Go to the vote' }).click();
+	await expect(pages[1].locator('.tiles').getByText('Ava (Host)')).toBeVisible();
+	await shot(pages[1], 'help-vote');
+	for (const [i, p] of pages.entries()) {
+		const pick = p === wolf.page ? names[(i + 1) % 4] : wolf.name;
+		await p.locator('.tiles button').filter({ hasText: pick }).first().click();
+		await p.getByRole('button', { name: `Vote for ${pick}` }).click();
+	}
+	await pages[1].getByRole('button', { name: 'Not a good hint?' }).click();
+	await expect(pages[1].getByRole('button', { name: "Thanks, we'll look at this hint" })).toHaveAttribute('aria-pressed', 'true');
+	await expect(pages[1].getByRole('button', { name: 'Not a good category?' })).toBeVisible();
+	await expect(pages[1].getByRole('button', { name: 'Not a good word?' })).toBeVisible();
+	await shot(pages[1], 'help-result');
+	// Still there after loading the page again.
+	await pages[1].reload();
+	await expect(pages[1].getByRole('button', { name: "Thanks, we'll look at this hint" })).toBeVisible();
+	expect(problems).toEqual([]);
+});
+
 test('with wolf redemption off, the round ends at the vote', async ({ browser }) => {
 	const names = ['Ava', 'Marcus', 'Priya'];
 	const { pages, host, problems } = await table(browser, names);

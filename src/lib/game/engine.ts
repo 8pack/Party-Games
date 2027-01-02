@@ -1,6 +1,6 @@
 // The rules. Plain TypeScript: no database, no Svelte, no clock of its own.
 import { awardsFor } from './awards.ts';
-import { DISLIKE, dislikable } from './dislike.ts';
+import { dislikable, dislikeItem } from './dislike.ts';
 import { reactionsView, readReaction } from './reactions.ts';
 import { changeSettings, defaultsFor, GAMES, otherGame, startProblem, type GameId } from './settings.ts';
 import { byJoined, inRoom, isConnected } from './players.ts';
@@ -14,6 +14,7 @@ import {
 import {
 	advanceWolf,
 	forgetInWolf,
+	hintsIn,
 	newWord,
 	readWolfSubmission,
 	redealWhy,
@@ -252,8 +253,10 @@ function hostStep(
 
 /** Checks something a player sent in. Null means it came too late, and is ignored. */
 /** A thumbs down for what is on screen, or taking one back. */
-const readDislike = (room: Room, { phaseId, on }: Record<string, unknown>) =>
-	phaseId === room.phaseId && dislikable(room) ? { item: DISLIKE, value: on === true } : null;
+const readDislike = (room: Room, { phaseId, on, hint }: Record<string, unknown>) => {
+	const item = dislikeItem(hint === undefined ? undefined : String(hint));
+	return phaseId === room.phaseId && dislikable(room, item) ? { item, value: on === true } : null;
+};
 
 export const readSubmission = (
 	room: Room,
@@ -283,6 +286,8 @@ export function viewFor(
 	const { state } = room;
 	const awards = awardsFor(state, players);
 	const showing = state.phase === 'awards';
+	const disliked = (item: string) =>
+		viewer !== 'tv' && subs.some((s) => s.player === viewer.player && s.item === item && s.value === true);
 	return {
 		code: room.code,
 		game: room.game,
@@ -307,13 +312,15 @@ export function viewFor(
 		notices: state.notices,
 		hostChange: state.hostChange,
 		movedFrom: (state.phase === 'lobby' && state.movedFrom) || null,
-		disliked:
-			viewer !== 'tv' && dislikable(room)
-				? subs.some((s) => s.player === viewer.player && s.item === DISLIKE && s.value === true)
-				: null,
+		disliked: viewer !== 'tv' && dislikable(room) ? disliked(dislikeItem()) : null,
+		dislikedHints:
+			viewer !== 'tv' && state.wolf && dislikable(room)
+				? hintsIn(state.wolf).filter((hint) => disliked(dislikeItem(hint)))
+				: [],
 		reactions: reactionsView(state.phase, subs),
 		hasAwards: awards.length > 0,
 		awards: showing ? awards : null,
+		played: (showing && state.played) || null,
 		sheeple: showing ? null : sheepleView(room, players, subs, viewer, now),
 		wolf: showing ? null : wolfView(room, players, subs, viewer)
 	};

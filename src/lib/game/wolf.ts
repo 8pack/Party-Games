@@ -1,5 +1,5 @@
 // The rules of Wolf in the Wool, online and in person. Plain TypeScript, like engine.ts.
-import { count } from './awards.ts';
+import { count, countRound } from './awards.ts';
 import { messagesIn, readMessage } from './chat.ts';
 import { ANSWER_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
@@ -28,6 +28,8 @@ export const GUESS_TIME = 30;
 export const CHECK_TIME = 10;
 /** Seconds before the next clue round starts by itself. */
 export const ROUND_BREAK = 10;
+/** Nobody is a wolf for more words in a row than this. */
+export const MOST_RUNS = 2;
 
 /** Only the letters, for comparing clues and guesses with the word. */
 export const letters = (text: string) =>
@@ -147,8 +149,9 @@ function toResult(room: Room, players: Player[], game: WolfGame, scored: boolean
 		.filter((p) => plus[p.id])
 		.map((p) => [p.id, (scores[p.id] ?? 0) + plus[p.id]] as const);
 	const tally = count(room.state.tally, gainsFrom(game));
+	const played = countRound(room.state.played, 'wolf', game.round);
 	return goTo(
-		{ ...room, state: { ...room.state, tally, scores: { ...scores, ...Object.fromEntries(added) } } },
+		{ ...room, state: { ...room.state, tally, played, scores: { ...scores, ...Object.fromEntries(added) } } },
 		'result',
 		{ ...game, plus }
 	);
@@ -204,9 +207,12 @@ export function newWord(
 	const first = nextInTurn(players, ready, last?.playing[0], kind === 'skip');
 	const at = ready.indexOf(first);
 	const playing = [...ready.slice(at), ...ready.slice(0, at)].map((p) => p.id);
+	// Sheep's turn for anyone who has just been a wolf twice. They only come up if nobody else can.
+	const runs = state.wolfRuns ?? {};
+	const rest = (id: string) => Number((runs[id] ?? 0) >= MOST_RUNS);
 	const wolves = ready
 		.map((p, i) => ({ id: p.id, roll: draw.dice[i] }))
-		.sort((a, b) => a.roll - b.roll)
+		.sort((a, b) => rest(a.id) - rest(b.id) || a.roll - b.roll)
 		.slice(0, wolvesFor(settings.wolves, ready.length))
 		.map((w) => w.id);
 	const game: WolfGame = {
@@ -222,7 +228,7 @@ export function newWord(
 		names: Object.fromEntries(ready.map((p) => [p.id, p.name])),
 		wolves,
 		given:
-			settings.sees === 'hint'
+			settings.sees === 'hint' || settings.sees === 'both'
 				? Object.fromEntries(wolves.map((id, i) => [id, draw.wolfWords[i]]))
 				: {},
 		clueRound: 1,
@@ -243,7 +249,12 @@ export function newWord(
 			scores: levelScores(last ? state.scores : {}, here),
 			phase: live ? 'spoken' : 'word',
 			wolf: game,
-			used: nowUsed(state.used, draw)
+			used: nowUsed(state.used, draw),
+			// Anyone sitting this one out keeps their count.
+			wolfRuns: {
+				...runs,
+				...Object.fromEntries(playing.map((id) => [id, wolves.includes(id) ? (runs[id] ?? 0) + 1 : 0]))
+			}
 		},
 		phaseId: room.phaseId + 1,
 		phaseEndsAt: null
@@ -531,8 +542,11 @@ export function readWolfSubmission(
 			if (phase !== 'clue' || game.speaker !== player || already('clue')) return null;
 			const text = cleanText(body.text, ANSWER_MAX);
 			if (!text) return { error: `Your clue needs 1 to ${ANSWER_MAX} characters.` };
-			// Never say this to a wolf: it would give the word away.
-			if (!game.wolves.includes(player) && givesAway(text, game.word))
+			const wolf = game.wolves.includes(player);
+			// A wolf who hits on the word itself is told, so they can hide it better. Close ones get no such help.
+			if (wolf && letters(text) === letters(game.word))
+				return { error: "That's the secret word! Only you can see this. Pick another clue, so the sheep believe you." };
+			if (!wolf && givesAway(text, game.word))
 				return { error: "You can't use the secret word." };
 			// Everyone can see the clues, so a wolf can be told this.
 			const said = alreadySaid(text, game.clues);
@@ -574,29 +588,41 @@ export function readWolfSubmission(
 
 // ---- What one screen may see ----
 
+const seesCategory = ({ sees }: WolfGame) => sees === 'category' || sees === 'both';
+
 function cardOf(game: WolfGame, me: string | null, ended: boolean): WolfCard | null {
 	if (!me || !game.playing.includes(me) || (game.hidden && !ended)) return null;
 	if (!game.wolves.includes(me)) return { role: 'sheep', word: game.word, category: game.category };
 	return {
 		role: 'wolf',
-		...(game.sees === 'category' && { category: game.category }),
+		...(seesCategory(game) && { category: game.category }),
 		...(game.given[me] && { hint: game.given[me] }),
 		...(game.know && { others: game.wolves.filter((id) => id !== me) })
 	};
 }
 
-function toldOf({ sees, category, given }: WolfGame): NonNullable<WolfView['result']>['told'] {
-	if (sees === 'category') return { category };
-	return Object.keys(given).length ? { hints: given } : null;
+function toldOf(game: WolfGame): NonNullable<WolfView['result']>['told'] {
+	const told = {
+		...(seesCategory(game) && { category: game.category }),
+		...(Object.keys(game.given).length && { hints: game.given })
+	};
+	return Object.keys(told).length ? told : null;
 }
+/** Each thing the wolves were told, for anyone to say it was a bad one. */
+export const hintsGiven = (told: ReturnType<typeof toldOf>): string[] => [
+	...new Set([...(told?.category ? [told.category] : []), ...Object.values(told?.hints ?? {})])
+];
+export const hintsIn = (game: WolfGame) => hintsGiven(toldOf(game));
 /** "The wolf's clue was ...", a line for each thing the wolves were told. */
 export function toldLines({ result, wolfCount }: WolfView, who: (id: string) => string): string[] {
 	const told = result?.told;
 	if (!told) return [];
-	if ('category' in told) return [`The ${wolfCount > 1 ? 'wolves were' : 'wolf was'} told: ${told.category}`];
-	return Object.entries(told.hints).map(
-		([id, hint]) => `${who(id) === 'You' ? 'Your' : `${who(id)}'s`} hint was: ${hint}`
-	);
+	return [
+		...(told.category ? [`The ${wolfCount > 1 ? 'wolves were' : 'wolf was'} told: ${told.category}`] : []),
+		...Object.entries(told.hints ?? {}).map(
+			([id, hint]) => `${who(id) === 'You' ? 'Your' : `${who(id)}'s`} hint was: ${hint}`
+		)
+	];
 }
 
 export function wolfView(
@@ -619,6 +645,7 @@ export function wolfView(
 		wolfCount: game.wolves.length,
 		know: game.know,
 		redemption: redeems(game),
+		sees: game.sees,
 		playing: game.playing,
 		gone: game.playing.filter((id) => !suspects(game, players).includes(id)),
 		names: {

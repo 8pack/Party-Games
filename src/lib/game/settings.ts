@@ -4,7 +4,7 @@ export type GameId = 'sheeple' | 'wolf';
 export type Mode = 'online' | 'live';
 /** What the questions or words are about. */
 export type PackId = 'mixed' | 'food' | 'screen' | 'caribbean' | 'family' | 'adults';
-export type WolfSees = 'nothing' | 'category' | 'hint';
+export type WolfSees = 'nothing' | 'category' | 'hint' | 'both';
 
 export interface SheepleSettings {
 	mode: Mode;
@@ -83,7 +83,15 @@ export const WOLF_TIMES = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 export const GOAL = { min: 5, max: 15 };
 export const WOLF_GOALS = [0, 4, 6, 8, 10, 12, 15, 20];
 export const CLUE_ROUNDS = { min: 1, max: 5 };
-export const SEES: WolfSees[] = ['nothing', 'category', 'hint'];
+export const SEES: WolfSees[] = ['nothing', 'category', 'hint', 'both'];
+export const SEES_NAMES: Record<WolfSees, string> = {
+	nothing: 'None',
+	category: 'Category',
+	hint: 'Hint',
+	both: 'Category + hint'
+};
+/** What every player is told about this setting: "Wolf help: category + hint". */
+export const wolfHelp = (sees: WolfSees) => `Wolf help: ${SEES_NAMES[sees].toLowerCase()}`;
 
 export const defaultSheeple = (): SheepleSettings => ({
 	mode: 'online',

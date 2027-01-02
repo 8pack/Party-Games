@@ -7,9 +7,8 @@
 	let { view, game, link, isHost, act, who, onside }: WolfProps = $props();
 	const counts = $derived(game.counts!);
 	const people = $derived(view.players.filter((p) => game.playing.includes(p.id)));
-	// Read out loud, "You" could be anyone, so the host gets their name here too.
 	const label = (p: { id: string; name: string }) =>
-		named(view, () => (p.id === view.hostId ? `${p.name} (Host)` : p.name))(p.id);
+		named(view, () => p.name)(p.id);
 	const full = $derived(counts.total >= counts.most);
 	const many = $derived(game.wolfCount > 1);
 </script>

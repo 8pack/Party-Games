@@ -1,7 +1,7 @@
 // Rooms in the database. Every write is safe when several server copies act at once.
 import { randomInt, randomUUID } from 'node:crypto';
 import type { InStatement, Row } from '@libsql/client';
-import { DISLIKE, dislikable } from '../game/dislike.ts';
+import { dislikable, isDislike } from '../game/dislike.ts';
 import { addNotice, advance, applyHostAction, forNextRound, needsDraw, readSubmission } from '../game/engine.ts';
 import { CODE_LETTERS, colourTaken, freeColour, sameName } from '../game/names.ts';
 import { isReaction } from '../game/reactions.ts';
@@ -398,7 +398,7 @@ export async function submit(
 	const sent = readSubmission(snap.room, snap.players, snap.subs, player, body);
 	if (!sent) return null;
 	if ('error' in sent) return sent.error;
-	const disliked = sent.item === DISLIKE ? dislikable(snap.room) : null;
+	const disliked = isDislike(sent.item) ? dislikable(snap.room, sent.item) : null;
 	// These only happen if the room is still in the phase the player saw.
 	await (
 		await db()
@@ -420,7 +420,7 @@ export async function submit(
 				// These leave the version alone, so a burst of them never gets in the host's way.
 				sql: `UPDATE rooms SET version = version + ?, last_action_at = ?
 					WHERE code = ? AND phase_id = ?`,
-				args: [isReaction(sent.item) || sent.item === DISLIKE ? 0 : 1, now, code, phaseId]
+				args: [isReaction(sent.item) || isDislike(sent.item) ? 0 : 1, now, code, phaseId]
 			},
 			...(disliked
 				? [

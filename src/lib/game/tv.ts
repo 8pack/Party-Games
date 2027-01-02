@@ -1,6 +1,7 @@
 // What the TV shows for each moment of a game. It is built from the TV's own view of the room,
 // which only holds what everyone may see.
-import { wolfGoal, type SheepleSettings, type WolfSettings } from './settings.ts';
+import { wolfGoal, wolfHelp, type SheepleSettings, type WolfSettings } from './settings.ts';
+import { playedLines } from './awards.ts';
 import { toldLines } from './wolf.ts';
 import type { RoomView, SheepleView, WolfView } from './types.ts';
 
@@ -30,7 +31,7 @@ export function scenesOf(view: RoomView): Scene[] {
 		return [
 			{
 				kind: 'big',
-				kicker: 'The end-of-night awards',
+				kicker: ['The end-of-night awards', ...playedLines(view.played)].join(' · '),
 				title: 'And the winners are...',
 				rows: view.awards.map((a) => ({ name: a.title, text: join(a.names), mark: 'main' })),
 				cols: view.awards.length > 1 ? 2 : 1
@@ -179,7 +180,7 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 	const many = game.wolfCount > 1;
 	const goal = wolfGoal(view.settings as WolfSettings);
 	const here = game.playing.filter((id) => view.players.some((p) => p.id === id));
-	const clueRound = `Clue round ${game.clueRound} of ${game.rounds}`;
+	const clueRound = `Clue round ${game.clueRound} of ${game.rounds} · ${wolfHelp(game.sees)}`;
 	const done = (ids: string[], yes: string, no: string): TvRow[] =>
 		here.map((id) => ({
 			name: who(id),
@@ -198,7 +199,7 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 			return [
 				{
 					kind: 'big',
-					kicker: `Round ${game.round}`,
+					kicker: `Round ${game.round} · ${wolfHelp(game.sees)}`,
 					title: 'Look at your card, and keep it secret',
 					rows: done(game.ready!, 'Ready', 'Looking...')
 				}

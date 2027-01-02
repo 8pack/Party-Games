@@ -1,5 +1,6 @@
 // What each player has done in this room, across both games, and the awards it earns them.
-import type { Award, Player, RoomState, Stat, Tally } from './types.ts';
+import { GAMES, type GameId } from './settings.ts';
+import type { Award, Played, Player, RoomState, Stat, Tally } from './types.ts';
 
 /** Adds to people's counts. `gains` gives each player the things that just happened to them. */
 export function count(tally: Tally | undefined, gains: Record<string, Partial<Record<Stat, number>>>): Tally {
@@ -11,6 +12,19 @@ export function count(tally: Tally | undefined, gains: Record<string, Partial<Re
 	}
 	return next;
 }
+
+/** Adds a finished round. The first one of a match adds the match too, so one that stops before that never counts. */
+export function countRound(played: Played | undefined, game: GameId, round: number): Played {
+	const { matches, rounds } = played?.[game] ?? { matches: 0, rounds: 0 };
+	return { ...played, [game]: { matches: matches + (round === 1 ? 1 : 0), rounds: rounds + 1 } };
+}
+const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "Sheeple: 2 matches, 9 rounds", a line for each game that was played. */
+export const playedLines = (played: Played | null): string[] =>
+	(Object.keys(GAMES) as GameId[]).flatMap((game) => {
+		const so = played?.[game];
+		return so ? [`${GAMES[game].name}: ${some(so.matches, 'match', 'matches')}, ${some(so.rounds, 'round', 'rounds')}`] : [];
+	});
 
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 /** In the order they are read out, so the best come last. */

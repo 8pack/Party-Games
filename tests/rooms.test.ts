@@ -85,7 +85,7 @@ test('a host whose window is hidden stays the host', async ({ browser }) => {
 		await sam.waitForTimeout(1000);
 	}
 	await setHidden(host, false);
-	await expect(host.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+	await expect(host.getByRole('button', { name: 'Start game' })).toBeVisible();
 });
 
 test('when the host closes their tab, someone else becomes host', async ({ browser }) => {
@@ -102,7 +102,7 @@ test('when the host closes their tab, someone else becomes host', async ({ brows
 	await expect(sam.getByText("You're the host now")).toBeVisible({ timeout: 80_000 });
 	await expect(jo.getByText('Sam is the host now')).toBeVisible();
 	await sam.getByRole('button', { name: 'Got it' }).click();
-	await expect(sam.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+	await expect(sam.getByRole('button', { name: 'Start game' })).toBeVisible();
 });
 
 test('host controls: settings, handing over, removing and closing', async ({ browser }) => {
@@ -225,6 +225,8 @@ test('nobody can share a colour, on the join form or later', async ({ browser })
 	await expect(jo.getByText('Someone already has Teal. Check your colour, then try again.')).toBeVisible();
 	await expect(dot(jo, 'Teal, taken')).toBeDisabled();
 	await shot(jo, 'colours-join');
+	// The form moves to any free colour, so settle on one that isn't needed below.
+	await dot(jo, 'Ocean').check();
 	await jo.getByRole('button', { name: 'Join room' }).click();
 	await expect(jo.getByText("You're in")).toBeVisible();
 

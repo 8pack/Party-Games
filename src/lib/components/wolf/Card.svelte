@@ -41,13 +41,9 @@
 			<span>Tap to hide</span>
 		{:else}
 			{#if !small}<Logo game="wolf" width={100} />{/if}
-			<span>
-				{card.category !== undefined
-					? `Category: ${card.category}`
-					: card.hint !== undefined
-						? `Hint: you could say "${card.hint}"`
-						: 'No help this time'}
-			</span>
+			{#if card.category !== undefined}<span>Category: {card.category}</span>{/if}
+			{#if card.hint !== undefined}<span>Hint: you could say "{card.hint}"</span>{/if}
+			{#if card.category === undefined && card.hint === undefined}<span>No help this time</span>{/if}
 			<strong>{game.wolfCount > 1 ? "You're a wolf" : "You're the wolf"}</strong>
 			{#if game.wolfCount > 1}
 				<span>

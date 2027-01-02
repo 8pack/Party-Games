@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { wolfHelp } from '#lib/game/settings.ts';
 	import Skip from '../Skip.svelte';
 	import Waiting from '../Waiting.svelte';
 	import Card from './Card.svelte';
@@ -42,6 +43,7 @@
 			{who(game.playing[0])} {who(game.playing[0]) === 'You' ? 'give' : 'gives'} the first clue.
 		{/if}
 		Prove you know the word without giving it away.
+		<p class="help">{wolfHelp(game.sees)}</p>
 	</div>
 	<div class="dock">
 		{#if live}
@@ -78,6 +80,10 @@
 <style>
 	.tip {
 		font-size: 15px;
+	}
+	.help {
+		margin-top: 8px;
+		font-weight: 800;
 	}
 	.centre,
 	.note {

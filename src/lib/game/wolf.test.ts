@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advance, applyHostAction, needsDraw, readSubmission, viewFor } from './engine.ts';
-import { defaultWolf, wolfGoal, type WolfSettings } from './settings.ts';
+import { defaultWolf, SEES, wolfGoal, type WolfSettings } from './settings.ts';
 import type { HostAction, PlainAction, Player, Room, Step, Submission, WolfView, Word } from './types.ts';
 import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
@@ -137,7 +137,10 @@ describe('who is out', () => {
 
 describe('winning the game', () => {
 	/** One round where c, the wolf, is caught and guesses wrong: 2 points for every sheep. */
-	const caught = (t: Table) => t.toVote().vote('c', 'c', 'a', 'c').guess('c', 'Bucket');
+	const caught = (t: Table) => {
+		t.room.state.wolfRuns = {}; // so c can be the wolf every time
+		return t.toVote().vote('c', 'c', 'a', 'c').guess('c', 'Bucket');
+	};
 	it('takes 8 points, so at least 4 rounds, and people level at the top share it', () => {
 		const t = start(4, 'c');
 		for (const round of [1, 2, 3]) {
@@ -202,6 +205,27 @@ describe('points', () => {
 		expect(points('b', 'b', '', false)).toBe('10111');
 		expect(points('b', '', '', false)).toBe('02000');
 		expect(points('bc', 'b', '', false)).toBe('10211');
+	});
+});
+
+describe('who is the wolf', () => {
+	it('is never the same person 3 times in a row, skipped words and a new game included', () => {
+		const t = start(5, 'c');
+		expect(t.host('skip').game.wolves).toEqual(['c']);
+		expect(t.host('skip').game.wolves).not.toContain('c');
+		expect(t.host('skip').game.wolves).toEqual(['c']);
+		t.host('end').host('start');
+		expect(t.game.wolves).toEqual(['c']);
+		expect(t.host('skip').game.wolves).not.toContain('c');
+	});
+	it('goes to someone else for each of several wolves, and to anyone if nobody else is left', () => {
+		const t = start(10, 'bc').host('skip');
+		expect([...t.game.wolves].sort()).toEqual(['b', 'c']);
+		t.host('skip');
+		expect(t.game.wolves).toHaveLength(2);
+		expect(t.game.wolves.filter((id) => 'bc'.includes(id))).toEqual([]);
+		t.room.state.wolfRuns = Object.fromEntries([...'abcdefghij'].map((id) => [id, 2]));
+		expect([...t.host('skip').game.wolves].sort()).toEqual(['b', 'c']);
 	});
 });
 
@@ -326,12 +350,15 @@ describe('an online round', () => {
 		t.guess('c', 'nope');
 		expect(t.scores).toEqual({ a: 3, b: 1, c: 0, d: 3, e: 3, f: 3, g: 3, h: 3, i: 3, j: 3 });
 	});
-	it('stops a sheep saying the word, but never warns a wolf', () => {
+	it('tells a wolf who types the exact word, and only for the exact word', () => {
 		const t = start(3, 'b').ready();
 		expect(t.send('a', { type: 'clue', text: 'My zand castle!' })).toEqual({ error: "You can't use the secret word." });
-		t.send('a', { type: 'clue', text: 'Tide' });
+		t.send('a', { type: 'clue', text: 'Warm' });
 		t.wait();
-		expect(t.send('b', { type: 'clue', text: WORD })).toMatchObject({ value: WORD });
+		expect(t.send('b', { type: 'clue', text: ` ${WORD.toUpperCase()}! ` })).toMatchObject({ error: expect.stringMatching("That's the secret word!") });
+		expect([t.phase, t.game.speaker]).toEqual(['clue', 'b']);
+		// Nearly right gets no help, or a wolf could feel their way to it.
+		expect(t.send('b', { type: 'clue', text: `the ${WORD}s` })).toMatchObject({ item: 'clue' });
 	});
 	it('stops anyone repeating a word, wolves and your own earlier clues included', () => {
 		const t = start(3, 'b').ready();
@@ -679,10 +706,10 @@ describe('secrets', () => {
 			if (!out && !sheep) expect(text, where).not.toContain(WORD);
 			// What the wolves were told comes out with the word, at the end.
 			const told = phase === 'result';
-			if (!sheep && !(wolf && game.sees === 'category') && !(told && game.sees === 'category')) expect(text, where).not.toContain(CATEGORY);
+			if (!sheep && !((wolf || told) && ['category', 'both'].includes(game.sees))) expect(text, where).not.toContain(CATEGORY);
 			const given = text.match(new RegExp(GIVEN, 'g')) ?? [];
 			if (told) expect(new Set(given), where).toEqual(new Set(Object.values(game.given)));
-			else expect(given, where).toEqual(wolf && game.sees === 'hint' ? [game.given[id]] : []);
+			else expect(given, where).toEqual(wolf && ['hint', 'both'].includes(game.sees) ? [game.given[id]] : []);
 
 			const w = view.wolf!;
 			const ended = phase === 'reveal' || phase === 'result';
@@ -704,7 +731,7 @@ describe('secrets', () => {
 			}
 		}
 	}
-	const cases = (['nothing', 'category', 'hint'] as const).flatMap((sees) =>
+	const cases = SEES.flatMap((sees) =>
 		[true, false].map((wolvesKnow) => ({ sees, wolvesKnow }))
 	);
 	it.each(cases)('stay secret online: $sees, wolves know each other: $wolvesKnow', (settings) => {
@@ -796,6 +823,7 @@ describe('what the wolves were told', () => {
 		expect(lines({ category: 'Beauty and style' })).toEqual(['The wolf was told: Beauty and style']);
 		expect(lines({ category: 'Fruit' }, 2)).toEqual(['The wolves were told: Fruit']);
 		expect(lines({ hints: { a: 'Comb', b: 'Beads' } })).toEqual(['Your hint was: Comb', "Ben's hint was: Beads"]);
+		expect(lines({ category: 'Fruit', hints: { b: 'Beads' } })).toEqual(['The wolf was told: Fruit', "Ben's hint was: Beads"]);
 		expect(lines(null)).toEqual([]);
 	});
 });
