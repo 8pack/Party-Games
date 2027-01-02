@@ -255,6 +255,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 | Time to talk (online) | 60s | Same list; Off skips the discussion |
 | Time to vote (online) | 60s | Same list |
 | Keep score (in person) | On | On, Off |
+| Points to win | 8 | Off, 4, 6, 8, 10, 12, 15, 20. Hidden in person when Keep score is off |
 
 - **At most 1 wolf for every 5 players** (changed by Shakib after playing, 2 January 2027). That gives 1 for up to 9 players, 2 for 10 to 14, 3 for 15 to 19 and 4 for 20. The host picks a number up to that, and the suggestion is the most allowed.
   - If the host's number is too high for the players present, the round gets fewer, and the settings say so. The host's number is kept for when there are enough players again.
@@ -279,7 +280,7 @@ Phones show the question. Everyone writes on paper and shows it together. The ho
 - Each sheep: 1 for every wolf caught. With Wolf redemption on, 1 more for every caught wolf who guesses wrong or runs out of time.
 - Each wolf: 2 if they got away. If caught, 1 for guessing the word with Wolf redemption on, otherwise 0.
 
-There's no winning score. The host ends the game, and everyone goes back to the lobby.
+**Winning** (added by Shakib, 2 January 2027): the first to 8 points wins, which takes at least 4 rounds with one wolf. The check comes after each round, once everyone has their points. The most points wins, and people level at the top share it, because sheep nearly always score together and a playoff could go on for a long time. The host opens the winner screen from the result. With Points to win off, the game goes on until the host ends it. Ending early goes back to the lobby with no winner.
 
 ### In person
 

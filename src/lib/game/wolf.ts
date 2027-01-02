@@ -2,7 +2,7 @@
 import { count } from './awards.ts';
 import { ANSWER_MAX, CHAT_MAX, cleanText } from './names.ts';
 import { byJoined, inRoom, isConnected, levelScores, nextInTurn, nowUsed } from './players.ts';
-import { mostWolves, startProblem, wolvesFor, type WolfSettings } from './settings.ts';
+import { mostWolves, startProblem, wolfGoal, wolvesFor, type WolfSettings } from './settings.ts';
 import { dueAt, MAJORITY } from './sheeple.ts';
 import type {
 	HostAction,
@@ -150,6 +150,21 @@ function toResult(room: Room, players: Player[], game: WolfGame, scored: boolean
 		'result',
 		{ ...game, plus }
 	);
+}
+
+/** Everyone level at the top, once they have enough points. Sheep often score together, so a tie is shared. */
+function champions({ state }: Room, players: Player[]): Player[] {
+	const goal = wolfGoal(state.settings as WolfSettings);
+	const here = inRoom(players).sort(byJoined);
+	const top = Math.max(0, ...here.map((p) => state.scores[p.id] ?? 0));
+	return goal && top >= goal ? here.filter((p) => state.scores[p.id] === top) : [];
+}
+function toOver(room: Room, winners: Player[]): Step {
+	const step = goTo(room, 'over', {
+		end: { winners: winners.map(({ id, name }) => ({ id, name })), rounds: room.state.wolf!.round }
+	});
+	const tally = count(room.state.tally, Object.fromEntries(winners.map((p) => [p.id, { wins: 1 }])));
+	return { ...step, state: { ...step.state, tally } };
 }
 
 // ---- Moving between phases ----
@@ -448,10 +463,15 @@ export function wolfAction(
 		case 'showWord':
 			if (phase !== 'reveal') return same;
 			return toResult(room, players, game, settingsOf(room).keepScore && game.spoken.length > 0);
-		case 'next':
-			return phase === 'result' ? newWord(room, players, draw!, now, 'next') : same;
+		case 'next': {
+			if (phase !== 'result') return same;
+			const winners = champions(room, players);
+			return winners.length ? toOver(room, winners) : newWord(room, players, draw!, now, 'next');
+		}
+		case 'again':
+			return phase === 'over' ? toLobby(room) : same;
 		case 'skip':
-			if (phase === 'lobby' || phase === 'result') return same;
+			if (['lobby', 'result', 'over'].includes(phase)) return same;
 			return newWord(room, players, draw!, now, 'skip');
 		case 'end':
 			return phase === 'lobby' ? same : toLobby(room);
@@ -581,7 +601,7 @@ export function wolfView(
 	const me = viewer === 'tv' ? null : viewer.player;
 	const mine = (item: string) => own(subs, item).find((s) => s.player === me)?.value;
 	const from = (sent: Submission[]) => sent.map((s) => s.player);
-	const ended = phase === 'reveal' || phase === 'result';
+	const ended = ['reveal', 'result', 'over'].includes(phase);
 	return {
 		deal: game.deal,
 		round: game.round,
@@ -650,6 +670,8 @@ export function wolfView(
 					voted: game.spoken.length > 0 || Object.keys(game.votes).length > 0
 				}
 			: null,
+		won: phase === 'result' && champions(room, players).length > 0,
+		end: phase === 'over' ? (game.end ?? null) : null,
 		result:
 			phase === 'result'
 				? { word: game.word, told: toldOf(game), votes: game.votes, guesses: game.guesses, close: game.close ?? [], plus: game.plus }

@@ -16,6 +16,7 @@
 		wolvesFor,
 		tapPack,
 		timeText,
+		WOLF_GOALS,
 		WOLF_TIMES,
 		type SheepleSettings,
 		type WolfSettings
@@ -158,6 +159,18 @@
 			</div>
 		{/if}
 	{:else}
+		{#if !live || wolf.keepScore}
+			<Stepper
+				label="Points to win"
+				note={wolf.goal
+					? 'People level at the top share the win'
+					: 'Off plays on until you end the game'}
+				value={wolf.goal ?? 0}
+				values={WOLF_GOALS}
+				text={(n) => (n ? String(n) : 'Off')}
+				onpick={set('goal')}
+			/>
+		{/if}
 		<Stepper
 			label="Wolves"
 			note={wolves < wolf.wolves

@@ -6,7 +6,7 @@
 	import { RULES } from '#lib/game/rules.ts';
 	import { betweenRounds } from '#lib/game/engine.ts';
 	import { wolfCountText } from '#lib/game/wolf.ts';
-	import { GAMES, otherGame, type GameId, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
+	import { GAMES, otherGame, wolfGoal, type GameId, type SheepleSettings, type WolfSettings } from '#lib/game/settings.ts';
 	import type { RoomView } from '#lib/game/types.ts';
 	import Logo from './Logo.svelte';
 	import Qr from './Qr.svelte';
@@ -123,9 +123,11 @@
 		playing &&
 			(!wolf || view.settings.mode === 'online' || (view.settings as WolfSettings).keepScore)
 	);
+	const toWin = $derived(wolf ? wolfGoal(view.settings as WolfSettings) : 0);
 	const label = $derived.by(() => {
 		if (view.wolf) {
-			const points = !scored || me?.score == null ? '' : ` · Your points: ${me.score}`;
+			const points = !scored || me?.score == null ? '' : ` · Your points: ${me.score}${toWin ? ` of ${toWin}` : ''}`;
+			if (!playing) return '';
 			return `Round ${view.wolf.round} · ${wolfCountText(view.wolf.wolfCount)}${points}`;
 		}
 		const game = view.sheeple;
@@ -256,7 +258,9 @@
 			{#if panel === 'scores'}
 				<p>
 					{wolf
-						? 'Points add up until the host ends the game.'
+						? toWin
+							? `First to ${toWin} points wins. People level at the top share it.`
+							: 'Points add up until the host ends the game.'
 						: `First to ${(view.settings as SheepleSettings).goal} wool wins.`}
 				</p>
 				{#each scores as p (p.id)}

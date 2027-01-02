@@ -107,6 +107,10 @@ export interface SheepleGame {
 	end: { winner: { id: string; name: string } | null; rounds: number } | null;
 }
 
+export interface WolfEnd {
+	winners: { id: string; name: string }[];
+	rounds: number;
+}
 export interface WolfGame {
 	/** Different for every word this room has had, so old notes never come back. */
 	deal: number;
@@ -145,6 +149,8 @@ export interface WolfGame {
 	paused?: { left: number | null } | null;
 	/** Points won with this word. */
 	plus: Record<string, number>;
+	/** Once someone has won. People level at the top share it. */
+	end?: WolfEnd | null;
 	/** The phase the chat after the vote began in. It carries on until the next word. */
 	chatFrom?: number;
 }
@@ -321,6 +327,9 @@ export interface WolfView {
 	/** In person: the votes called out so far. */
 	counts: { by: Record<string, number>; total: number; most: number } | null;
 	reveal: { wolves: string[]; out: string[]; caught: string[]; right: string[]; voted: boolean } | null;
+	/** On the result: whether someone has now won the game. */
+	won: boolean;
+	end: WolfEnd | null;
 	result: {
 		word: string;
 		/** What helped the wolves: the category, or a hint each. Null when they had nothing. */

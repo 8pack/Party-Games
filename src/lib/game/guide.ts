@@ -1,5 +1,5 @@
 // The step-by-step guide in the lobby. It follows the room's own settings.
-import { MAX_PLAYERS, wolvesFor, type GameId, type SheepleSettings, type WolfSettings } from './settings.ts';
+import { MAX_PLAYERS, wolfGoal, wolvesFor, type GameId, type SheepleSettings, type WolfSettings } from './settings.ts';
 
 export interface GuideStep {
 	title: string;
@@ -114,7 +114,7 @@ function wolfGuide(s: WolfSettings): GuideStep[] {
 	if (!live || s.keepScore)
 		steps.push({
 			title: 'Points',
-			text: `Every sheep wins 1 point for each wolf the room catches. A wolf who gets away wins 2. Then ${live ? 'the host deals' : 'everyone gets'} a new word, and the points add up until the host ends the game.`
+			text: `Every sheep wins 1 point for each wolf the room catches. A wolf who gets away wins 2. Then ${live ? 'the host deals' : 'everyone gets'} a new word, and the points add up${wolfGoal(s) ? `. First to ${wolfGoal(s)} wins, and people level at the top share it` : ' until the host ends the game'}.`
 		});
 	return steps;
 }

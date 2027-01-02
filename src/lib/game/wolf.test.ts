@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advance, applyHostAction, needsDraw, readSubmission, viewFor } from './engine.ts';
-import { defaultWolf, type WolfSettings } from './settings.ts';
+import { defaultWolf, wolfGoal, type WolfSettings } from './settings.ts';
 import type { HostAction, PlainAction, Player, Room, Step, Submission, WolfView, Word } from './types.ts';
 import { cueFor } from '../client/cue.ts';
 import { scenesOf } from './tv.ts';
@@ -132,6 +132,53 @@ describe('who is out', () => {
 		expect(out('bbbccdd', 2)).toBe('b');
 		expect(out('bbccdd', 2)).toBe('');
 		expect(out('bb', 2)).toBe('b');
+	});
+});
+
+describe('winning the game', () => {
+	/** One round where c, the wolf, is caught and guesses wrong: 2 points for every sheep. */
+	const caught = (t: Table) => t.toVote().vote('c', 'c', 'a', 'c').guess('c', 'Bucket');
+	it('takes 8 points, so at least 4 rounds, and people level at the top share it', () => {
+		const t = start(4, 'c');
+		for (const round of [1, 2, 3]) {
+			caught(t);
+			expect([t.game.round, t.view('a').wolf!.won]).toEqual([round, false]);
+			t.host('next');
+			expect(t.phase).toBe('word');
+		}
+		caught(t);
+		expect(t.scores).toEqual({ a: 8, b: 8, c: 0, d: 8 });
+		expect([t.phase, t.view('c').wolf!.won, t.view('c').wolf!.end]).toEqual(['result', true, null]);
+		t.host('next');
+		expect(t.phase).toBe('over');
+		const end = { winners: ['a', 'b', 'd'].map((id) => ({ id, name: `Name-${id}` })), rounds: 4 };
+		expect(t.view('c').wolf!.end).toEqual(end);
+		const tv = viewFor(t.room, t.players, t.subs, 'tv', t.now);
+		expect(scenesOf(tv)[0]).toMatchObject({ kicker: 'Game over after 4 rounds', title: 'Name-a, Name-b and Name-d win!' });
+		expect(t.room.state.tally!.a.wins).toBe(1);
+		expect(t.host('next').host('skip').phase).toBe('over');
+		t.host('again');
+		expect([t.phase, t.scores, t.room.state.wolf]).toEqual(['lobby', {}, null]);
+	});
+	it('goes to whoever has the most', () => {
+		const t = start(4, 'c', { goal: 4 });
+		caught(t).host('next');
+		// c gets away, which leaves everyone level. Then d gets away too.
+		t.toVote().vote('b', 'a', 'a', 'a');
+		t.wolves = 'd';
+		t.host('next');
+		expect(t.scores).toEqual({ a: 2, b: 2, c: 2, d: 2 });
+		t.toVote().vote('b', 'a', 'a', 'a').host('next');
+		expect([t.phase, t.game.end!.winners.map((w) => w.id)]).toEqual(['over', ['d']]);
+	});
+	it('never happens with it off, or in person without a score', () => {
+		for (const settings of [{ goal: 0 }, { goal: undefined }]) {
+			const t = start(4, 'c', settings);
+			for (let i = 0; i < 6; i++) caught(t).host('next');
+			expect([t.phase, t.scores.a]).toEqual(['word', 12]);
+		}
+		expect(wolfGoal({ ...defaultWolf(), mode: 'live', keepScore: false })).toBe(0);
+		expect(wolfGoal({ ...defaultWolf(), mode: 'live' })).toBe(8);
 	});
 });
 

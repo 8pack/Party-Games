@@ -1,6 +1,6 @@
 // What the TV shows for each moment of a game. It is built from the TV's own view of the room,
 // which only holds what everyone may see.
-import type { SheepleSettings, WolfSettings } from './settings.ts';
+import { wolfGoal, type SheepleSettings, type WolfSettings } from './settings.ts';
 import { toldLines } from './wolf.ts';
 import type { RoomView, SheepleView, WolfView } from './types.ts';
 
@@ -177,6 +177,7 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 	const who = (id: string) => view.players.find((p) => p.id === id)?.name ?? game.names[id] ?? 'Someone';
 	const names = (ids: string[]) => join(ids.map(who));
 	const many = game.wolfCount > 1;
+	const goal = wolfGoal(view.settings as WolfSettings);
 	const here = game.playing.filter((id) => view.players.some((p) => p.id === id));
 	const clueRound = `Clue round ${game.clueRound} of ${game.rounds}`;
 	const done = (ids: string[], yes: string, no: string): TvRow[] =>
@@ -288,6 +289,17 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 				}
 			];
 		}
+		case 'over': {
+			const { winners, rounds } = game.end!;
+			return [
+				{
+					kind: 'big',
+					kicker: `Game over after ${plural(rounds, 'round', 'rounds')}`,
+					title: `${join(winners.map((w) => w.name))} ${winners.length > 1 ? 'win' : 'wins'}!`,
+					rows: scoreRows(view)
+				}
+			];
+		}
 		default: {
 			const { wolves, out, caught, right } = game.reveal!;
 			const { result } = game;
@@ -325,7 +337,7 @@ function wolfScenes(view: RoomView, game: WolfView): Scene[] {
 			return [
 				reveal,
 				...said,
-				{ kind: 'list', kicker: `After ${plural(game.round, 'round', 'rounds')}`, title: 'The points so far', rows: points }
+				{ kind: 'list', kicker: `After ${plural(game.round, 'round', 'rounds')}${goal ? ` · First to ${goal} wins` : ''}`, title: 'The points so far', rows: points }
 			];
 		}
 	}

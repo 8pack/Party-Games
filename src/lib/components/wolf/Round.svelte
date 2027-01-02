@@ -9,6 +9,7 @@
 	import Count from './Count.svelte';
 	import Guess from './Guess.svelte';
 	import type { WolfProps } from './props.ts';
+	import Over from './Over.svelte';
 	import Result from './Result.svelte';
 	import Reveal from './Reveal.svelte';
 	import Side from './Side.svelte';
@@ -36,7 +37,7 @@
 	const dealt = $derived(game.deal);
 	const live = $derived(view.settings.mode === 'live');
 	const me = $derived(view.players.find((p) => p.id === view.you));
-	const ended = $derived(phase === 'reveal' || phase === 'result');
+	const ended = $derived(['reveal', 'result', 'over'].includes(phase));
 	/** The main part of the screen is already your card. */
 	const cardShown = $derived(phase === 'word' || phase === 'spoken');
 	const waiting = $derived(!ended && !game.playing.includes(view.you ?? ''));
@@ -122,6 +123,8 @@
 			<Reveal {...shared} />
 		{:else if phase === 'result'}
 			<Result {...shared} />
+		{:else if phase === 'over'}
+			<Over {...shared} />
 		{/if}
 		{#if !ended && phase !== 'guess' && phase !== 'check'}
 			<div class="desk-side">

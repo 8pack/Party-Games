@@ -22,7 +22,7 @@ const AWARDS: { stat: Stat; title: string; why: (n: number) => string }[] = [
 	{ stat: 'sharp', title: 'Best detective', why: (n) => `Voted for a wolf ${times(n)}` },
 	{ stat: 'stolen', title: 'Word thief', why: (n) => `Caught, but guessed the word ${times(n)}` },
 	{ stat: 'away', title: 'Best liar', why: (n) => `Got away as the wolf ${times(n)}` },
-	{ stat: 'wins', title: 'Top of the flock', why: (n) => `Won Sheeple ${times(n)}` }
+	{ stat: 'wins', title: 'Top of the flock', why: (n) => `Won a whole game ${times(n)}` }
 ];
 /** When more people than this are level, it isn't much of an award. */
 const MOST_SHARING = 3;

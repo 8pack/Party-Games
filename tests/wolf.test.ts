@@ -457,6 +457,57 @@ test('in person: the host runs the whole round from one phone', async ({ browser
 	expect(problems).toEqual([]);
 });
 
+test('the first to enough points wins, and a tie is shared', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const names = ['Ava', 'Marcus', 'Priya', 'Jo'];
+	const { pages, host, code, problems } = await table(browser, names);
+	const tv = await device(browser);
+	await tv.goto(`/tv/${code}`);
+	await expect(host.getByText('first to 8 points')).toBeVisible();
+	await host.getByRole('button', { name: /Game settings/ }).click();
+	const less = host.getByRole('button', { name: 'Points to win: less' });
+	await less.scrollIntoViewIfNeeded();
+	await less.click();
+	await less.click();
+	await shot(host, 'goal-setting');
+	await host.getByRole('button', { name: 'Done' }).click();
+	await expect(host.getByText('first to 4 points')).toBeVisible();
+	await settle(host, { mode: 'live', rounds: 1 });
+	await host.getByRole('button', { name: 'Start game' }).click();
+	const won: Record<string, number> = {};
+	for (const round of [1, 2]) {
+		await expect(host.getByText(`Round ${round} · 1 wolf · Your points: ${won.Ava ?? 0} of 4`)).toBeVisible();
+		const { wolves, sheep } = await roles(pages, names);
+		for (const s of sheep) won[s.name] = (won[s.name] ?? 0) + 2;
+		await host.getByRole('button', { name: 'Start the voting round' }).click();
+		const label = wolves[0].page === host ? 'Ava (Host)' : wolves[0].name;
+		await host.getByRole('button', { name: `Add a vote for ${label}.` }).click();
+		await host.getByRole('button', { name: 'End voting' }).click();
+		await host.getByRole('button', { name: 'Show the word' }).click();
+		if (round === 1) await host.getByRole('button', { name: 'Next word' }).click();
+	}
+	await expect(pages[1].getByText('shows who won next')).toBeVisible();
+	await host.getByRole('button', { name: 'See who won' }).click();
+	const winners = names.filter((n) => won[n] === 4);
+	expect(winners.length).toBeGreaterThan(1);
+	for (const [i, p] of pages.entries()) {
+		await expect(p.getByText('Game over after 2 rounds')).toBeVisible();
+		for (const name of winners) await expect(p.getByRole('heading', { level: 1 })).toContainText(name === names[i] ? 'You' : name);
+		await expect(p.locator('li.won')).toHaveCount(winners.length);
+	}
+	await expect(tv.getByText('Game over after 2 rounds')).toBeVisible();
+	await shot(host, 'wolf-over');
+	await shot(pages[1], 'wolf-over-player');
+	if (SHOTS) {
+		await tv.setViewportSize({ width: 1280, height: 720 });
+		await tv.screenshot({ path: `${SHOTS}/wolf-over-tv.png` });
+	}
+	await host.getByRole('button', { name: 'Play again' }).click();
+	await expect(host.getByText('first to 4 points')).toBeVisible();
+	await expect(pages[1].getByText("You're in")).toBeVisible();
+	expect(problems).toEqual([]);
+});
+
 test('with wolf redemption off, the round ends at the vote', async ({ browser }) => {
 	const names = ['Ava', 'Marcus', 'Priya'];
 	const { pages, host, problems } = await table(browser, names);

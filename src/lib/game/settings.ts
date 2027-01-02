@@ -32,6 +32,8 @@ export interface WolfSettings {
 	talkTime: number;
 	voteTime: number;
 	keepScore: boolean;
+	/** Points that end the game. 0 plays on until the host ends it. Missing from rooms that began before this was a setting. */
+	goal?: number;
 	/** Caught wolves get one guess at the word, for a point. */
 	redemption: boolean;
 }
@@ -79,6 +81,7 @@ export const ANSWER_TIMES = [0, 15, 20, 30, 45, 60, 90, 120];
 export const MATCH_TIMES = [0, 5, 10, 15, 20, 30, 45, 60];
 export const WOLF_TIMES = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 export const GOAL = { min: 5, max: 15 };
+export const WOLF_GOALS = [0, 4, 6, 8, 10, 12, 15, 20];
 export const CLUE_ROUNDS = { min: 1, max: 5 };
 export const SEES: WolfSees[] = ['nothing', 'category', 'hint'];
 
@@ -104,8 +107,12 @@ export const defaultWolf = (): WolfSettings => ({
 	talkTime: 60,
 	voteTime: 60,
 	keepScore: true,
+	goal: 8,
 	redemption: true
 });
+
+/** The points that win a Wolf game, or 0 when it has no winner. */
+export const wolfGoal = (s: WolfSettings) => (s.mode === 'online' || s.keepScore ? (s.goal ?? 0) : 0);
 
 export const defaultsFor = (game: GameId) => (game === 'wolf' ? defaultWolf() : defaultSheeple());
 
@@ -157,6 +164,7 @@ const CHECKS: Record<GameId, Record<string, (v: unknown) => boolean>> = {
 		talkTime: oneOf(WOLF_TIMES),
 		voteTime: oneOf(WOLF_TIMES),
 		keepScore: yesNo,
+		goal: oneOf(WOLF_GOALS),
 		redemption: yesNo
 	}
 };

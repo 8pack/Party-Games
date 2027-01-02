@@ -6,6 +6,7 @@
 		GAMES,
 		packNames,
 		startProblem,
+		wolfGoal,
 		wolvesFor,
 		timeText,
 		waitingFor,
@@ -82,6 +83,7 @@
 			}[wolf.sees];
 			return [
 				packNames(wolf.packs),
+				...(wolfGoal(wolf) ? [`first to ${wolfGoal(wolf)} points`] : []),
 				`${wolves} ${wolves > 1 ? 'wolves' : 'wolf'}`,
 				sees,
 				`${wolf.rounds} clue ${wolf.rounds > 1 ? 'rounds' : 'round'}`,

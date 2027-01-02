@@ -74,9 +74,9 @@
 			{/if}
 		</div>
 		{#if isHost}
-			<button type="button" class="btn" onclick={() => act('next')}>Next word</button>
+			<button type="button" class="btn" onclick={() => act('next')}>{game.won ? 'See who won' : 'Next word'}</button>
 		{:else}
-			<p class="note soft" role="status">{hostIs({ view, isHost, who })} starts the next word.</p>
+			<p class="note soft" role="status">{hostIs({ view, isHost, who })} {game.won ? 'shows who won next' : 'starts the next word'}.</p>
 		{/if}
 	</div>
 </div>
