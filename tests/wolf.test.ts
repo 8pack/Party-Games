@@ -490,10 +490,10 @@ test('settings changed mid-round wait, and the next clue round starts by itself'
 	await shot(pages[1], 'clue-auto');
 	// Nobody taps anything. The host is brought back from settings when it is their turn.
 	await settings();
+	await expect(host.getByRole('heading', { name: 'Game settings' })).toBeVisible();
 	await expect(pages[1].getByText('Clue round 2 of 2')).toBeVisible({ timeout: 15_000 });
-	await pages[1].waitForTimeout(500);
-	if (await host.getByRole('heading', { name: 'Game settings' }).isVisible())
-		await host.getByRole('button', { name: 'Done' }).click();
+	await expect(pages[1].getByRole('heading', { name: "Ava's turn" })).toBeVisible();
+	await expect(host.getByRole('heading', { name: 'Your turn' })).toBeVisible();
 
 	// A new word starts a new round, so the saved settings start too. How you play still waits.
 	await host.getByRole('button', { name: 'Menu' }).click();
